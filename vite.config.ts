@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig } from "vite";
+import approachImagery from "./src/ui/approachImagery.json";
 
 const digest = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 
@@ -19,6 +20,7 @@ function meetingLayers(dir: string) {
   }
   return [
     ...earth,
+    ...approachImagery.map(({id}) => `earth/${id}.jpg`),
     "replay/2024-07-15.json", "replay/2024-12-21.json", "replay/manifest.json", "replay/shore.json",
     "terrain/manifest.json", "terrain/water_depth_grid.bin", "terrain/coastal_structures.json",
     ...tiles.map(t => "terrain/" + t),

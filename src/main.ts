@@ -55,25 +55,64 @@ async function bootstrap(): Promise<void> {
       initialPerfPref: preBoard.urlPerfOverride ?? preBoard.perfPreference,
     });
   } catch {
+    entry?.reveal?.();
     progress.finish();
     return showMap();
   }
   let app!: AppController;
   const inMap = watchGraphics(sceneCtx, () => app, () => app?.search);
   const orbit = sceneCtx.controls;
-  function enterTown(destination: Destination) {
+  let reveal: Destination["reveal"];
+  let approach: ((now: number) => void) | undefined;
+  function pierOverview() {
+    sceneCtx.setCameraPreset("overview");
+    // Look along the deck on narrow screens so both ends stay in frame.
+    const portrait = Math.max(0,Math.min(1,1.45-innerWidth/innerHeight));
+    orbit.tTheta += .85*portrait;
+    orbit.tRadius += 600*portrait;
+  }
+  function enterTown(destination: Destination | null) {
     if (!destination) return;
-    if (destination === "pier") sceneCtx.setCameraPreset("overview");
-    else {
-      orbit.tTarget.set(destination.x, 0, destination.z);
-      orbit.tTheta = 0;
-      orbit.tPhi = 0.01;
-      orbit.tRadius = destination.radius;
+    const {view,approachPier} = destination;
+    reveal = destination.reveal;
+    if (view === "pier" || approachPier) pierOverview();
+    if (view === "pier") {
+      orbit.target.copy(orbit.tTarget);
+      orbit.theta = orbit.tTheta;
+      orbit.phi = orbit.tPhi;
+      orbit.radius = orbit.tRadius;
+      return;
     }
-    orbit.target.copy(orbit.tTarget);
-    orbit.theta = orbit.tTheta;
-    orbit.phi = orbit.tPhi;
-    orbit.radius = orbit.tRadius;
+    const target = orbit.tTarget.clone();
+    const {tRadius,tTheta,tPhi} = orbit;
+    // Start north-up at exactly the scale and position of the aerial view.
+    // Zoom in equal ratios, then introduce the tilt as the pier fills the frame.
+    const sample = (t: number) => {
+      const zoom = t*t*(3-2*t);
+      const tilt = zoom*zoom;
+      orbit.tTarget.set(view.x,0,view.z).lerp(target,zoom);
+      orbit.target.copy(orbit.tTarget);
+      orbit.radius = orbit.tRadius = view.radius * (tRadius/view.radius)**zoom;
+      orbit.theta = orbit.tTheta = tTheta*tilt;
+      orbit.phi = orbit.tPhi = .01 + (tPhi-.01)*tilt;
+    };
+    sample(0);
+    if (!approachPier) return;
+    const events = new AbortController();
+    const stop = () => {
+      approach = undefined;
+      events.abort();
+    };
+    for (const event of ["pointerdown","wheel","keydown"]) {
+      document.addEventListener(event,stop,{capture:true,passive:true,signal:events.signal});
+    }
+    let start: number | undefined;
+    approach = now => {
+      start ??= now;
+      const t = Math.min(1,(now-start)/1450);
+      sample(t);
+      if (t === 1) stop();
+    };
   }
   enterTown(entry);
   async function world(from?: LocalView) {
@@ -91,7 +130,7 @@ async function bootstrap(): Promise<void> {
     void world();
   };
   document.getElementById("local-earth")!.onclick = () => void world();
-  document.getElementById("local-pier")!.onclick = () => sceneCtx.setCameraPreset("overview");
+  document.getElementById("local-pier")!.onclick = pierOverview;
   const tilt = document.getElementById("local-tilt")!;
   tilt.onclick = () => {
     if (orbit.tPhi >= .25) orbit.resetNorth();
@@ -155,9 +194,10 @@ async function bootstrap(): Promise<void> {
   const benchmark = new URLSearchParams(location.search).get("benchmark") === "1";
   function animate(nowMs: number): void {
     // Let network callbacks and controls run while software rendering is slow.
-    const idleSoftware = sceneCtx.isSoftwareRenderer && !updateAnalysis && !sceneCtx.controls.isInteracting();
+    const moving = approach || sceneCtx.controls.isInteracting();
+    const idleSoftware = sceneCtx.isSoftwareRenderer && !updateAnalysis && !moving;
     const behindWorld = document.getElementById("world-map");
-    if (inMap() || behindWorld || document.hidden || (idleSoftware && nowMs - lastFrameMs < 1000) || (!benchmark && !sceneCtx.controls.isInteracting() && nowMs-lastFrameMs < 31)) {
+    if (inMap() || behindWorld || document.hidden || (idleSoftware && nowMs - lastFrameMs < 1000) || (!benchmark && !moving && nowMs-lastFrameMs < 31)) {
       requestAnimationFrame(animate);
       return;
     }
@@ -166,12 +206,16 @@ async function bootstrap(): Promise<void> {
     const t0 = performance.now();
     if (updateAnalysis) updateAnalysis(dt, nowMs * 0.001);
     else env.updateFrame(dt, nowMs * 0.001);
+    // Exclude the cost of compiling the first frame from the flight time.
+    if (!reveal) approach?.(nowMs);
     sceneCtx.controls.updateCamera(dt);
     const nextTilt = orbit.tPhi < .25 ? "3D" : "2D";
     if (tilt.textContent !== nextTilt) tilt.textContent = nextTilt;
     terrain.update(sceneCtx.camera.position, sceneCtx.controls.target);
     beforeRender?.();
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
+    reveal?.();
+    reveal = undefined;
     labels.update(sceneCtx.camera, app?.state.showLabels ?? true, id => sceneCtx.layers.isVisible(id));
     const cost = performance.now() - t0;
     if (sceneCtx.isSoftwareRenderer && cost > 35) {

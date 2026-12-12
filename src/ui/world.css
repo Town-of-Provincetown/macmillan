@@ -3,6 +3,7 @@
   color:white; background:radial-gradient(ellipse at 50% 48%,#102338,#050c17 62%,#02060c);
 }
 #planet { position:absolute; inset:0 }
+#world-handoff { position:fixed; inset:0; z-index:27; background:#050c17 }
 #planet canvas:focus { outline:none }
 #world-map button, #local-actions button {
   font:500 14px var(--font); color:#f4f8ff; background:transparent; border:none;

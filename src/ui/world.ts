@@ -1,12 +1,18 @@
-import type { Map as Globe, StyleSpecification } from "maplibre-gl";
+import type { CanvasSourceSpecification, Map as Globe, StyleSpecification } from "maplibre-gl";
+import approachImagery from "./approachImagery.json";
 import { lonLatToTownXZ, townXZToLonLat } from "../core/coords";
 import type { TerrainManifest } from "../town/terrain";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./world.css";
 
 export type LocalView = { x: number; z: number; radius: number };
-export type Destination = LocalView | "pier" | null;
-const pier = townXZToLonLat(325,240);
+export type Destination = {
+  view: LocalView | "pier";
+  approachPier: boolean;
+  reveal?: () => void;
+};
+const pierCenter = {x:325, z:240};
+const pier = townXZToLonLat(pierCenter.x,pierCenter.z);
 const center: [number,number] = [-58,32];
 const base = new URL(import.meta.env.BASE_URL + "data/", document.baseURI).href;
 const nasa = "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8";
@@ -43,8 +49,40 @@ function style(): StyleSpecification {
   };
 }
 
-// Composite the local orthophotos in survey coordinates. Feather the survey
-// boundary so the square extent of a terrain tile never becomes a coastline.
+// Feather the edges so a rectangular image boundary never looks like a coastline.
+function addMosaic(map: Globe, id: string, ctx: CanvasRenderingContext2D,
+  coordinates: CanvasSourceSpecification["coordinates"], zoom: number, before?: string) {
+  const {canvas} = ctx;
+  const r = canvas.width/2;
+  const mask = ctx.createRadialGradient(r,r,r*.45,r,r,r*.98);
+  mask.addColorStop(0,"black");
+  mask.addColorStop(1,"transparent");
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = mask;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  map.addSource(id,{type:"canvas",canvas,animate:false,coordinates});
+  map.addLayer({id,type:"raster",source:id,paint:{
+    "raster-opacity":["interpolate",["linear"],["zoom"],zoom,0,zoom+1.5,1],
+  }},before);
+}
+
+// A fast zoom can outrun remote tiles. Keep the coast visible between the
+// bundled globe and the town survey, even in an offline meeting.
+async function addRegions(map: Globe, signal: AbortSignal) {
+  for (const {id,bounds:[west,south,east,north],zoom} of approachImagery) {
+    const photo = new Image();
+    photo.src = base+"earth/"+id+".jpg";
+    await photo.decode();
+    if (signal.aborted) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = photo.naturalWidth;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(photo,0,0);
+    addMosaic(map,id,ctx,[[west,north],[east,north],[east,south],[west,south]],zoom,"imagery");
+  }
+}
+
+// Composite the local orthophotos in survey coordinates.
 async function addTown(map: Globe, signal: AbortSignal) {
   const root = base+"terrain/";
   const manifest: TerrainManifest = await (await fetch(root+"manifest.json",{signal})).json();
@@ -63,22 +101,33 @@ async function addTown(map: Globe, signal: AbortSignal) {
     }));
     if (signal.aborted) return;
   }
-  const mask = ctx.createRadialGradient(1024,1024,450,1024,1024,1000);
-  mask.addColorStop(0,"black");
-  mask.addColorStop(1,"transparent");
-  ctx.globalCompositeOperation = "destination-in";
-  ctx.fillStyle = mask;
-  ctx.fillRect(0,0,2048,2048);
-  map.addSource("town",{type:"canvas",canvas,animate:false,coordinates:[
+  addMosaic(map,"town",ctx,[
     townXZToLonLat(xMin,zMin),townXZToLonLat(xMax,zMin),
     townXZToLonLat(xMax,zMax),townXZToLonLat(xMin,zMax),
-  ]});
-  map.addLayer({id:"town",type:"raster",source:"town",paint:{
-    "raster-opacity":["interpolate",["linear"],["zoom"],9,0,10.5,1],
-  }});
+  ],9);
 }
 
-export async function openWorld(from?: LocalView, initial = false): Promise<Destination> {
+// Keep the last aerial view under the loading controls until Three draws its
+// first frame. A closed dialog must not block the retry or 2D fallback UI.
+function holdGlobe(map: Globe, credit: HTMLElement) {
+  const cover = document.createElement("div");
+  cover.id = "world-handoff";
+  cover.inert = true;
+  cover.append(map.getContainer(),credit);
+  document.body.append(cover);
+  return () => {
+    const release = () => {
+      cover.remove();
+      map.remove();
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return release();
+    cover.style.pointerEvents = "none";
+    const fade = cover.animate({opacity:[1,0]}, {duration:260,fill:"forwards"});
+    fade.finished.then(release,release);
+  };
+}
+
+export async function openWorld(from?: LocalView, initial = false): Promise<Destination | null> {
   const modal = document.createElement("dialog");
   modal.id = "world-map";
   modal.setAttribute("aria-label","Earth");
@@ -109,27 +158,30 @@ export async function openWorld(from?: LocalView, initial = false): Promise<Dest
   const light = button("town-light");
   const status = modal.querySelector<HTMLElement>("#earth-status")!;
   const events = new AbortController();
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let map: Globe | undefined;
-  let resolve!: (view: Destination) => void;
-  const result = new Promise<Destination>(done => { resolve = done; });
-  function finish(destination: Destination) {
+  let resolve!: (view: Destination | null) => void;
+  const result = new Promise<Destination | null>(done => { resolve = done; });
+  function finish(view: LocalView | "pier" | null, approachPier = false) {
     if (!modal.open) return;
     events.abort();
     modal.close();
+    const reveal = view && map ? holdGlobe(map,modal.querySelector("#earth-credit")!) : undefined;
     modal.remove();
-    queueMicrotask(() => map?.remove());
-    resolve(destination);
+    if (!reveal) queueMicrotask(() => map?.remove());
+    resolve(view && {view,approachPier,reveal});
   }
   modal.oncancel = e => { e.preventDefault(); if (!initial) finish(null); };
   modal.onkeydown = e => e.stopPropagation();
-  button("earth-pier").onclick = () => finish("pier");
+  let pierRequested = false;
+  button("earth-pier").onclick = () => { pierRequested = true; };
   try {
     const { Map, LngLat } = await import("maplibre-gl");
     if (!modal.open) return result;
     const home = () => ({center,zoom:homeZoom()+Math.log2(Math.cos(center[1]*Math.PI/180))});
     const origin = from ? townXZToLonLat(from.x,from.z) : center;
     const globe = map = new Map({
-      container:"planet",style:style(),attributionControl:false,dragRotate:false,
+      container:modal.querySelector<HTMLElement>("#planet")!,style:style(),attributionControl:false,dragRotate:false,
       pitchWithRotate:false,maxPitch:0,minZoom:Math.min(0,homeZoom()-1),maxZoom:16,
       ...(from ? {center:origin,zoom:Math.log2(radiusAtZero(origin[1])/from.radius)} : home()),
     });
@@ -138,6 +190,13 @@ export async function openWorld(from?: LocalView, initial = false): Promise<Dest
     let ready = false;
     let loadingTown = false;
     let lastLabel = "";
+    const loadTown = () => {
+      if (!ready || loadingTown) return;
+      loadingTown = true;
+      addTown(globe,events.signal).catch(() => {
+        if (modal.open) status.textContent = "Local imagery unavailable";
+      });
+    };
     const update = () => {
       const zoom = globe.getZoom();
       const pos = globe.project(point);
@@ -150,27 +209,50 @@ export async function openWorld(from?: LocalView, initial = false): Promise<Dest
         light.querySelector("span")!.textContent = label;
         lastLabel = label;
       }
-      if (ready && !loadingTown && zoom>=8 && globe.getBounds().contains(point)) {
-        loadingTown = true;
-        addTown(globe,events.signal).catch(() => {
-          loadingTown = false;
-          if (modal.open) status.textContent = "Local imagery unavailable";
-        });
-      }
+      if (!loadingTown && zoom>=8 && globe.getBounds().contains(point)) loadTown();
+    };
+    const approach = (toPier: boolean) => {
+      if (toPier && reducedMotion.matches) return finish("pier");
+      loadTown();
+      const scale = radiusAtZero(pier[1]);
+      const zoom = toPier ? Math.min(globe.getMaxZoom(),Math.log2(scale/9000))
+        : Math.min(11,Math.log2(scale/21000));
+      // Include the pullback when starting zoomed in on a different continent.
+      const travel = globe.getCenter().distanceTo(point)/.3048;
+      const span = Math.max(scale/2**zoom,scale/2**globe.getZoom());
+      const levels = Math.abs(zoom-globe.getZoom()) + 2*Math.log2(1+travel/span);
+      const duration = Math.min(3300,700 + 210*levels);
+      globe.flyTo({center:pier,zoom,duration,easing:t => t*t*(3-2*t)},
+        toPier ? {pierZoom:zoom} : {});
     };
     const networkStatus = () => {
-      status.textContent = navigator.onLine ? "" : "Offline · Base globe and town imagery";
+      status.textContent = navigator.onLine ? "" : "Offline · Globe and regional imagery";
     };
     window.addEventListener("online",networkStatus,{signal:events.signal});
     window.addEventListener("offline",networkStatus,{signal:events.signal});
-    globe.on("style.load",() => { ready = true; update(); });
+    globe.on("style.load",() => {
+      ready = true;
+      addRegions(globe,events.signal).catch(() => {
+        if (modal.open) status.textContent = "Regional imagery unavailable";
+      });
+      update();
+      button("earth-pier").onclick = () => approach(true);
+      if (pierRequested) approach(true);
+    });
     globe.on("load",() => { networkStatus(); update(); });
     globe.on("idle",update);
     globe.on("move",update);
     globe.on("resize",update);
-    globe.on("moveend",() => {
-      const {lng,lat} = globe.getCenter().wrap();
+    globe.on("moveend",event => {
+      const center = globe.getCenter().wrap();
+      const {lng,lat} = center;
       const radius = radiusAtZero(lat)/2**globe.getZoom();
+      // MapLibre also emits moveend when a gesture interrupts flyTo.
+      if ("pierZoom" in event) {
+        if (globe.getZoom() === event.pierZoom && center.distanceTo(point) < 1)
+          finish({...pierCenter,radius},true);
+        return;
+      }
       if (radius>14500 || Math.abs(lng-pier[0])>.12 || Math.abs(lat-pier[1])>.07) return;
       const [x,z] = lonLatToTownXZ(lng,lat);
       if (x>=-19500 && x<=11500 && z>=-13500 && z<=9500) finish({x,z,radius});
@@ -180,13 +262,10 @@ export async function openWorld(from?: LocalView, initial = false): Promise<Dest
         status.textContent = "Some satellite tiles unavailable";
     });
     button("earth-home").onclick = () => globe.jumpTo(home());
-    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 220;
+    const duration = reducedMotion.matches ? 0 : 220;
     button("earth-in").onclick = () => globe.zoomIn({duration});
     button("earth-out").onclick = () => globe.zoomOut({duration});
-    light.onclick = () => {
-      if (globe.getZoom()>=10) finish("pier");
-      else globe.jumpTo({center:pier,zoom:Math.min(11,Math.log2(radiusAtZero(pier[1])/21000))});
-    };
+    light.onclick = () => approach(globe.getZoom()>=10);
     // The light is transparent to gestures so a wheel or pinch centered on
     // Provincetown reaches the globe. Keep the button for keyboard activation.
     const overLight = (p: {x:number; y:number}) => {

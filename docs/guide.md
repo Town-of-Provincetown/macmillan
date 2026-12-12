@@ -4,13 +4,15 @@
 
 ## From the world to the pier
 
-Drag to spin Earth. Scroll, pinch or use **+** and **−** to zoom. Select the light over Provincetown to center the town, or choose **MacMillan Pier** to open the pier directly. Zoom into the town to explore in 3D. Drag to pan in the overhead view. Choose **3D** to tilt and orbit or **2D** to return overhead. Zoom out to return to the globe.
+Choose **MacMillan Pier** to zoom from Earth to the harbor and tilt toward the pier. Drag or scroll to take control during the flight. If your device uses reduced motion, the pier opens directly.
+
+To explore at your own pace, drag to spin Earth. Scroll, pinch or use **+** and **−** to zoom. Select the light over Provincetown to center the town. Select it again to approach the pier, or keep zooming to enter the overhead view. Drag to pan. Choose **3D** to tilt and orbit or **2D** to return overhead. Zoom out to return to the globe.
 
 **Earth** returns to the whole planet. **Tools** reveals search, views, simulation and inspection controls. Select **×** to hide them. Shared views and asset links open directly at their saved destinations.
 
 The globe uses [NASA Blue Marble](https://www.earthdata.nasa.gov/) and [EOxCloudless](https://cloudless.eox.at/) by [EOX IT Services GmbH](https://eox.at/) via [EOX::Maps](https://maps.eox.at/). The mosaic contains modified Copernicus Sentinel data from 2016 and 2017. The local aerial imagery comes from MassGIS. These images show different dates and resolutions. They are not live observations.
 
-The offline copy includes the low-resolution planet and local data. Intermediate satellite detail requires a network connection. Run `python pipeline/earth.py` to refresh the 21 base tiles.
+The offline copy includes the planet, the Northeast, Cape Cod and local data. Higher-resolution satellite tiles require a network connection. Run `python pipeline/earth.py` to refresh the 21 base tiles and two regional images.
 
 ## Prepare
 
