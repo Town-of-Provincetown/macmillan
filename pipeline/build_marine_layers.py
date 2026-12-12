@@ -571,15 +571,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
         {
             "id": "boston_ferry",
             "name": "Boston Fast Catamaran Ferry Fairway",
-            "vesselId": "mv_provincetown_iv",
-            "vesselName": "M/V Provincetown IV",
-            "vesselType": "catamaran_ferry",
-            "role": "High-Speed Boston – MacMillan Pier Ferry",
-            "draftFt": 6.5,
-            "lengthFt": 115.0,
-            "beamFt": 32.0,
-            "cruiseKt": 22.0,
-            "harborKt": 9.5,
             "minRequiredNavd88Ft": -13.5,
             "waypoints": [
                 [6900.0, 9200.0],
@@ -596,15 +587,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
         {
             "id": "whale_watch",
             "name": "Dolphin Fleet Whale Watch Route (5W)",
-            "vesselId": "mv_dolphin_x",
-            "vesselName": "M/V Dolphin X",
-            "vesselType": "whale_watch",
-            "role": "Stellwagen Bank Whale Watch Excursion",
-            "draftFt": 7.0,
-            "lengthFt": 105.0,
-            "beamFt": 28.0,
-            "cruiseKt": 16.5,
-            "harborKt": 8.0,
             "minRequiredNavd88Ft": -13.5,
             "waypoints": [
                 [240.0, 320.0],
@@ -622,15 +604,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
         {
             "id": "trawler_north",
             "name": "Commercial Trawler East Approach (North Finger)",
-            "vesselId": "fv_cape_cod",
-            "vesselName": "F/V Cape Cod",
-            "vesselType": "trawler",
-            "role": "Commercial Groundfish / Scallop Trawler",
-            "draftFt": 10.5,
-            "lengthFt": 68.0,
-            "beamFt": 20.0,
-            "cruiseKt": 10.5,
-            "harborKt": 6.0,
             "minRequiredNavd88Ft": -12.0,
             "waypoints": [
                 [4600.0, 800.0],
@@ -647,15 +620,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
         {
             "id": "trawler_south",
             "name": "Commercial Trawler West Approach (South Finger / T-Head)",
-            "vesselId": "fv_pilgrim",
-            "vesselName": "F/V Pilgrim",
-            "vesselType": "trawler",
-            "role": "Commercial Lobster & Dayboat Dragger",
-            "draftFt": 9.5,
-            "lengthFt": 62.0,
-            "beamFt": 18.0,
-            "cruiseKt": 10.0,
-            "harborKt": 5.5,
             "minRequiredNavd88Ft": -13.5,
             "waypoints": [
                 [4200.0, 4400.0],
@@ -670,15 +634,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
         {
             "id": "harbor_launch",
             "name": "Harbor Launch & Flyer's Long Point Shuttle",
-            "vesselId": "flyers_shuttle",
-            "vesselName": "Flyer's Harbor Shuttle",
-            "vesselType": "harbor_launch",
-            "role": "Flyer's – Moorings – MacMillan – Long Point Launch",
-            "draftFt": 3.5,
-            "lengthFt": 30.0,
-            "beamFt": 10.0,
-            "cruiseKt": 11.0,
-            "harborKt": 6.5,
             "minRequiredNavd88Ft": -3.5,
             "waypoints": [
                 [-1620.0, 2150.0],
@@ -806,16 +761,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
 
     rng = np.random.default_rng(4205)
     moorings: list[dict[str, Any]] = []
-    vessel_mix = [
-        "Sailboat 32'",
-        "Sloop 38'",
-        "Center Console 26'",
-        "Lobster Boat 36'",
-        "Catboat 24'",
-        "Downeast Cruiser 34'",
-        "Ketch 42'",
-        "Tuna Skiff 28'",
-    ]
     statuses = ["Town Permit", "Town Permit", "Town Permit", "Transient / Guest"]
 
     for f_idx, fld in enumerate(mooring_fields):
@@ -870,7 +815,6 @@ def build_navigation(elev_ft: np.ndarray) -> dict[str, Any]:
                     "swingRadiusFt": sw,
                     "maxDraftFt": max_draft,
                     "status": statuses[(m_i + f_idx) % len(statuses)],
-                    "vesselType": vessel_mix[(m_i * 3 + f_idx) % len(vessel_mix)],
                 }
             )
             fld_count += 1

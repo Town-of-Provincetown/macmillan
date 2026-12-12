@@ -1,12 +1,12 @@
 import type { Datum, FloodMode, ScenarioId, VisualizationMode, WeatherKind } from "./types";
 
-// Keep the order stable for v1. Only built-in, public layers can be shared.
+// Reserve retired layer bits as null to keep v1 links aligned. Only built-in, public layers can be shared.
 export const layers = [
   "pierDeck", "substructure", "fingers", "marina", "westFloats", "watersheet",
-  "buildings", "ferry", "utilities", "pierInfra", "vessels", "ccsBathy",
+  "buildings", "ferry", "utilities", "pierInfra", null, "ccsBathy",
   "ccsVectors", "shore", "coastalStructures", "townBuildings", "landmarks",
   "roads", "canopy", "modernization", "femaZones", "adaptationBarriers",
-  "emergencyRoutes", "townXray", "moorings", "eelgrass", "navAids", "vesselTraffic", "labels",
+  "emergencyRoutes", "townXray", "moorings", "eelgrass", "navAids", null, "labels",
 ];
 
 export interface PublicView {

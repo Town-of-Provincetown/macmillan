@@ -36,7 +36,7 @@ Choose **Views → Offline meeting copy → Prepare**. Wait for **Ready** and re
 ## Explore other layers
 
 - **Inspect → Layers → Pier cutaway** opens a section at a support. Move from Approach to Main deck and T-Head. Compare Existing and Proposed and inspect zone evidence. The proposal is conceptual. Use the [section walkthrough](pier-section.md) or the 2D schematic when clipping is unavailable.
-- **Simulate → Sky & Sea → One day in the harbor** loads a selected day. Play, pause, seek, follow a vessel and change season. Choose **Next movement** to find the winter fishing vessel. Tide is predicted. AIS gaps do not mean the harbor was empty. Return to the current session if a day is unavailable. Flood and equipment readings remain separate from visual replay.
+- **Simulate → Sky & Sea → One day in the harbor** loads a selected day. Play, pause or seek to compare predicted tides and observed weather in summer and winter. Return to the current session if a day is unavailable. Flood and equipment readings remain separate from visual replay.
 - **Views → Long Point · shoreline history** compares solid and dashed high-water lines at a fixed scale. Fade one with the arrow keys. Survey indicators differ. Avoid inferring erosion rates. Close and retry if the lines are unavailable. See [harbor sources](harbor-history.md).
 - For a low-motion presentation, use the 2D map, search, exact water levels and the numeric section readout. Use Tab, Enter and arrow keys. For exports, engineering tools and Board preferences, see the [control map](public-tour.md).
 

@@ -43,6 +43,13 @@ with sync_playwright() as p:
     page.screenshot(path=args.output/"pier.jpg",quality=75)
     result = page.evaluate("""async () => {
       const app = __PTOWN_APP__;
+      for (const key of ["vessels","vesselTraffic"]) {
+        if (app.sceneCtx.layers.getLayer(key) || document.querySelector('[data-layer="'+key+'"]'))
+          throw Error("Unexpected vessel layer "+key);
+      }
+      for (const key of ["ferry","moorings","navAids"]) {
+        if (!app.sceneCtx.layers.getLayer(key)?.children.length) throw Error("Missing infrastructure "+key);
+      }
       if (!app.search.selectById('road:ryder')) throw Error("Ryder missing");
       document.querySelector('[data-workspace=simulate]').click();
       app.setDatum("NAVD88");

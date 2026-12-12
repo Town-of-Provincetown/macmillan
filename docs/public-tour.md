@@ -7,14 +7,14 @@ Open **Tools** in the 3D model. Start in **Explore**. Search for Ryder Street or
 | Town and pier camera presets | Views, including the Board dock’s Views button |
 | Share, prepare an offline copy or open the 2D map | Views |
 | Station clock, tide, datum, surge, flood modes, rainfall, project comparison, storm exercise | Simulate → Tide |
-| Time, season, weather, waves, draft, vessels and harbor replay | Simulate → Sky & Sea |
+| Time, season, weather, waves, draft and harbor conditions | Simulate → Sky & Sea |
 | Solar study, visibility, massing, emergency routes and underground GIS | Simulate → Plan |
 | Pier section, condition colors, structural and town layers, labels, bathymetry, X-ray and water opacity | Inspect → Layers |
 | Measure, export a region, load or export infrastructure GIS, simulate faults or connect a relay | Inspect → Tools |
 | Board preferences and graphics quality | Inspect → Tools |
 | One-finger pan or orbit, zoom, tilt, north, Clean View | Board dock |
 
-The live relay and station clock are separate. An observation’s time appears with the reading. A modeled tide or simulated exercise is a scenario. The harbor replay indicates its own sources. Night windows, simulated vessel wakes, sky and foam are illustrative. They do not modify the water level, clearance or flood calculations.
+The live relay and station clock are separate. An observation’s time appears with the reading. A modeled tide or simulated exercise is a scenario. The harbor replay indicates its own sources. Night windows, sky and foam are illustrative. They do not modify the water level, clearance or flood calculations.
 
 ## Release checks
 
@@ -22,4 +22,4 @@ Run `node scripts/verify_arrival.mjs` and `python3 scripts/verify_marine.py`. Us
 
 - At 1280 × 720 and 1366 × 768, repeat with keyboard, touch, Board mode and 200% zoom. Exercise each row above. Verify alert access with simulated equipment only.
 - Check interruption, tab suspension, replay, reduced motion, copied links and slow tiles. The view should stay where the visitor takes over.
-- Match Approach, Waterfront and T-Head views at Dawn, Noon, Sunset and Night on Balanced and High. Include a moving ferry and a stopped vessel. Look for wake fade after stopping and clearing on seek. Compare high and low tides with each analytical overlay.
+- Match Approach, Waterfront and T-Head views at Dawn, Noon, Sunset and Night on Balanced and High. Check the floating docks and navigation lights at each tide. Compare high and low tides with each analytical overlay.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {readView,viewUrl} from "../src/core/viewState.ts";
+import {layers,readView,viewUrl} from "../src/core/viewState.ts";
 const base = new URL("https://example.org/macmillan/?relay=private&token=secret&asset=elsewhere#staff");
 const state = {target:[2.55,3.5,-12], tide:9.5, scenarios:["ryder_dune"], rain:1,
   datum:"MLW", feature:"lm:town_hall", orbit:[250,1.23,0.89],
@@ -7,6 +7,10 @@ const state = {target:[2.55,3.5,-12], tide:9.5, scenarios:["ryder_dune"], rain:1
 // Legacy chapter links still open the stored camera position.
 const legacy = new URL("?view=1."+btoa(JSON.stringify({...state,chapter:4})),base);
 assert.deepEqual(JSON.parse(JSON.stringify(readView(legacy))), state);
+// A saved v1 view can set retired bits without shifting later layers.
+const visibility = "0".repeat(10)+"11"+"0".repeat(15)+"11";
+const saved = readView(viewUrl({...state,visibility},base));
+assert.deepEqual(layers.filter((id,i)=>id && saved.visibility[i]==="1"),["ccsBathy","labels"]);
 const url = viewUrl({...state,token:"secret",fault:"command"},base);
 assert.equal(url.pathname,"/macmillan/");
 assert.equal(url.hash,"");

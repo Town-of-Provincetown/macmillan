@@ -10,7 +10,7 @@
 | [Prepared 2D fallback](meeting.md) | Chromium passed touch, keyboard search, asset preparation, cancellation, storage failures, offline share restoration and stale copy detection. One offline 2D reopen took 8.328 s. |
 | [Flood comparison](flood-comparison.md) | Building and flood checks passed. Independent parcel join and regression fixtures cover baseline and Ryder, crest behavior, rain, state probabilities, threshold paths and the simulated exercise. |
 | [Pier cutaway](pier-section.md) | 70 supports checked against the fixture. Isolated Chromium control smoke passed. Equipment status and zone evidence remain distinct. |
-| [Harbor activity and shoreline](harbor-history.md) | Two AIS subsets, tide predictions, station weather and dated vectors passed replay checks. No verified historical storm time series, contemporary ferry schedule for those days or approved historical aerial pair. |
+| [Harbor activity and shoreline](harbor-history.md) | Tide predictions, station weather and dated vectors passed replay checks. No verified historical storm time series or approved historical aerial pair. |
 | Build and data | Production Vite build, TypeScript, coordinate, terrain, building/road, flood, marine, infrastructure and local relay/pilot checks passed. No production fault was sent. |
 
 ### Integrated browser check

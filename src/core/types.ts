@@ -151,7 +151,6 @@ export type PierLayerKey =
   | "buildings"
   | "ferry"
   | "utilities"
-  | "vessels"
   | "ccsBathy"
   | "ccsVectors"
   | "shore"
@@ -168,7 +167,6 @@ export type PierLayerKey =
   | "moorings"
   | "eelgrass"
   | "navAids"
-  | "vesselTraffic"
   | "emergencyRoutes"
   | "townXray"
   | "pierInfra";
@@ -646,21 +644,11 @@ export interface MooringRecord {
   swingRadiusFt: number;
   maxDraftFt: number;
   status: string;
-  vesselType: string;
 }
 
 export interface FairwayRecord {
   id: string;
   name: string;
-  vesselId: string;
-  vesselName: string;
-  vesselType: "catamaran_ferry" | "whale_watch" | "trawler" | "harbor_launch";
-  role: string;
-  draftFt: number;
-  lengthFt: number;
-  beamFt: number;
-  cruiseKt: number;
-  harborKt: number;
   minRequiredNavd88Ft: number;
   minSeabedNavd88Ft: number;
   maxSeabedNavd88Ft: number;
@@ -675,29 +663,6 @@ export interface NavigationData {
   mooringFields: MooringFieldRecord[];
   moorings: MooringRecord[];
   fairways: FairwayRecord[];
-}
-
-export interface LiveVesselTelemetry {
-  id: string;
-  name: string;
-  callsign: string;
-  vesselType: "catamaran_ferry" | "whale_watch" | "trawler" | "harbor_launch";
-  role: string;
-  draftFt: number;
-  lengthFt: number;
-  beamFt: number;
-  speedKt: number;
-  headingDeg: number;
-  x: number;
-  z: number;
-  routeId: string;
-  routeName: string;
-  status: string;
-}
-
-export interface VesselFeedAdapter {
-  readonly sourceName: string;
-  sampleVessels: (tSec: number) => LiveVesselTelemetry[];
 }
 
 export interface MarineOpsState {

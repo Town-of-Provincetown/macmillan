@@ -25,6 +25,7 @@ function snapshot(app: AppController, extra: Extensions): PublicView {
     feature: app.search.selectedId(),
     captured: env.isLivePinned() ? new Date().toISOString() : undefined,
     visibility: layers.map(id => {
+      if (!id) return "0";
       const visible = id === "labels" ? state.showLabels :
         sceneCtx.layers.getLayer(id)?.visible ?? layerCheckbox(id)?.checked;
       return visible ? "1" : "0";
@@ -96,6 +97,7 @@ export async function installShare(app: AppController, extra: Extensions) {
     if (view.scenarios.length) await app.applyScenarios(view.scenarios);
     if (view.feature && view.feature !== "cam:overview" && !app.search.selectById(view.feature)) notice("Shared feature unavailable");
     if (view.visibility) layers.forEach((id,i) => {
+      if (!id) return;
       const box = layerCheckbox(id);
       const desired = view.visibility![i] === "1";
       if (box && box.checked !== desired) {

@@ -402,7 +402,6 @@ export function buildMacMillanPier(
     ["buildings", true],
     ["ferry", true],
     ["utilities", true],
-    ["vessels", true],
     ["ccsBathy", true],
     ["ccsVectors", false],
     ["modernization", false],
@@ -1760,93 +1759,7 @@ export function buildMacMillanPier(
   }
 
   // -------------------------------------------------------------------------
-  // 9. Representative Vessels (Floating dynamically with Tide)
-  // -------------------------------------------------------------------------
-  {
-    const makeBoat = (
-      len: number,
-      beam: number,
-      hullColor: number,
-      cabinColor: number,
-      type: "trawler" | "ferry" | "schooner"
-    ) => {
-      const g = new THREE.Group();
-      const matH = new THREE.MeshStandardMaterial({ color: hullColor, roughness: 0.65 });
-      const matC = new THREE.MeshStandardMaterial({ color: cabinColor, roughness: 0.6 });
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(beam, 6, len * 0.85), matH);
-      hull.position.set(0, 1.5, 0);
-      hull.castShadow = true;
-      const bow = new THREE.Mesh(
-        new THREE.ConeGeometry(beam * 0.52, len * 0.22, 4),
-        matH
-      );
-      bow.rotation.x = Math.PI / 2;
-      bow.rotation.y = Math.PI / 4;
-      bow.scale.set(1.0, 1.0, 0.7);
-      bow.position.set(0, 1.8, len * 0.48);
-      const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(beam * 0.72, 7.5, len * 0.34),
-        matC
-      );
-      cabin.position.set(0, 7.2, len * 0.1);
-      cabin.castShadow = true;
-      g.add(hull, bow, cabin);
-
-      if (type === "trawler") {
-        const mast = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.35, 0.45, 22, 6),
-          matC
-        );
-        mast.position.set(0, 14, -len * 0.05);
-        g.add(mast);
-      } else if (type === "schooner") {
-        [-12, 12].forEach((mz) => {
-          const mast = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.35, 0.45, 46, 6),
-            new THREE.MeshStandardMaterial({ color: 0x92400e })
-          );
-          mast.position.set(0, 25, mz);
-          g.add(mast);
-        });
-      }
-      return g;
-    };
-
-    const fleet: Array<{
-      len: number;
-      beam: number;
-      hc: number;
-      cc: number;
-      type: "trawler" | "ferry" | "schooner";
-      x: number;
-      z: number;
-      rot: number;
-    }> = [
-      { len: 56, beam: 16, hc: 0x1e3a8a, cc: 0xf8fafc, type: "trawler", x: 185, z: 930, rot: Math.PI / 2 },
-      { len: 52, beam: 15, hc: 0x7f1d1d, cc: 0xf8fafc, type: "trawler", x: 280, z: 966, rot: -Math.PI / 2 },
-      { len: 58, beam: 16, hc: 0x064e3b, cc: 0xf8fafc, type: "trawler", x: 215, z: 1090, rot: Math.PI / 2 },
-      { len: 62, beam: 17, hc: 0x1e293b, cc: 0xe2e8f0, type: "trawler", x: 145, z: 1205, rot: -Math.PI / 2 },
-      { len: 64, beam: 18, hc: 0x991b1b, cc: 0xf8fafc, type: "trawler", x: 235, z: 1296, rot: Math.PI / 2 },
-      { len: 88, beam: 24, hc: 0xffffff, cc: 0x0284c7, type: "ferry", x: -68, z: 598, rot: Math.PI / 2 },
-      { len: 64, beam: 15, hc: 0x14532d, cc: 0xfef3c7, type: "schooner", x: -68, z: 842, rot: Math.PI / 2 },
-      { len: 54, beam: 14, hc: 0xf8fafc, cc: 0x334155, type: "trawler", x: -50, z: 883, rot: -Math.PI / 2 },
-      { len: 125, beam: 34, hc: 0xf8fafc, cc: 0x1d4ed8, type: "ferry", x: -78, z: 1255, rot: Math.PI },
-    ];
-    fleet.forEach((v) => {
-      const b = makeBoat(v.len, v.beam, v.hc, v.cc, v.type);
-      b.position.set(v.x, 0, v.z);
-      b.rotation.y = v.rot;
-      layerGroups.vessels.add(b);
-      tideDynamic.push({
-        onTide(_wyNavd, wyMlw) {
-          b.position.y = wyMlw;
-        },
-      });
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 10. Foth Phase 1 Modernization Proposal Overlay
+  // 9. Foth Phase 1 Modernization Proposal Overlay
   // -------------------------------------------------------------------------
   function ensureProposal() {
     if (layerGroups.modernization.children.length) return;
