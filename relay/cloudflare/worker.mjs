@@ -9,7 +9,7 @@ import { createRelayEngine } from "../core.mjs";
 import { CloudflareKvRelayStore, MemoryRelayStore } from "../store.mjs";
 
 const DEFAULT_REGISTRY_BASE_URL =
-  "https://provincetown-ma.github.io/macmillan/data/pier";
+  "https://town-of-provincetown.github.io/macmillan/data/pier";
 const KV_STATE_KEY = "pier_infra_state_v1";
 const KV_POINTS_CACHE_KEY = "pier_registry_points_v1";
 const KV_LINES_CACHE_KEY = "pier_registry_lines_v1";
@@ -128,7 +128,7 @@ function createWorkerEngine(env, registry) {
     notifyDebounceSec: env.NOTIFY_DEBOUNCE_SEC ?? 0,
     corsOrigin: env.CORS_ORIGIN ?? "*",
     publicBaseUrl:
-      env.PUBLIC_BASE_URL ?? "https://provincetown-ma.github.io/macmillan/",
+      env.PUBLIC_BASE_URL ?? "https://town-of-provincetown.github.io/macmillan/",
   });
 }
 

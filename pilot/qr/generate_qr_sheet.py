@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-DEFAULT_BASE_URL = "https://provincetown-ma.github.io/macmillan/"
+DEFAULT_BASE_URL = "https://town-of-provincetown.github.io/macmillan/"
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_POINTS_PATH = REPO_ROOT / "public" / "data" / "pier" / "infra_points.geojson"
 DEFAULT_LINES_PATH = REPO_ROOT / "public" / "data" / "pier" / "infra_lines.geojson"

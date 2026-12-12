@@ -102,7 +102,7 @@ export async function startRelayServer(configOverrides = {}) {
     publicBaseUrl:
       configOverrides.publicBaseUrl ??
       env.PUBLIC_BASE_URL ??
-      "https://provincetown-ma.github.io/macmillan/",
+      "https://town-of-provincetown.github.io/macmillan/",
     nowFn: configOverrides.nowFn,
     fetchFn: configOverrides.fetchFn,
     onLog,

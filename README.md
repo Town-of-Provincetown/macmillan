@@ -2,8 +2,8 @@
 
 Interactive, survey-accurate 3D digital twin and WebGL simulation platform covering the **Town of Provincetown** and **MacMillan Pier**, Massachusetts — built with TypeScript, Vite, Three.js (`r174`), `three-mesh-bvh`, Cascaded Shadow Maps (CSM), an RFC 7946 GIS/QGIS infrastructure registry, a live SSE telemetry relay, and a reproducible Python open-data pipeline.
 
-- **[Launch Live 3D Digital Twin (GitHub Pages)](https://provincetown-ma.github.io/macmillan/)** *(defaults safely to Simulated Mode)*
-- **[Launch with Live Railway Telemetry](https://provincetown-ma.github.io/macmillan/?relay=https://macmillan-production.up.railway.app)** *(connects via SSE to the live Phase 4D Railway relay)*
+- **[Launch Live 3D Digital Twin (GitHub Pages)](https://town-of-provincetown.github.io/macmillan/)** *(defaults safely to Simulated Mode)*
+- **[Launch with Live Railway Telemetry](https://town-of-provincetown.github.io/macmillan/?relay=https://macmillan-production.up.railway.app)** *(connects via SSE to the live Phase 4D Railway relay)*
 
 ## Key Capabilities
 

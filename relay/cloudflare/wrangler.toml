@@ -6,8 +6,8 @@ compatibility_date = "2025-01-01"
 HEARTBEAT_TIMEOUT_SEC = "300"
 NOTIFY_DEBOUNCE_SEC = "0"
 CORS_ORIGIN = "*"
-PUBLIC_BASE_URL = "https://provincetown-ma.github.io/macmillan/"
-REGISTRY_BASE_URL = "https://provincetown-ma.github.io/macmillan/data/pier"
+PUBLIC_BASE_URL = "https://town-of-provincetown.github.io/macmillan/"
+REGISTRY_BASE_URL = "https://town-of-provincetown.github.io/macmillan/data/pier"
 REGISTRY_CACHE_TTL_SEC = "3600"
 
 [triggers]
