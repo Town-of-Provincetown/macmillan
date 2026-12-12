@@ -11,6 +11,12 @@
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
 
+<nav id="local-actions" aria-label="Map">
+  <button id="local-earth">Earth</button>
+  <button id="local-pier">MacMillan Pier</button>
+  <button id="local-tilt" title="Switch between overhead and angled views">3D</button>
+  <button id="local-tools" aria-label="Show tools">Tools</button>
+</nav>
 <header class="topbar">
   <div class="brand">
     <div class="brand-badge">PT</div>
@@ -25,8 +31,8 @@
     <button data-workspace="simulate" aria-pressed="false" aria-controls="drawer">Simulate</button>
     <button data-workspace="inspect" aria-pressed="false" aria-controls="drawer">Inspect</button>
   </nav>
+  <button id="hide-tools" class="mini-btn" aria-label="Hide tools">✕</button>
   <button id="btn-views" aria-expanded="false" aria-controls="board-views-popover">Views ▾</button>
-  <button id="start-tour">Ferry tour</button>
 
   <div class="topbar-right">
     <div class="search-wrap" id="town-search-wrap">
@@ -646,20 +652,6 @@
 
 <button type="button" class="exit-annotate-btn" id="btn-exit-annotate">Show UI</button>
 
-<section id="tour" aria-label="Ferry tour" hidden>
-  <p id="tour-caption" role="status"></p>
-  <div>
-    <select id="tour-chapter" aria-label="Go to chapter"></select>
-    <button id="tour-play">Pause</button>
-    <button id="tour-replay">Replay</button>
-    <button id="tour-present" aria-pressed="false">Present</button>
-    <button id="tour-fullscreen">Full screen</button>
-    <button id="tour-copy">Copy chapter</button>
-    <button id="tour-skip">Skip</button>
-    <button id="tour-exit">Exit tour</button>
-  </div>
-  <div><span id="tour-share-status" role="status"></span><input id="tour-link" aria-label="Chapter link" readonly hidden></div>
-</section>
 <div class="hint-bar">Left-drag: Orbit · Right-drag / Shift+drag: Pan · Scroll: Zoom · WASD: Fly · Click any structure to inspect</div>
 
 <script type="module" src="/src/main.ts"></script>

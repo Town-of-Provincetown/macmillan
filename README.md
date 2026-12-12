@@ -5,9 +5,9 @@ Interactive, survey-accurate 3D digital twin and WebGL simulation platform cover
 - **[Launch Live 3D Digital Twin (GitHub Pages)](https://town-of-provincetown.github.io/macmillan/)** *(defaults safely to Simulated Mode)*
 - **[Launch with Live Railway Telemetry](https://town-of-provincetown.github.io/macmillan/?relay=https://macmillan-production.up.railway.app)** *(connects via SSE to the live Phase 4D Railway relay)*
 
-## Public harbor tour
+## Explore from Earth
 
-Start with **Ferry tour** or **Places → Ryder Street**. **Simulate** compares the connected flood model with a proposed dune. **Inspect** opens the pier section and the engineering tools. The [meeting guide](docs/guide.md) covers offline preparation, recovery, sharing and data sources. [Open the 2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) if WebGL is unavailable.
+Spin the globe and zoom into Provincetown, or select **MacMillan Pier**. Choose **Tools** to search, switch views or change layers. **Simulate** compares the connected flood model with a proposed dune. **Inspect** opens the pier section and the engineering tools. The [meeting guide](docs/guide.md) covers offline preparation, recovery, sharing and data sources. [Open the 2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) if WebGL is unavailable.
 
 Flood counts describe modeled exposure. The assessed total counts each affected matched parcel once and cannot predict damage. The storm exercise is synthetic. Check the [release record](docs/release.md) for measurements and pending hardware tests.
 

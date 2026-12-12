@@ -23,7 +23,6 @@ function snapshot(app: AppController, extra: Extensions): PublicView {
     scenarios: state.activeScenarios, mode: state.mode, flood: state.floodMode,
     sky: [isoDate, hour, weather, windKt, windDirDeg],
     feature: app.search.selectedId(),
-    chapter: app.tour.chapter() ?? undefined,
     captured: env.isLivePinned() ? new Date().toISOString() : undefined,
     visibility: layers.map(id => {
       const visible = id === "labels" ? state.showLabels :
@@ -48,17 +47,14 @@ export async function installShare(app: AppController, extra: Extensions) {
   const copy = document.createElement("button");
   copy.id = "share-view";
   copy.textContent = "Copy view link";
-  const message = document.createElement("span");
-  message.setAttribute("role", "status");
-  const manual = document.createElement("input");
-  manual.readOnly = true;
-  manual.hidden = true;
-  manual.setAttribute("aria-label", "Public view link");
-  host.prepend(copy, message, manual);
+  const feedback = document.createElement("span");
+  feedback.setAttribute("role", "status");
+  const field = document.createElement("input");
+  field.readOnly = true;
+  field.hidden = true;
+  field.setAttribute("aria-label", "Public view link");
+  host.prepend(copy, feedback, field);
   copy.onclick = async () => {
-    const touring = app.tour.chapter() !== null;
-    const feedback = touring ? document.getElementById("tour-share-status")! : message;
-    const field = touring ? document.getElementById("tour-link") as HTMLInputElement : manual;
     field.hidden = true;
     try {
       field.value = viewUrl(snapshot(app, extra)).href;
@@ -86,7 +82,6 @@ export async function installShare(app: AppController, extra: Extensions) {
   if (!view) return notice("Invalid or unsupported view. Showing the pier");
   const {env, sceneCtx} = app;
   try {
-    if (view.chapter !== undefined) app.tour.show(view.chapter);
     if (view.sky) {
       const [date, hour, weather, speed, direction] = view.sky;
       env.applyDateIso(date);

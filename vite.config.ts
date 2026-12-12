@@ -9,6 +9,8 @@ const digest = (bytes: Buffer | string) => createHash("sha256").update(bytes).di
 // Only bundled code and the named public GIS layers belong in a meeting pack.
 // Never crawl fetch history, the relay, private imports or optional archives.
 function meetingLayers(dir: string) {
+  const earth = [0,1,2].flatMap(z => Array.from({ length: 4**z }, (_,i) =>
+    `earth/${z}-${i % 2**z}-${Math.floor(i / 2**z)}.jpg`));
   const terrain = JSON.parse(readFileSync(join(dir, "data/terrain/manifest.json"), "utf8"));
   const lods: {tiles: {heightmap: string; texture: string}[]}[] = Object.values(terrain.lods);
   const tiles = lods.flatMap(lod => lod.tiles.flatMap(t => [t.heightmap, t.texture]));
@@ -16,6 +18,7 @@ function meetingLayers(dir: string) {
     throw Error("Invalid terrain tile paths");
   }
   return [
+    ...earth,
     "replay/2024-07-15.json", "replay/2024-12-21.json", "replay/manifest.json", "replay/shore.json",
     "terrain/manifest.json", "terrain/water_depth_grid.bin", "terrain/coastal_structures.json",
     ...tiles.map(t => "terrain/" + t),

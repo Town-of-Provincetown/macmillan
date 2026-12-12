@@ -21,7 +21,6 @@ export interface PublicView {
   flood?: FloodMode;
   visibility?: string;
   sky?: [string, number, WeatherKind, number, number];
-  chapter?: number;
   captured?: string;
   comparison?: unknown;
   section?: unknown;
@@ -36,7 +35,7 @@ function validate(v: PublicView): PublicView | null {
       !v.target.every(n => finite(n,-100000,100000)) || !finite(v.tide,-15,35) ||
       !Array.isArray(v.scenarios) || new Set(v.scenarios).size !== v.scenarios.length ||
       !v.scenarios.every(id => ["ryder_dune","west_end_barriers","long_point_dike","east_end_corridor"].includes(id))) return null;
-  const {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,chapter,captured,comparison,section,replay} = v;
+  const {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,captured,comparison,section,replay} = v;
   if (feature !== undefined && (typeof feature !== "string" || !/^[\w.:-]{1,100}$/.test(feature))) return null;
   if (rain !== undefined && !finite(rain,0,6)) return null;
   if (orbit !== undefined && (!Array.isArray(orbit) || orbit.length !== 3 ||
@@ -50,10 +49,9 @@ function validate(v: PublicView): PublicView | null {
       new Date(sky[0]).toISOString().slice(0,10) !== sky[0] || !finite(sky[1],0,24) ||
       !["clear","partly_cloudy","overcast","fog","rain","snow"].includes(sky[2]) ||
       !finite(sky[3],0,200) || !finite(sky[4],0,360))) return null;
-  if (chapter !== undefined && (!Number.isInteger(chapter) || !finite(chapter,0,4))) return null;
   if (captured !== undefined && (typeof captured !== "string" || new Date(captured).toISOString() !== captured)) return null;
   // Extension owners validate their own payload before applying it.
-  return {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,chapter,captured,comparison,section,replay};
+  return {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,captured,comparison,section,replay};
 }
 
 export function readView(url = new URL(location.href)): PublicView | null {

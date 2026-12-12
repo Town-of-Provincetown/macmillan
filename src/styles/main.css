@@ -3761,22 +3761,22 @@ body.perf-balanced .pier-alerts-hud {
 
 /* Shared laptop and Board shell */
 :focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
-#public-modes, #explore-tools, #tour > div {
+#public-modes, #explore-tools {
   display: flex; align-items: center; gap: 4px;
 }
-#explore-tools, #tour > div { flex-wrap: wrap; }
+#explore-tools { flex-wrap: wrap; }
 #public-modes { padding: 3px; background: #050f1d; border-radius: 10px; }
-#public-modes button, #btn-views, #start-tour, #explore-tools button, #tour :is(button,select),
+#public-modes button, #btn-views, #explore-tools button,
 body:not(.board-mode) .drawer-tab-btn {
   background: #182e43; color: #ecf5ff; border: 1px solid #395672; border-radius: 7px;
   min-height: 44px; cursor: pointer; padding: 7px 11px; font: 600 14px system-ui;
 }
-#public-modes button[aria-pressed=true], #tour [aria-pressed=true],
-#btn-views[aria-expanded=true], #start-tour, body:not(.board-mode) .drawer-tab-btn.active {
+#public-modes button[aria-pressed=true],
+#btn-views[aria-expanded=true], body:not(.board-mode) .drawer-tab-btn.active {
   background: #99f6e4; color: #042f2e; border-color: #99f6e4;
 }
-#public-modes button:hover, #start-tour:hover, #btn-views:hover, #tour button:hover { border-color: white; }
-#start-tour, #btn-views { white-space: nowrap; }
+#public-modes button:hover, #btn-views:hover { border-color: white; }
+#btn-views { white-space: nowrap; }
 .topbar .search-input, .topbar .quick-jump-btn, #btn-board-mode, .search-clear { min-height: 44px; }
 body .topbar .telemetry { display: none; }
 body[data-workspace=inspect] .topbar .telemetry {
@@ -3808,18 +3808,6 @@ body:not(.board-mode) .board-views-popover.open {
 .views-pop-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
 .views-pop-title { color: #99f6e4; margin-bottom: 5px; font-size: 14px; }
 .views-pop-grid .mini-btn { min-height: 44px; font-size: 13px; }
-#tour {
-  position: fixed; z-index: 28; bottom: 14px; left: 50%; transform: translateX(-50%);
-  width: max-content; max-width: calc(100vw - 24px); padding: 12px;
-  background: #071624ed; color: #fff; border: 1px solid var(--border); border-radius: 14px;
-}
-#tour-caption { font: 500 16px/1.4 system-ui; margin: 0 0 8px; text-align: center; }
-#tour > div { justify-content: center; }
-body.board-mode #tour { bottom: 92px; }
-body.tour-present #tour { bottom: 24px; }
-body.tour-present #tour :is(button,select) { min-height: 56px; font-size: 17px; }
-body.tour-present #tour-caption { font-size: 21px; }
-body.tour-present #btn-exit-annotate { display: none; }
 body.has-alerts.annotate-mode #pier-alerts-hud { display: block !important; }
 @media (max-width: 1170px) {
   .brand > div:not(.brand-badge), body.board-mode .brand > div:not(.brand-badge) { display: none; }
@@ -3829,18 +3817,13 @@ body.has-alerts.annotate-mode #pier-alerts-hud { display: block !important; }
   .topbar .brand { display: none; }
   .topbar-right { flex-basis: 100%; justify-content: center; }
   .topbar .search-wrap, body.board-mode .topbar .search-wrap { flex: 1; min-width: 0; }
-  #public-modes button, #btn-views, #start-tour { font-size: 12px; padding: 4px 7px; }
-  #tour { max-height: 55dvh; overflow: auto; }
+  #public-modes button, #btn-views { font-size: 12px; padding: 4px 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-body.tour-active #labels-layer { visibility: hidden; }
 body.board-mode #drawer-tabs { grid-template-columns: repeat(auto-fit,minmax(88px,1fr)); }
-body:has(#meeting-network:not([hidden])) #tour { bottom: 42px; }
-#tour-link { width: min(540px, 100%); min-height: 44px; font-size: 16px; }
-#start-tour:disabled { opacity: .6; cursor: default; }
 /* Hide engineering callouts outside Inspect and keep the scorecard clear of the drawer. */
 body:not([data-workspace=inspect]) #labels-layer .lbl3d:not(.town-landmark,.proposed) { display: none !important; }
 body:not(.board-mode)[data-workspace=simulate] #impact-scorecard {

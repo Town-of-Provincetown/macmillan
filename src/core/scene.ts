@@ -73,6 +73,7 @@ export interface OrbitControlsState {
   updateCamera: (dt?: number) => void;
   setTouchDragMode: (mode: TouchDragMode) => void;
   getTouchDragMode: () => TouchDragMode;
+  onZoomOut?: () => void;
   zoomBy: (factor: number) => void;
   resetNorth: () => void;
   togglePlanView: () => void;
@@ -411,6 +412,7 @@ export function initScene(
     },
     zoomBy(factor: number) {
       this.tRadius = Math.max(35, Math.min(36000, this.tRadius * factor));
+      if (factor > 1 && this.tRadius >= 19000) this.onZoomOut?.();
     },
     resetNorth() {
       this.tTheta = Math.round(this.tTheta / (Math.PI * 2)) * Math.PI * 2;
@@ -510,6 +512,12 @@ export function initScene(
     return [p1, p2];
   }
 
+  function overheadMap() {
+    return controls.tPhi < .1 && document.body.classList.contains("minimal-twin");
+  }
+  function panFactor() {
+    return 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov/2)) / renderer.domElement.clientHeight;
+  }
   function applyGroundPan(dx: number, dy: number, factor = 0.0014): void {
     const scale = controls.radius * factor;
     panRightVec.set(Math.cos(controls.theta), 0, -Math.sin(controls.theta));
@@ -579,6 +587,7 @@ export function initScene(
         Math.hypot(ptr.x - ptr.downX, ptr.y - ptr.downY)
       );
       const isPan =
+        overheadMap() ||
         ptr.button === 2 ||
         ptr.shiftKey ||
         e.shiftKey ||
@@ -590,7 +599,7 @@ export function initScene(
           Math.min(Math.PI * 0.495, controls.tPhi - dy * 0.0055)
         );
       } else {
-        applyGroundPan(dx, dy, 0.0014);
+        applyGroundPan(dx, dy, overheadMap() ? panFactor() : 0.0014);
       }
     } else {
       const pair = getFirstTwoPointers();
@@ -602,13 +611,10 @@ export function initScene(
 
       if (prevPinchDist > 8 && dist > 8 && prevPinchMid) {
         const ratio = Math.max(0.7, Math.min(1.4, prevPinchDist / dist));
-        controls.tRadius = Math.max(
-          35,
-          Math.min(36000, controls.tRadius * ratio)
-        );
+        controls.zoomBy(ratio);
         const mdx = midX - prevPinchMid.x;
         const mdy = midY - prevPinchMid.y;
-        applyGroundPan(mdx, mdy, 0.0015);
+        applyGroundPan(mdx, mdy, overheadMap() ? panFactor() : 0.0015);
       }
       prevPinchDist = dist;
       prevPinchMid = { x: midX, y: midY };
@@ -702,8 +708,13 @@ export function initScene(
     "wheel",
     (e) => {
       e.preventDefault();
-      const factor = 1 + e.deltaY * 0.0011;
-      controls.tRadius = Math.max(35, Math.min(36000, controls.tRadius * factor));
+      const factor = Math.exp(THREE.MathUtils.clamp(e.deltaY * .0011,-1,1));
+      if (overheadMap()) {
+        const offset = (Math.max(35, Math.min(36000,controls.tRadius*factor))-controls.tRadius)*panFactor();
+        controls.tTarget.x -= (e.clientX - innerWidth/2)*offset;
+        controls.tTarget.z -= (e.clientY - innerHeight/2)*offset;
+      }
+      controls.zoomBy(factor);
     },
     { passive: false }
   );

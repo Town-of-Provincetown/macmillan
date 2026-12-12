@@ -368,8 +368,6 @@ interface PreparedFairway {
 }
 
 export class SimulatedScheduleAdapter implements VesselFeedAdapter {
-  // Only the opt-in ferry tour sets a route fraction. Other traffic keeps its clock.
-  arrivalProgress: number | null = null;
   public readonly sourceName = "SimulatedScheduleAdapter (Pluggable AIS Ready)";
   private readonly routes: PreparedFairway[];
 
@@ -456,9 +454,7 @@ export class SimulatedScheduleAdapter implements VesselFeedAdapter {
     const out: LiveVesselTelemetry[] = [];
     for (const r of this.routes) {
       const { fw, transitSec, dwellStartSec, dwellEndSec, cycleSec, phaseOffsetSec } = r;
-      const tc = fw.id === "boston_ferry" && this.arrivalProgress !== null
-        ? dwellStartSec + transitSec * this.arrivalProgress
-        : (((tSec + phaseOffsetSec) % cycleSec) + cycleSec) % cycleSec;
+      const tc = (((tSec + phaseOffsetSec) % cycleSec) + cycleSec) % cycleSec;
 
       let u = 0;
       let forward = true;

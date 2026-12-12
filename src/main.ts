@@ -1,5 +1,5 @@
 import "./styles/main.css";
-import { openWorld } from "./ui/world";
+import { openWorld, type Destination, type LocalView } from "./ui/world";
 import { NAVD88_IN_MLW } from "./core/coords";
 import { initScene } from "./core/scene";
 import { createPierTextures } from "./core/textures";
@@ -36,8 +36,10 @@ async function loadPierData(): Promise<PierData> {
 
 async function bootstrap(): Promise<void> {
   if (new URLSearchParams(location.search).get("map") === "2d") return showMap();
-  const intro = !location.search && !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ? openWorld(true) : undefined;
+  const query = new URLSearchParams(location.search);
+  const direct = ["asset","view","relay","mode","benchmark"].some(key => query.has(key));
+  const entry = direct ? null : await openWorld(undefined, true);
+  document.body.classList.toggle("minimal-twin", !!entry);
   const progress = startup();
   const wrap = document.getElementById("canvas-wrap");
   const labelsLayer = document.getElementById("labels-layer");
@@ -54,14 +56,54 @@ async function bootstrap(): Promise<void> {
     });
   } catch {
     progress.finish();
-    await intro;
     return showMap();
   }
   let app!: AppController;
   const inMap = watchGraphics(sceneCtx, () => app, () => app?.search);
-  document.getElementById("btn-world")!.onclick = async () => {
+  const orbit = sceneCtx.controls;
+  function enterTown(destination: Destination) {
+    if (!destination) return;
+    if (destination === "pier") sceneCtx.setCameraPreset("overview");
+    else {
+      orbit.tTarget.set(destination.x, 0, destination.z);
+      orbit.tTheta = 0;
+      orbit.tPhi = 0.01;
+      orbit.tRadius = destination.radius;
+    }
+    orbit.target.copy(orbit.tTarget);
+    orbit.theta = orbit.tTheta;
+    orbit.phi = orbit.tPhi;
+    orbit.radius = orbit.tRadius;
+  }
+  enterTown(entry);
+  async function world(from?: LocalView) {
+    if (document.getElementById("world-map") || inMap()) return;
+    const destination = await openWorld(from);
+    if (destination) {
+      document.querySelector<HTMLButtonElement>('#public-modes [data-workspace="explore"]')?.click();
+      document.body.classList.add("minimal-twin");
+      enterTown(destination);
+    }
+  }
+  orbit.onZoomOut = () => void world({x:orbit.tTarget.x,z:orbit.tTarget.z,radius:orbit.tRadius});
+  document.getElementById("btn-world")!.onclick = () => {
     document.getElementById("btn-dock-views")!.click();
-    if (await openWorld()) sceneCtx.setCameraPreset("overview");
+    void world();
+  };
+  document.getElementById("local-earth")!.onclick = () => void world();
+  document.getElementById("local-pier")!.onclick = () => sceneCtx.setCameraPreset("overview");
+  const tilt = document.getElementById("local-tilt")!;
+  tilt.onclick = () => {
+    if (orbit.tPhi >= .25) orbit.resetNorth();
+    orbit.togglePlanView();
+  };
+  document.getElementById("local-tools")!.onclick = () => {
+    document.body.classList.remove("minimal-twin");
+    window.dispatchEvent(new Event("resize"));
+  };
+  document.getElementById("hide-tools")!.onclick = () => {
+    document.querySelector<HTMLButtonElement>('#public-modes [data-workspace="explore"]')!.click();
+    document.body.classList.add("minimal-twin");
   };
   const pierData = await progress.load("Pier", loadPierData);
   const textures = createPierTextures();
@@ -114,8 +156,7 @@ async function bootstrap(): Promise<void> {
   function animate(nowMs: number): void {
     // Let network callbacks and controls run while software rendering is slow.
     const idleSoftware = sceneCtx.isSoftwareRenderer && !updateAnalysis && !sceneCtx.controls.isInteracting();
-    // Prepare one frame behind the map so the pier is visible when it closes.
-    const behindWorld = Number.isFinite(lastFrameMs) && document.getElementById("world-map");
+    const behindWorld = document.getElementById("world-map");
     if (inMap() || behindWorld || document.hidden || (idleSoftware && nowMs - lastFrameMs < 1000) || (!benchmark && !sceneCtx.controls.isInteracting() && nowMs-lastFrameMs < 31)) {
       requestAnimationFrame(animate);
       return;
@@ -126,6 +167,8 @@ async function bootstrap(): Promise<void> {
     if (updateAnalysis) updateAnalysis(dt, nowMs * 0.001);
     else env.updateFrame(dt, nowMs * 0.001);
     sceneCtx.controls.updateCamera(dt);
+    const nextTilt = orbit.tPhi < .25 ? "3D" : "2D";
+    if (tilt.textContent !== nextTilt) tilt.textContent = nextTilt;
     terrain.update(sceneCtx.camera.position, sceneCtx.controls.target);
     beforeRender?.();
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
@@ -139,8 +182,7 @@ async function bootstrap(): Promise<void> {
     animate(now);
     resolve();
   }));
-  await intro;
-  await progress.wait(sceneCtx);
+  await progress.wait(sceneCtx, !!entry);
   const {load} = progress;
   const [
     { wireUIAndInteractions },
@@ -433,7 +475,6 @@ async function bootstrap(): Promise<void> {
     marineOps.updateMarineOps(harborTime, nightBoost);
     infraAlerts.update(tSec);
     search.update(tSec);
-    app.tour.tick(tSec * 1000);
   };
   const queued = progress.finish();
   await installShare(app, {section, replay, comparison});

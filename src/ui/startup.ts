@@ -20,7 +20,7 @@ export function startup() {
   let tide: number | undefined;
   let scene: SceneContext | undefined;
   const query = new URLSearchParams(location.search);
-  if (["asset","view","relay","benchmark","mode","tour"].some(k => query.has(k))) demand();
+  if (["asset","view","relay","benchmark","mode"].some(k => query.has(k))) demand();
   try {
     if (JSON.parse(localStorage.getItem("ptown.pierRelayConfig.v1") || "null")?.enabled) demand();
   } catch { /* Blocked storage leaves the session in public mode. */ }
@@ -65,7 +65,8 @@ export function startup() {
   }
   return {
     load,
-    async wait(ctx: SceneContext) {
+    async wait(ctx: SceneContext, loadTown = false) {
+      if (loadTown) demand();
       scene = ctx;
       const start = document.createElement("button");
       start.className = "mini-btn";

@@ -93,7 +93,7 @@ export function addPackControls(parent: HTMLElement) {
   const details = document.createElement("details");
   details.id = "meeting-pack";
   details.innerHTML = `<summary>Offline meeting copy</summary>
-    <p>Ferry tour, Ryder dune, flood exercise, 2D map, harbor replays and shoreline history. Other 3D projects and probability layers require a connection.</p>
+    <p>Globe, Ryder dune, flood exercise, 2D map, harbor replays and shoreline history. Other 3D projects and probability layers require a connection.</p>
     <p class="saved"></p><p role="status"></p>
     <button class="install" disabled>Prepare</button> <button class="remove" disabled>Remove</button>`;
   parent.append(details);

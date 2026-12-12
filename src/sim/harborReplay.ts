@@ -218,7 +218,6 @@ export function createHarborReplay(app: AppController) {
   exit.onclick = badge.onclick = stop;
   document.addEventListener("visibilitychange", () => { if (document.hidden) clock.pause(); });
   window.addEventListener("storm-replay-start",stop);
-  window.addEventListener("ferry-tour-start",stop);
   for (const name of ["click","input"]) document.addEventListener(name,event=>{
     if (saved && event.target instanceof Element && event.target.closest(
       "#btn-live,#tide-slider,.tide-presets,#sun-slider,#date-picker,#doy-slider,#weather-grid,#tod-presets,#season-presets"

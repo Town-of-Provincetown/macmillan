@@ -1,5 +1,4 @@
 import { openWorld } from "./world";
-import { chapters } from "./chapters";
 import { convertElevation, formatElev, lonLatToTownXZ, pierLocalXZToTown, pierPoint, toNavd88 } from "../core/coords";
 import type { AssetExposureData, BuildingRecord, Datum, FloodManifest, PierData, RoadSegment, SearchIndexEntry } from "../core/types";
 import { readView, viewUrl, type PublicView } from "../core/viewState";
@@ -77,7 +76,6 @@ export async function openMap(session?: MapSession) {
     <small class="network"></small>
     <div class="strip"><button id="recover">Try 3D</button><button id="world-2d" disabled>World</button><button id="pier-map">Pier</button>
       <button id="ryder-map">Ryder Street</button></div>
-    <select id="map-chapter" aria-label="Ferry tour still views"><option value="">Ferry tour · still views</option></select>
     <p class="meeting-error" role="status">Loading map…</p>
     <input type="search" aria-label="Find an address or asset" placeholder="Find an address or asset">
     <div class="hits"></div>
@@ -94,7 +92,7 @@ export async function openMap(session?: MapSession) {
     <small>Orange = exposed · ✓ = exposure removed · dashed = proposal. Screening estimates only. Shoreline approximated at 0 ft NAVD88.</small>
     <div id="map-section"></div><div id="map-shore"></div>
     <button id="map-share">Copy public view</button><input class="link" readonly aria-label="Public view" hidden>
-    <small>3D orbit, animated tour and engineering tools require WebGL 2. Map elevations are terrain estimates, not surveyed floors. Flood cells are 31.25 ft in the core and 62.5 ft beyond.</small>
+    <small>3D orbit and engineering tools require WebGL 2. Map elevations are terrain estimates, not surveyed floors. Flood cells are 31.25 ft in the core and 62.5 ft beyond.</small>
   </aside><canvas tabindex="0" aria-label="North-up waterfront. Pan with arrows and zoom with plus or minus."></canvas>`;
   document.body.append(modal);
   modal.oncancel = event => event.preventDefault();
@@ -246,28 +244,7 @@ export async function openMap(session?: MapSession) {
     inspect();
     draw();
   }
-  const chapter = get<HTMLSelectElement>("#map-chapter");
-  chapters.forEach((c,i) => chapter.add(new Option(c.name, String(i))));
-  function leaveChapter() {
-    if (view.chapter === undefined) return;
-    chapter.value = "";
-    view.chapter = undefined;
-    get("#map-selection").textContent = "Select a building or search by address.";
-  }
-  function still(i:number) {
-    const stop = chapters[i];
-    view.chapter = i;
-    view.feature = undefined;
-    view.target = [...stop.aim];
-    view.orbit = [i === 1 ? 7500 : 1400, 0, .1];
-    chapter.value = String(i);
-    get("#map-selection").textContent = stop.caption;
-    draw();
-  }
-  chapter.onchange = () => chapter.value ? still(Number(chapter.value)) : leaveChapter();
-  if (initial?.chapter !== undefined) still(initial.chapter);
   function select(entry: SearchIndexEntry) {
-    leaveChapter();
     view.target = [entry[3],entry[4],entry[5]];
     view.feature = entry[0];
     view.orbit![0] = entry[0] === "cam:overview" ? 1550 : entry[0] === "road:ryder" ? 1150 : 410;
@@ -278,7 +255,15 @@ export async function openMap(session?: MapSession) {
   }
   get<HTMLButtonElement>("#world-2d").disabled = false;
   get("#world-2d").onclick = async () => {
-    if (await openWorld()) select(index.get("cam:overview")!);
+    const destination = await openWorld();
+    if (destination === "pier") select(index.get("cam:overview")!);
+    else if (destination) {
+      view.target = [destination.x,0,destination.z];
+      view.feature = undefined;
+      view.orbit![0] = destination.radius;
+      get("#map-selection").textContent = "Select a building or search by address.";
+      draw();
+    }
   };
   get("#pier-map").onclick = () => select(index.get("cam:overview")!);
   get("#ryder-map").onclick = () => select(index.get("road:ryder") ?? entries.find(e=>/ryder/i.test(e[1]))!);
@@ -299,7 +284,6 @@ export async function openMap(session?: MapSession) {
   get("#zoom-out").onclick = () => zoom(1.35);
   canvas.onwheel = event => { event.preventDefault(); zoom(event.deltaY > 0 ? 1.15 : 1/1.15); };
   function pan(dx:number,dz:number) {
-    leaveChapter();
     view.target[0] = Math.max(-20000, Math.min(12000, view.target[0]+dx/scale()));
     view.target[2] = Math.max(-14000, Math.min(12000, view.target[2]+dz/scale()));
     draw();

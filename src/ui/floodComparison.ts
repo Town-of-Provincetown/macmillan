@@ -192,7 +192,6 @@ export function installFloodComparison(app: AppController) {
     }, 100);
   };
   window.addEventListener("harbor-replay-start", leave);
-  window.addEventListener("ferry-tour-start", leave);
   document.getElementById("btn-live")?.addEventListener("click", leave);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 

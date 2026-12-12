@@ -1,6 +1,6 @@
-# Harbor controls and ferry tour
+# Harbor controls
 
-Start in **Explore**. Search for Ryder Street or choose **Places** for Quick Jump. Drag to orbit, right-drag or Shift-drag to pan, scroll to zoom, and use WASD or the arrow keys to move. Click a structure to inspect it. Switching workspaces leaves the camera in place.
+Open **Tools** in the 3D model. Start in **Explore**. Search for Ryder Street or choose **Places** for Quick Jump. Drag to orbit, right-drag or Shift-drag to pan, scroll to zoom, and use WASD or the arrow keys to move. Click a structure to inspect it. Switching workspaces leaves the camera in place.
 
 | Task | Location |
 | --- | --- |
@@ -15,12 +15,6 @@ Start in **Explore**. Search for Ryder Street or choose **Places** for Quick Jum
 | One-finger pan or orbit, zoom, tilt, north, Clean View | Board dock |
 
 The live relay and station clock are separate. An observation’s time appears with the reading. A modeled tide or simulated exercise is a scenario. The harbor replay indicates its own sources. Night windows, simulated vessel wakes, sky and foam are illustrative. They do not modify the water level, clearance or flood calculations.
-
-## Run a presentation
-
-1. Finish live operation and turn off station updates. Choose **Ferry tour**. The 45-second route takes 8, 12, 9, 9 and 7 seconds through Long Point, the crossing, the T-Head, Commercial Street and High Pole Hill. It uses golden-hour light on the selected date.
-2. Choose **Present** for Clean View with larger controls. Full screen is optional. Pause or choose a chapter to hold a view. Copy chapter saves the current pose. Replay restarts the same controller.
-3. Skip, exit, press Escape or navigate manually to continue exploring from the current pose. The previous clock, layers and workspace return. Reduced motion holds still views, and the 2D map offers them from its chapter menu.
 
 ## Release checks
 

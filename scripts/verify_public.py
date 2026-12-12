@@ -43,9 +43,6 @@ with sync_playwright() as p:
     page.screenshot(path=args.output/"pier.jpg",quality=75)
     result = page.evaluate("""async () => {
       const app = __PTOWN_APP__;
-      app.tour.show(2);
-      if (app.tour.chapter() !== 2) throw Error("Chapter failed");
-      app.tour.stop();
       if (!app.search.selectById('road:ryder')) throw Error("Ryder missing");
       document.querySelector('[data-workspace=simulate]').click();
       app.setDatum("NAVD88");

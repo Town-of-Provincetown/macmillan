@@ -112,7 +112,7 @@ export function initSection(
     title: String(customData),
     html: "<p>Oct 2026 · Foth Phase 1 proposal. Cyan volumes illustrate approximate footprints. Final elevations, structural details and equipment are unknown. Existing geometry remains for comparison.</p>"
   }));
-  document.querySelectorAll("#start-tour, #public-modes [data-workspace=explore]").forEach(button => {
+  document.querySelectorAll("#public-modes [data-workspace=explore]").forEach(button => {
     button.addEventListener("click", () => { profile.root.open = false; });
   });
   return {

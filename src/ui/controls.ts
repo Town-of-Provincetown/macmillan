@@ -1,4 +1,4 @@
-import { installArrival } from "./arrival";
+import { installWorkspace } from "./workspace";
 import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import {
@@ -84,7 +84,6 @@ const PRESET_DISPLAY_NAMES: Record<string, string> = {
 };
 
 export interface AppController {
-  tour: ReturnType<typeof installArrival>;
   state: AppState;
   sceneCtx: SceneContext;
   pier: MacMillanPierBuild;
@@ -1553,9 +1552,9 @@ export function wireUIAndInteractions(params: {
     }
   }
   syncRelayUI();
+  installWorkspace({boardMode});
 
   return {
-    tour: installArrival({ sceneCtx, terrain, boardMode, env, infraAlerts, solarAnalysis, marineOps }),
     state,
     sceneCtx,
     pier,
