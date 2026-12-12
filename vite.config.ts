@@ -24,7 +24,7 @@ function meetingLayers(dir: string) {
     "roads/roads.json", "canopy/trees.bin", "canopy/manifest.json",
     "pier/macmillan_pier.json", "pier/infra_points.geojson", "pier/infra_lines.geojson",
     "marine/manifest.json", "marine/navigation.json", "marine/eelgrass.json", "marine/harbor_bathy.bin",
-    "flood/manifest.json", "flood/asset_exposure.json",
+    "flood/manifest.json", "flood/asset_exposure.json", "flood/fema_zones.json",
     ...["dem", "reach_baseline", "compound_pits", "scenarios/ryder_dune"].flatMap(layer =>
       ["core","town"].map(id => "flood/" + layer + "_" + id + ".bin")),
   ];

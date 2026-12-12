@@ -24,3 +24,5 @@ At 1280 × 720 the test used touch to select Ryder Street, set +9.50 ft NAVD88 w
 This run predates final copy edits. Physical ChromeOS, the meeting display, WebGL context restoration, full 3D offline playback and switching deployments still require rehearsal.
 
 ![Offline Ryder Street comparison at 1366 × 768](bench/offline-ryder.png)
+
+A follow-up build added the FEMA planning layer after review of the 3D request timeline. Its 127-file pack totaled 10,498,829 uncompressed bytes locally. Every file matched its SHA-256 digest and all data requests in the 3D startup trace were present. The browser storage and offline timing results above apply to the earlier pack.

@@ -1052,7 +1052,12 @@ export function wireUIAndInteractions(params: {
       state.showLabels = inp.checked;
       labels.setContainerVisible(state.showLabels);
     } else if (layerId === "femaZones") {
-      void floodEngine.setFemaZonesVisible(inp.checked);
+      void floodEngine.setFemaZonesVisible(inp.checked).then(() => {
+        viewshed.refreshFloodExposure();
+      }).catch(() => {
+        inp.checked = false;
+        floodNotice.textContent = "FEMA zones unavailable. Reconnect and select the layer to retry.";
+      });
     } else if (layerId === "modernization") {
       sceneCtx.layers.setVisible("modernization", inp.checked);
       syncFothCheckboxes(inp.checked);

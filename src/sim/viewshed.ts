@@ -376,7 +376,7 @@ export function createViewshedAndMassing(params: {
     const exp = floodEngine.samplePointExposure(focus.x, focus.z);
     const femaTxt = exp.femaZone
       ? `FEMA ${exp.femaZone}${exp.femaBfe !== null ? ` (BFE +${exp.femaBfe.toFixed(1)}')` : ""}`
-      : "FEMA Zone X";
+      : exp.femaAvailable ? "FEMA Zone X" : "FEMA data unavailable";
     const statusTxt = exp.flooded
       ? `FLOODED (+${Math.max(exp.liveCoastalDepthFt, exp.livePondDepthFt).toFixed(1)}')`
       : exp.savedByBarrier
@@ -407,7 +407,7 @@ export function createViewshedAndMassing(params: {
     const peakNavd = exp.groundNavd88Ft + cfg.heightFt;
     const femaStr = exp.femaZone
       ? `<strong>Zone ${exp.femaZone}</strong>${exp.femaBfe !== null ? ` (BFE +${exp.femaBfe.toFixed(1)}' NAVD88)` : ""}`
-      : "Zone X (Outside 1% SFHA)";
+      : exp.femaAvailable ? "Zone X (Outside 1% SFHA)" : "FEMA data unavailable";
     const sol = computeSolarPosition(env.state.isoDate, env.state.hour);
     const shadowLen =
       sol.altDeg > 2

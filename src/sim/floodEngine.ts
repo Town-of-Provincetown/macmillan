@@ -318,6 +318,7 @@ export interface PointExposureSample {
   livePondDepthFt: number;
   flooded: boolean;
   savedByBarrier: boolean;
+  femaAvailable: boolean;
   femaZone: string | null;
   femaBfe: number | null;
   mcfrmActiveDepthFt: number;
@@ -884,6 +885,8 @@ export async function createFloodEngine(params: {
   }
 
   async function setFemaZonesVisible(visible: boolean): Promise<void> {
+    // A user retry can replace an unsuccessful background request.
+    if (visible && !indexedFemaZones.length && !femaLoadPromise) femaJsonPromise = null;
     sceneCtx.layers.setVisible("femaZones", visible);
     if (!visible) return;
     if (!femaLoadPromise) {
@@ -894,7 +897,14 @@ export async function createFloodEngine(params: {
         }
       });
     }
-    await femaLoadPromise;
+    try {
+      await femaLoadPromise;
+    } catch (error) {
+      femaLoadPromise = null;
+      femaJsonPromise = null;
+      sceneCtx.layers.setVisible("femaZones", false);
+      throw error;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1426,7 +1436,9 @@ export async function createFloodEngine(params: {
         }
       }
     } else {
-      void ensureFemaZonesLoaded();
+      // Planning samples are also taken during startup. A missing optional
+      // index cannot establish a flood zone and must not fail the scene.
+      if (!femaJsonPromise) void ensureFemaZonesLoaded().catch(() => {});
     }
 
     return {
@@ -1440,6 +1452,7 @@ export async function createFloodEngine(params: {
         isConnected && currentActiveScenarios.length > 0 && baseFlooded && !flooded,
       femaZone,
       femaBfe,
+      femaAvailable: indexedFemaZones.length > 0,
       mcfrmActiveDepthFt,
       pitMaxFt,
     };

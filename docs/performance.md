@@ -66,3 +66,14 @@ shadows and shadow refresh cadence after sustained pressure, restoring one
 step at a time after stable periods. `?perf=high` and `?perf=balanced` fix
 quality, with software rendering capped at Balanced. Settings buttons save
 preferences in local storage. URL overrides take precedence on reload.
+
+## Candidate smoke run
+
+The [request timeline and browser marks](bench/cloud-startup.json) are from a single intermediate production build served on the Pages subpath on December 12. The JS entry was `index-DGlYwSel.js`. This run preceded the final terrain streaming limit and retry controls. Linux Chromium 156 used SwiftShader, the same 1366 × 768 touch viewport and 10 Mbps / 50 ms network emulation as the baseline. Auto used 0.65 render ratio and 512-pixel shadows on this software backend.
+
+| Metric | Baseline f4dd461 | Candidate |
+| --- | ---: | ---: |
+| First controllable render submission | 37.674 s | 12.742 s |
+| Optional tools ready | 27.536 s | 153.597 s |
+
+**The cloud run missed the five-second target.** The first submission happened earlier, while optional tools took much longer. Software rasterization competed with analysis and other work on the same host. The runs differ in render resolution and workload. They cannot establish a hardware speedup. Resource Timing recorded 2,020,804 bytes completed before first submission and 9,668,485 bytes across 119 resources by the report, excluding HTML navigation. The scorecard mark is initial computation time since navigation, not a slider measurement. Route, sustained FPS and memory statistics require the separate benchmark run.

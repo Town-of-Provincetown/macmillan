@@ -6,12 +6,18 @@
 
 | Scope | Result |
 | --- | --- |
-| [Startup and adaptive rendering](performance.md) | The instrumented f4dd461 baseline submitted its first controllable frame after 37.674 s on Linux SwiftShader. The initial integrated 3D test timed out waiting 180 s for all tools under concurrent load. Neither is a physical device measurement. |
+| [Startup and adaptive rendering](performance.md) | The instrumented f4dd461 baseline submitted its first controllable frame after 37.674 s on Linux SwiftShader. The initial integrated 3D test timed out waiting 180 s for all tools under concurrent load. A subsequent [cloud run](bench/cloud-startup.json) reached the first controllable render at 12.742 s and optional readiness at 153.597 s. Neither is a physical device measurement. |
 | [Prepared 2D fallback](meeting.md) | Chromium passed touch, keyboard search, asset preparation, cancellation, storage failures, offline share restoration and stale copy detection. One offline 2D reopen took 8.328 s. |
 | [Flood comparison](flood-comparison.md) | Building and flood checks passed. Independent parcel join and regression fixtures cover baseline and Ryder, crest behavior, rain, state probabilities, threshold paths and the simulated exercise. |
 | [Pier cutaway](pier-section.md) | 70 supports checked against the fixture. Isolated Chromium control smoke passed. Equipment status and zone evidence remain distinct. |
 | [Harbor activity and shoreline](harbor-history.md) | Two AIS subsets, tide predictions, station weather and dated vectors passed replay checks. No verified historical storm time series, contemporary ferry schedule for those days or approved historical aerial pair. |
 | Build and data | Production Vite build, TypeScript, coordinate, terrain, building/road, flood, marine, infrastructure and local relay/pilot checks passed. No production fault was sent. |
+
+### Integrated browser check
+
+Chromium opened the 3D production build at the Pages subpath with a clean profile. The test selected the pier chapter, returned to Explore, searched for Ryder Street, switched to Simulate and applied the Ryder proposal. It reproduced 352 → 255 structures at +9.50 ft NAVD88, 1,051 → 859 at +13.50 ft and 1,080 → 1,080 at +14.00 ft. At +9.50 ft the app reported $878,131,780 → $618,294,780. A simulated ice machine alarm appeared and was reset locally.
+
+![Cloud 3D pier view](bench/pier.jpg)
 
 ## Release gates
 
