@@ -1,4 +1,5 @@
 import "./styles/main.css";
+import { openWorld } from "./ui/world";
 import { NAVD88_IN_MLW } from "./core/coords";
 import { initScene } from "./core/scene";
 import { createPierTextures } from "./core/textures";
@@ -35,6 +36,8 @@ async function loadPierData(): Promise<PierData> {
 
 async function bootstrap(): Promise<void> {
   if (new URLSearchParams(location.search).get("map") === "2d") return showMap();
+  const intro = !location.search && !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? openWorld(true) : undefined;
   const progress = startup();
   const wrap = document.getElementById("canvas-wrap");
   const labelsLayer = document.getElementById("labels-layer");
@@ -51,10 +54,15 @@ async function bootstrap(): Promise<void> {
     });
   } catch {
     progress.finish();
+    await intro;
     return showMap();
   }
   let app!: AppController;
   const inMap = watchGraphics(sceneCtx, () => app, () => app?.search);
+  document.getElementById("btn-world")!.onclick = async () => {
+    document.getElementById("btn-dock-views")!.click();
+    if (await openWorld()) sceneCtx.setCameraPreset("overview");
+  };
   const pierData = await progress.load("Pier", loadPierData);
   const textures = createPierTextures();
   const labels = createLabelManager(labelsLayer);
@@ -106,7 +114,9 @@ async function bootstrap(): Promise<void> {
   function animate(nowMs: number): void {
     // Let network callbacks and controls run while software rendering is slow.
     const idleSoftware = sceneCtx.isSoftwareRenderer && !updateAnalysis && !sceneCtx.controls.isInteracting();
-    if (inMap() || document.hidden || (idleSoftware && nowMs - lastFrameMs < 1000) || (!benchmark && !sceneCtx.controls.isInteracting() && nowMs-lastFrameMs < 31)) {
+    // Prepare one frame behind the map so the pier is visible when it closes.
+    const behindWorld = Number.isFinite(lastFrameMs) && document.getElementById("world-map");
+    if (inMap() || behindWorld || document.hidden || (idleSoftware && nowMs - lastFrameMs < 1000) || (!benchmark && !sceneCtx.controls.isInteracting() && nowMs-lastFrameMs < 31)) {
       requestAnimationFrame(animate);
       return;
     }
@@ -129,6 +139,7 @@ async function bootstrap(): Promise<void> {
     animate(now);
     resolve();
   }));
+  await intro;
   await progress.wait(sceneCtx);
   const {load} = progress;
   const [

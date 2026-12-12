@@ -1,0 +1,47 @@
+#world-map {
+  width:100%; height:100%; max-width:none; max-height:none;
+  background:radial-gradient(ellipse at center,#0e293e,#061322);
+  border:0; color:var(--text); overflow:hidden;
+}
+#world-map::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(#03111fe6,transparent 26%,transparent 74%,#03111fb3);
+}
+#world-map header {
+  position:absolute; left:5%; top:6%; text-shadow:0 2px 8px #07111e;
+}
+#world-map small { font:600 12px var(--mono); letter-spacing:.12em; color:#83defd }
+#world-map h2 { font:600 clamp(24px,4vw,52px) var(--font); letter-spacing:-.035em }
+#world-map .site {
+  position:absolute; transform:translate(-50%,calc(-100% - 23px)); white-space:nowrap;
+  background:#071725ed; padding:9px 14px; border-radius:9px; border:1px solid #66dbff;
+  font:15px var(--font); text-align:center; box-shadow:0 6px 25px #0004;
+}
+#world-map .site span { display:block; font-size:12px; color:#afd3e9; margin-top:3px }
+#world-map .site::after {
+  content:""; position:absolute; bottom:-31px; left:calc(50% - 7px); border-radius:50%;
+  background:#58dfff; width:10px; height:10px; border:2px solid white;
+  box-shadow:0 0 0 7px #38bdf84d,0 0 24px #38bdf8;
+}
+#world-map footer {
+  position:absolute; bottom:5%; left:50%; transform:translateX(-50%);
+  width:min(92%,510px); text-align:center;
+}
+#world-map footer div {
+  display:flex; align-items:center; border-radius:14px; padding:5px;
+  background:#071725ee; border:1px solid var(--border);
+}
+#world-map input { flex:1; width:0; height:40px; accent-color:#50d7ff; cursor:pointer }
+#world-map button {
+  font:600 14px var(--font); color:white; background:transparent; border:0;
+  border-radius:9px; padding:0 14px; min-height:44px; cursor:pointer;
+}
+#world-map #world-go { background:#65dbff; color:#071725; min-width:114px; margin-left:12px }
+#world-map #world-skip { margin-top:8px; background:#071725dd }
+#world-map button:hover { text-decoration:underline }
+@media(max-height:500px) {
+  #world-map header { top:3% }
+  #world-map footer { bottom:2%; display:flex; width:96%; max-width:700px }
+  #world-map footer div { flex:1 }
+  #world-map #world-skip { margin:0 0 0 6px }
+}

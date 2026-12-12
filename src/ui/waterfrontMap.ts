@@ -1,3 +1,4 @@
+import { openWorld } from "./world";
 import { chapters } from "./chapters";
 import { convertElevation, formatElev, lonLatToTownXZ, pierLocalXZToTown, pierPoint, toNavd88 } from "../core/coords";
 import type { AssetExposureData, BuildingRecord, Datum, FloodManifest, PierData, RoadSegment, SearchIndexEntry } from "../core/types";
@@ -74,7 +75,7 @@ export async function openMap(session?: MapSession) {
   modal.innerHTML = `<aside>
     <h2>Provincetown · 2D</h2>
     <small class="network"></small>
-    <div class="strip"><button id="recover">Try 3D</button><button id="pier-map">Pier</button>
+    <div class="strip"><button id="recover">Try 3D</button><button id="world-2d" disabled>World</button><button id="pier-map">Pier</button>
       <button id="ryder-map">Ryder Street</button></div>
     <select id="map-chapter" aria-label="Ferry tour still views"><option value="">Ferry tour · still views</option></select>
     <p class="meeting-error" role="status">Loading map…</p>
@@ -275,6 +276,10 @@ export async function openMap(session?: MapSession) {
     inspect();
     draw();
   }
+  get<HTMLButtonElement>("#world-2d").disabled = false;
+  get("#world-2d").onclick = async () => {
+    if (await openWorld()) select(index.get("cam:overview")!);
+  };
   get("#pier-map").onclick = () => select(index.get("cam:overview")!);
   get("#ryder-map").onclick = () => select(index.get("road:ryder") ?? entries.find(e=>/ryder/i.test(e[1]))!);
   search.oninput = () => {

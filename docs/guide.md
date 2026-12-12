@@ -2,6 +2,12 @@
 
 **Use the 3D build for alpha review and prepare the 2D map before a meeting.** The [release record](release.md) identifies the device tests still needed.
 
+## From the world to the pier
+
+The opening map zooms to MacMillan Pier. Use **Pause** or drag the slider to explore the route. Choose **Open MacMillan Pier** to skip ahead. Return with **Views → World map** in 3D or **World** in 2D. Direct links and reduced-motion settings skip the automatic flight.
+
+The [Natural Earth](https://www.naturalearthdata.com/) coastlines give geographic context. Only Provincetown has local imagery and twin data. The meeting copy includes both. Run `python pipeline/world.py` with Shapely 2 to rebuild the public-domain coastline layer.
+
 ## Prepare
 
 Open the [public site](https://town-of-provincetown.github.io/macmillan/) while connected, on the Chrome profile that will be used for the presentation. Drag to orbit or choose **Load town & analysis**. The first view uses a compact wet and dry mask derived from the two baseline grids at mean high water. The full simulation loads on demand. Retry any unavailable layer before starting.
