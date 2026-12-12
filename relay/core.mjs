@@ -180,8 +180,8 @@ export function createRelayEngine(options = {}) {
   const notifyWebhookUrl = String(options.notifyWebhookUrl ?? "").trim();
   const corsOrigin = String(options.corsOrigin ?? "*").trim() || "*";
   const publicBaseUrl =
-    String(options.publicBaseUrl ?? "https://ptownharbormaster.github.io/macmillan/").trim() ||
-    "https://ptownharbormaster.github.io/macmillan/";
+    String(options.publicBaseUrl ?? "https://provincetown-ma.github.io/macmillan/").trim() ||
+    "https://provincetown-ma.github.io/macmillan/";
   const nowFn = typeof options.nowFn === "function" ? options.nowFn : () => Date.now();
   const fetchFn = typeof options.fetchFn === "function" ? options.fetchFn : globalThis.fetch;
 

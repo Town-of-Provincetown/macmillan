@@ -26,10 +26,10 @@ Interactive, survey-accurate 3D digital twin and WebGL coastal engineering, floo
 
 ## Published Repository & Live Services
 
-- **GitHub Repository:** `https://github.com/ptownharbormaster/macmillan`
-- **Live Public Site (GitHub Pages — Simulated Mode default):** `https://ptownharbormaster.github.io/macmillan/`
+- **GitHub Repository:** `https://github.com/provincetown-ma/macmillan`
+- **Live Public Site (GitHub Pages — Simulated Mode default):** `https://provincetown-ma.github.io/macmillan/`
 - **Live Railway Telemetry Relay:** `https://macmillan-production.up.railway.app` (`/api/health`, `/api/status`, `/api/stream`, `/api/infra_points.geojson`, `/api/infra_lines.geojson`)
-- **Live Digital Twin + Railway Relay:** `https://ptownharbormaster.github.io/macmillan/?relay=https://macmillan-production.up.railway.app`
+- **Live Digital Twin + Railway Relay:** `https://provincetown-ma.github.io/macmillan/?relay=https://macmillan-production.up.railway.app`
 
 ---
 
