@@ -86,14 +86,14 @@ The repository includes a root [`Dockerfile`](../Dockerfile) and [`.dockerignore
 > **Live Production Railway Instance:**
 > - **Relay Base URL:** `https://macmillan-production.up.railway.app`
 > - **Health Check:** `https://macmillan-production.up.railway.app/api/health`
-> - **Digital Twin (Live SSE):** `https://provincetown-ma.github.io/macmillan/?relay=https://macmillan-production.up.railway.app`
+> - **Digital Twin (Live SSE):** `https://town-of-provincetown.github.io/macmillan/?relay=https://macmillan-production.up.railway.app`
 > - **QGIS Live Feeds:** `https://macmillan-production.up.railway.app/api/infra_points.geojson` and `.../api/infra_lines.geojson`
 
 > **Why there is no `railway.json`:** Railway deprecated legacy Config as Code (`railway.json` / `railway.toml`) for new services (hard cutoff `2027-01-01`). New Railway services use the auto-detected root `Dockerfile` configured in the Railway Dashboard (Option A) or Railway Infrastructure as Code `.railway/railway.ts` (Option B).
 
 ### Option A — Railway Dashboard (Zero CLI)
 
-1. In Railway, choose **New Project → Deploy from GitHub Repo** and select `provincetown-ma/macmillan` (Railway auto-detects the root `Dockerfile`).
+1. In Railway, choose **New Project → Deploy from GitHub Repo** and select `Town-of-Provincetown/macmillan` (Railway auto-detects the root `Dockerfile`).
 2. Under **Service → Settings → Build → Watch Paths**, set:
    - `relay/**`
    - `public/data/pier/infra_points.geojson`
@@ -171,7 +171,7 @@ npx wrangler secret put READ_AUTH_TOKEN
 npx wrangler deploy
 ```
 
-> **Note:** `worker.mjs` fetches `infra_points.geojson` and `infra_lines.geojson` from `REGISTRY_BASE_URL` (defaulting to GitHub Pages `https://provincetown-ma.github.io/macmillan/data/pier`) and caches them in isolate memory + KV.
+> **Note:** `worker.mjs` fetches `infra_points.geojson` and `infra_lines.geojson` from `REGISTRY_BASE_URL` (defaulting to GitHub Pages `https://town-of-provincetown.github.io/macmillan/data/pier`) and caches them in isolate memory + KV.
 
 ---
 
