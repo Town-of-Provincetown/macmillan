@@ -2,14 +2,18 @@
 
 Interactive, survey-accurate 3D digital twin and WebGL coastal engineering, flood-resilience, marine operations, town planning, and pier infrastructure alerting platform for the **Town of Provincetown** and **MacMillan Pier** (Provincetown, MA).
 
-**Last Updated:** December 7, 2026
+**Last Updated:** December 12, 2026
 
 ---
+
+## Public experience
+
+The [meeting route](docs/guide.md) covers the ferry arrival, project comparison, public links, offline copy, structural inspection and harbor history. See the [release record](docs/release.md) for pending physical-device checks.
 
 ## Architecture & Key Files
 
 - `index.html` & `src/styles/main.css` — Application shell, top camera/search bar, left engineering drawer, floating Inspector, `#pier-alerts-hud`, Town Impact Scorecard HUD, 3D callout labels, and touch Board Mode styling.
-- `src/main.ts` — Parallel async asset loader, Three.js `r174` render loop (`60 fps` target with software-renderer adaptive pacing), and module orchestration.
+- `src/main.ts` — Pier-first loader with on-demand town analysis, Three.js `r174` render loop (`60 fps` target with software-renderer adaptive pacing), and module orchestration.
 - `src/core/` — Canonical coordinate, inverse LCC (`EPSG:2249 ↔ EPSG:4326`), & datum transforms (`coords.ts`), shared Z-aware RFC 7946 GeoJSON loader/exporter (`geojson.ts`), Three.js scene/CSM/BVH initialization (`scene.ts`), procedural textures (`textures.ts`), and shared TypeScript contracts (`types.ts`).
 - `src/pier/buildMacMillanPier.ts` — Survey-accurate MacMillan Pier & 2019 Marina builder (70 pile bents, wave attenuator, West Float spaces `1W–10W`, `54'` watersheet grid, 16 MacMillan Wharf, ferry barges, CCS 2025 50cm bathymetry & sonar targets, Foth Phase 1 overlay, `samplePierSurface()`, and dynamic `floatGroups`).
 - `src/town/` — Streamed LOD0/1/2 terrain tiles (`terrain.ts`), GPU coastal water shader with shoreline foam & hydrological connectivity masking (`waterShader.ts`), 6 coastal structures (`coastalStructures.ts`), `3,282` MassGIS buildings w/ parcel attributes (`buildings.ts`), `11` hero architectural landmarks (`landmarks.ts`), and `785` road/trail/runway ribbons + `7,767` instanced trees (`roadsAndCanopy.ts`).

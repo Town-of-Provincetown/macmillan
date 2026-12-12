@@ -67,9 +67,9 @@ export function createImpactScorecard(parent: HTMLElement = document.body): Impa
           <div class="sc-kpi-sub" id="sc-bldgs-sub">0.0% of 3,282</div>
         </div>
         <div class="sc-kpi">
-          <div class="sc-kpi-lbl">Exposed Value</div>
+          <div class="sc-kpi-lbl">Assessed value of affected parcels</div>
           <div class="sc-kpi-val" id="sc-val">$0.0M</div>
-          <div class="sc-kpi-sub">Assessed Total</div>
+          <div class="sc-kpi-sub" id="sc-parcels"></div>
         </div>
         <div class="sc-kpi">
           <div class="sc-kpi-lbl">Flooded Roads</div>
@@ -78,6 +78,7 @@ export function createImpactScorecard(parent: HTMLElement = document.body): Impa
         </div>
       </div>
       <div class="sc-mit-row" id="sc-mit-row" style="display:none"></div>
+      <div id="sc-screening" style="font-size:11px"></div>
       <div class="sc-egress-wrap">
         <div class="sc-egress-lbl">Emergency Egress Corridors (tap for details)</div>
         <div class="sc-egress-grid" id="sc-egress"></div>
@@ -187,7 +188,7 @@ export function createImpactScorecard(parent: HTMLElement = document.body): Impa
   function update(data: ImpactScorecardData, datum: Datum): void {
     const isConnected = data.floodMode === "connected";
     const modeTitle = isConnected
-      ? `Connected Surge ${data.waterLevelNAVD88 >= 0 ? "+" : ""}${data.waterLevelNAVD88.toFixed(1)}' NAVD88`
+      ? `Connected Surge ${data.waterLevelNAVD88 >= 0 ? "+" : ""}${data.waterLevelNAVD88.toFixed(2)}' NAVD88`
       : data.floodMode === "mcfrm2030"
       ? "MC-FRM 2030 1%"
       : data.floodMode === "mcfrm2050"
@@ -206,6 +207,9 @@ export function createImpactScorecard(parent: HTMLElement = document.body): Impa
     bldgsEl.textContent = data.floodedBuildings.toLocaleString("en-US");
     bldgsSubEl.textContent = `${data.floodedBuildingPct.toFixed(1)}% of ${data.totalBuildings.toLocaleString("en-US")}`;
     valEl.textContent = formatMillionsUsd(data.exposedValUsd);
+    valEl.title = "$" + data.exposedValUsd.toLocaleString("en-US");
+    el.querySelector("#sc-parcels")!.textContent = data.assessedParcels + " parcels";
+    el.querySelector("#sc-screening")!.textContent = `${data.unmatchedBuildings} structures without matched assessments. Screening only · no damage estimates.`;
     roadsMiEl.textContent = `${data.floodedRoadMiles.toFixed(2)} mi`;
     roadsSegEl.textContent = `${data.floodedRoadSegs} / ${data.totalRoads} segs`;
 
@@ -225,7 +229,10 @@ export function createImpactScorecard(parent: HTMLElement = document.body): Impa
       if (isConnected) {
         mitRowEl.className = "sc-mit-row";
         mitRowEl.textContent =
-          `Mitigated (${data.activeScenarios.length}): -${data.savedBuildings.toLocaleString("en-US")} bldgs · -${formatMillionsUsd(data.savedValUsd)} · -${data.savedRoadMiles.toFixed(2)} mi`;
+          `${data.activeScenarios.length === 2 || data.activeScenarios.length === 3 ? "Approximate combination · " : ""}` +
+          `Baseline → proposal · ${data.baselineFloodedBuildings} → ${data.floodedBuildings} structures · ` +
+          `${data.baselineFloodedRoadSegs} → ${data.floodedRoadSegs} road segments · ` +
+          `${formatMillionsUsd(data.baselineExposedValUsd)} → ${formatMillionsUsd(data.exposedValUsd)} assessed`;
       } else {
         mitRowEl.className = "sc-mit-row muted";
         mitRowEl.textContent = `Barriers (${data.activeScenarios.length}) apply in Connected Surge mode`;

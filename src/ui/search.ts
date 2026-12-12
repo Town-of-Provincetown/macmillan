@@ -11,6 +11,7 @@ export interface DynamicSearchItem {
 }
 
 export interface SearchController {
+  selectedId: () => string | undefined;
   entries: SearchIndexEntry[];
   selectEntry: (entry: SearchIndexEntry) => void;
   selectById: (id: string) => boolean;
@@ -57,6 +58,7 @@ interface QuickJumpTarget {
 
 const QUICK_JUMP_DESTINATIONS: QuickJumpTarget[] = [
   { id: "cam:overview", label: "MacMillan Pier", tag: "Pier" },
+  { id: "road:ryder", label: "Ryder Street", tag: "Flood" },
   { id: "pilgrim_monument", label: "Pilgrim Monument", tag: "Landmark" },
   { id: "town_hall", label: "Town Hall", tag: "Civic" },
   { id: "public_library", label: "Public Library", tag: "Civic" },
@@ -158,7 +160,9 @@ export async function createSearchBar(params: {
   let activeIndex = -1;
   let showingQuickJump = false;
 
+  let selected: string | undefined;
   function clearHighlight(): void {
+    selected = undefined;
     highlightGroup.visible = false;
     highlightStartedSec = -1;
   }
@@ -312,6 +316,7 @@ export async function createSearchBar(params: {
   }
 
   function selectEntry(entry: SearchIndexEntry): void {
+    selected = entry[0];
     const [id, title, , x, y, z] = entry;
     const isLm = id.startsWith("lm:");
     const isInfra = id.startsWith("infra:");
@@ -385,7 +390,14 @@ export async function createSearchBar(params: {
     const found = entries.find(
       (e) => e[0] === id || e[0] === `lm:${id}` || e[0] === `infra:${id}`
     );
-    if (!found) return false;
+    if (!found) {
+      // The address index has one representative for many multi-building parcels.
+      const b = townBuildings.getById(id);
+      if (!b) return false;
+      selectEntry([id, b.addr ?? id, b.locId ?? "Building", b.cx,
+        b.groundNavd88Ft + b.ridgeFt, b.cz, b.neighborhood ?? "Town"]);
+      return true;
+    }
     selectEntry(found);
     return true;
   }
@@ -500,7 +512,7 @@ export async function createSearchBar(params: {
     if (!highlightGroup.visible || highlightStartedSec < 0) return;
     const elapsed = tSec - highlightStartedSec;
     if (elapsed >= HIGHLIGHT_DURATION_SEC) {
-      clearHighlight();
+      highlightGroup.visible = false;
       return;
     }
     const fade =
@@ -519,6 +531,7 @@ export async function createSearchBar(params: {
   return {
     entries,
     selectEntry,
+    selectedId: () => inspector.selectedId() ?? selected,
     selectById,
     setDynamicEntries,
     clearHighlight,

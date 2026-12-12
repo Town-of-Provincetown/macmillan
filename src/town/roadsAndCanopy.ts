@@ -1,3 +1,4 @@
+import { cullCanopy } from "./cullCanopy";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneContext } from "../core/scene";
@@ -828,6 +829,7 @@ export async function buildRoadsAndCanopy(
   if (evergreenCount > 0) canopyGroup.add(everIm);
   if (deciduousCount > 0) canopyGroup.add(decIm);
   sceneCtx.setupCsmObject(canopyGroup);
+  cullCanopy(sceneCtx, [trunkIm, everIm, decIm]);
 
   function getRoadFromHit(
     obj: THREE.Object3D,

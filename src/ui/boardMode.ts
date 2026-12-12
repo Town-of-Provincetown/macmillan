@@ -76,7 +76,7 @@ function detectTouchSignals(): {
       window.matchMedia?.("(any-pointer: coarse)").matches
   );
   const hasFineHover = Boolean(
-    window.matchMedia?.("(hover: hover) and (pointer: fine)").matches
+    window.matchMedia?.("(any-hover: hover) and (any-pointer: fine)").matches
   );
   const isLargeScreen =
     Math.max(
@@ -87,10 +87,7 @@ function detectTouchSignals(): {
 
   let autoDetected = false;
   let reason = "Desktop";
-  if (hasTouch && isChromeOS) {
-    autoDetected = true;
-    reason = "ChromeOS Touch (VibeOS)";
-  } else if (hasTouch && isCoarse && isLargeScreen && !hasFineHover) {
+  if (hasTouch && isCoarse && isLargeScreen && !hasFineHover) {
     autoDetected = true;
     reason = "Large Coarse Touchscreen";
   }
@@ -186,22 +183,8 @@ export function createBoardModeController(params: {
   let activeUrlPerfOverride = preConfig.urlPerfOverride;
   let didCollapseScorecardForBoard = false;
 
-  const sig = detectTouchSignals();
   let autoDetectedBoard = preConfig.autoDetectedBoard;
   let detectionReason = preConfig.detectionReason;
-
-  // Check ARM/Mali GPU touch heuristic once WebGL context exists
-  if (
-    !autoDetectedBoard &&
-    sig.hasTouch &&
-    sceneCtx.isArmMobileGpu &&
-    sig.isLargeScreen
-  ) {
-    autoDetectedBoard = true;
-    if (activeUrlModeOverride === null && preConfig.uiPreference === "auto") {
-      detectionReason = "ARM/Mali Touch Display";
-    }
-  }
 
   function resolveUiMode(pref: UiModePreference): UiMode {
     if (activeUrlModeOverride !== null) return activeUrlModeOverride;
@@ -210,19 +193,16 @@ export function createBoardModeController(params: {
     return autoDetectedBoard ? "board" : "desktop";
   }
 
-  function resolvePerfProfile(pref: PerfPreference, uiMode: UiMode): PerfProfile {
+  function resolvePerfProfile(pref: PerfPreference): PerfProfile {
     if (sceneCtx.isSoftwareRenderer) return "balanced";
     if (activeUrlPerfOverride !== null) return activeUrlPerfOverride;
     if (pref === "balanced") return "balanced";
     if (pref === "high") return "high";
-    return sceneCtx.isLowPowerGpu || uiMode === "board" ? "balanced" : "high";
+    return "balanced";
   }
 
   const initialUiMode = resolveUiMode(preConfig.uiPreference);
-  const initialPerfProfile = resolvePerfProfile(
-    preConfig.perfPreference,
-    initialUiMode
-  );
+  const initialPerfProfile = resolvePerfProfile(preConfig.perfPreference);
 
   const state: BoardModeState = {
     uiMode: initialUiMode,
@@ -331,7 +311,7 @@ export function createBoardModeController(params: {
     );
     document.body.classList.toggle("annotate-mode", state.annotateMode);
 
-    sceneCtx.setPerfProfile(state.perfProfile);
+    sceneCtx.setPerfProfile(state.perfProfile, !activeUrlPerfOverride && state.perfPreference === "auto");
 
     if (isBoard && !didCollapseScorecardForBoard) {
       impactScorecard.setCollapsed(true);
@@ -369,7 +349,7 @@ export function createBoardModeController(params: {
           : "Desktop"
         : `Manual (${pref})`;
     state.uiMode = resolveUiMode(pref);
-    state.perfProfile = resolvePerfProfile(state.perfPreference, state.uiMode);
+    state.perfProfile = resolvePerfProfile(state.perfPreference);
     applyDomAndPerf();
   }
 
@@ -377,7 +357,7 @@ export function createBoardModeController(params: {
     activeUrlPerfOverride = null;
     state.perfPreference = pref;
     safeWriteStorage(STORAGE_PERF_KEY, pref);
-    state.perfProfile = resolvePerfProfile(pref, state.uiMode);
+    state.perfProfile = resolvePerfProfile(pref);
     applyDomAndPerf();
   }
 
@@ -639,6 +619,22 @@ export function createBoardModeController(params: {
     slider.value = decimals > 0 ? clamped.toFixed(decimals) : String(Math.round(clamped));
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   });
+
+  window.addEventListener("pier-quality", refreshStatusReadout);
+  const redetect = () => {
+    const signals = detectTouchSignals();
+    state.autoDetectedBoard = autoDetectedBoard = signals.autoDetected;
+    detectionReason = signals.reason;
+    if (activeUrlModeOverride || state.uiPreference !== "auto") return;
+    state.detectionReason = signals.reason;
+    const mode = resolveUiMode("auto");
+    if (state.uiMode !== mode) {
+      state.uiMode = mode;
+      applyDomAndPerf();
+    }
+  };
+  window.addEventListener("resize", redetect);
+  window.matchMedia("(any-hover: hover) and (any-pointer: fine)").addEventListener("change", redetect);
 
   // Initial state application
   setActiveDrawerTab(state.activeTab);

@@ -1,0 +1,19 @@
+.pier-profile {
+  background:#12263a; border:1px solid #49637a; color:#e5f4ff; border-radius:10px;
+  margin:8px 0; font: 14px/1.45 system-ui,sans-serif; min-width:0;
+}
+.pier-profile summary { cursor:pointer; font-weight:650; padding:12px; }
+.pier-profile .profile-body { display:grid; gap:8px; padding:0 10px 10px; }
+.pier-profile .profile-stops { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+.pier-profile :is(button,select) {
+  background:#253f58; color:inherit; border:1px solid #57738e; border-radius:6px;
+  min-height:40px; flex:auto; font:inherit; cursor:pointer;
+}
+.pier-profile button:is(:hover,[aria-pressed=true]) { background:#126176; border-color:#58d5ed; }
+.pier-profile input[type=range] { min-width:65px; flex:1; width:100%; accent-color:#ffcc65; height:32px; }
+.pier-profile svg { background:#091928; width:100%; }
+.pier-profile output { white-space:pre-line; font-variant-numeric:tabular-nums; }
+.pier-profile small { color:#bdd8ec; }
+.pier-profile p { margin:0; }
+.pier-profile .profile-actions { display:grid; gap:4px; }
+.pier-profile .profile-stops button[aria-label] { flex:0 0 42px; }

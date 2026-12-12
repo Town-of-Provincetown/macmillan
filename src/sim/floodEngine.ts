@@ -1,3 +1,5 @@
+import { coastalPath } from "./coastalPath";
+import { buildingThreshold, summarizeExposure } from "./exposure";
 import * as THREE from "three";
 import { convertElevation, townToStatePlane } from "../core/coords";
 import type { SceneContext } from "../core/scene";
@@ -30,8 +32,9 @@ import {
   createAdaptationScenarioManager,
   fetchInt16Grid,
   type AdaptationScenarioManager,
-  type ScenarioReachPair,
 } from "./scenarios";
+
+export class GridUnavailable extends Error {}
 
 export const MCFRM_OPEN_SEA_LEVEL_NAVD88: Record<
   Exclude<FloodMode, "connected">,
@@ -349,6 +352,7 @@ export interface FloodSimulationEngine {
   getBuildingTelemetry: (b: BuildingRecord) => FloodAssetTelemetry | null;
   getRoadTelemetry: (r: RoadSegment) => FloodAssetTelemetry | null;
   sampleDemElevationNAVD88: (x: number, z: number) => number;
+  traceBuilding: (building: BuildingRecord) => [number, number][];
   samplePointExposure: (x: number, z: number) => PointExposureSample;
   onFloodChange: (cb: (data: ImpactScorecardData) => void) => () => void;
 }
@@ -636,6 +640,7 @@ export async function createFloodEngine(params: {
         fetchUint8Grid(`${baseUrl}${files.coreFile}`),
       ]).then(([town, core]) => ({ town, core }));
       mcfrmCache.set(mode, p);
+      p.catch(() => mcfrmCache.delete(mode));
     }
     return p;
   }
@@ -661,6 +666,8 @@ export async function createFloodEngine(params: {
     }
 
     const { town, core } = await loadMcfrmPair(mode);
+    if (mode !== currentFloodMode) return;
+    if (town.length !== gridCount || core.length !== gridCount) throw new Error("Invalid MC-FRM grid");
     if (packedOverlayMode !== mode) {
       for (let i = 0; i < gridCount; i++) {
         const o = i * 4;
@@ -903,7 +910,7 @@ export async function createFloodEngine(params: {
   const floodChangeListeners = new Set<(data: ImpactScorecardData) => void>();
 
   const bldgFloodedDepth = new Map<string, number>();
-  const bldgSavedSet = new Set<string>();
+
   const roadFloodedDepth = new Map<string, number>();
 
   let lastScorecard: ImpactScorecardData = {
@@ -916,6 +923,7 @@ export async function createFloodEngine(params: {
     totalRoads: exposure.roads.length,
     floodedBuildings: 0,
     floodedBuildingPct: 0,
+    assessedParcels: 0, unmatchedBuildings: 0, baselineAssessedParcels: 0, baselineUnmatchedBuildings: 0,
     exposedValUsd: 0,
     floodedRoadSegs: 0,
     floodedRoadMiles: 0,
@@ -943,15 +951,7 @@ export async function createFloodEngine(params: {
     scMap: Record<ScenarioId | "all", number>,
     active: ScenarioId[]
   ): number {
-    if (active.length === 0) return baseReach;
-    if (active.length === 1) return scMap[active[0]];
-    if (active.length === manifest.scenarios.length) return scMap.all;
-    let best = baseReach;
-    for (let i = 0; i < active.length; i++) {
-      const v = scMap[active[i]];
-      if (v > best) best = v;
-    }
-    return best;
+    return buildingThreshold({ minReach: baseReach, scenarios: scMap }, active);
   }
 
   function recomputeImpactAndTint(): ImpactScorecardData {
@@ -963,10 +963,10 @@ export async function createFloodEngine(params: {
     const mcIdx = mode === "mcfrm2030" ? 0 : mode === "mcfrm2050" ? 1 : 2;
 
     const effTide = isConnected ? W : MCFRM_OPEN_SEA_LEVEL_NAVD88[mode];
-    const rainFactor = Math.max(0, Math.min(1, rain / 6.0));
-    const tideLockT = Math.max(0, Math.min(1, (effTide - 1.5) / 3.0));
-    const tideLockFactor = 0.2 + 0.8 * tideLockT;
-    const rainScale = rain > 0 ? rainFactor * tideLockFactor : 0.0;
+    const { baseline, project, changed, flooded, rainScale, tideLockFactor } =
+      summarizeExposure(exposure, W, active, rain, mode);
+    const { buildings: baseBldgs, value: baseVal } = baseline;
+    const { buildings: mitBldgs, value: mitVal } = project;
 
     currentRainScale = rainScale;
     uRainScale.value = rainScale;
@@ -974,55 +974,13 @@ export async function createFloodEngine(params: {
     overlayGroup.visible = !isConnected || rain > 0;
 
     bldgFloodedDepth.clear();
-    bldgSavedSet.clear();
     roadFloodedDepth.clear();
-
-    let baseBldgs = 0;
-    let baseVal = 0;
-    let mitBldgs = 0;
-    let mitVal = 0;
-
     const bs = exposure.buildings;
-    for (let i = 0; i < bs.length; i++) {
-      const b = bs[i];
-      const pondDepth = rainScale > 0 ? b.pitFt * rainScale : 0;
-      const pondFlooded = pondDepth >= POND_IMPACT_THRESHOLD_FT;
-
-      let baseFlooded = false;
-      let mitFlooded = false;
-      let depthFt = 0;
-
-      if (isConnected) {
-        const baseCoastal = b.minReach <= W;
-        const mitReach = getEffectiveMinReach(b.minReach, b.scenarios, active);
-        const mitCoastal = mitReach <= W;
-        baseFlooded = baseCoastal || pondFlooded;
-        mitFlooded = mitCoastal || pondFlooded;
-        if (mitFlooded) {
-          const coastalDepth = mitCoastal ? Math.max(0, W - b.groundNavd88Ft) : 0;
-          depthFt = Math.max(coastalDepth, pondFlooded ? pondDepth : 0);
-        }
-      } else {
-        const mcD = b.mcfrm[mcIdx];
-        baseFlooded = mcD > 0 || pondFlooded;
-        mitFlooded = baseFlooded;
-        if (mitFlooded) {
-          depthFt = Math.max(mcD, pondFlooded ? pondDepth : 0);
-        }
-      }
-
-      const tv = b.totalVal || 0;
-      if (baseFlooded) {
-        baseBldgs++;
-        baseVal += tv;
-      }
-      if (mitFlooded) {
-        mitBldgs++;
-        mitVal += tv;
-        bldgFloodedDepth.set(b.id, depthFt);
-      } else if (isConnected && active.length > 0 && baseFlooded) {
-        bldgSavedSet.add(b.id);
-      }
+    for (const b of bs) {
+      if (!flooded.has(b.id)) continue;
+      const coastal = !isConnected ? b.mcfrm[mcIdx] :
+        buildingThreshold(b, active) <= W ? Math.max(0, W - b.groundNavd88Ft) : 0;
+      bldgFloodedDepth.set(b.id, Math.max(coastal, b.pitFt * rainScale));
     }
 
     let baseRoads = 0;
@@ -1103,7 +1061,7 @@ export async function createFloodEngine(params: {
         if (d !== undefined) {
           return d > 2.0 ? 0xef4444 : 0xf59e0b;
         }
-        if (bldgSavedSet.has(b.id)) {
+        if (changed.has(b.id)) {
           return 0x34d399;
         }
         return null;
@@ -1132,6 +1090,10 @@ export async function createFloodEngine(params: {
       totalRoads: rs.length,
       floodedBuildings: mitBldgs,
       floodedBuildingPct: (mitBldgs / Math.max(1, bs.length)) * 100,
+      assessedParcels: project.parcels,
+      unmatchedBuildings: project.unmatched,
+      baselineAssessedParcels: baseline.parcels,
+      baselineUnmatchedBuildings: baseline.unmatched,
       exposedValUsd: mitVal,
       floodedRoadSegs: mitRoads,
       floodedRoadMiles: mitMiles,
@@ -1154,6 +1116,28 @@ export async function createFloodEngine(params: {
   }
 
   let latestUpdateSeq = 0;
+  let appliedSeq = 0;
+  let pathKey = "";
+  let path: [number, number][] = [];
+
+  function traceBuilding(b: BuildingRecord): [number, number][] {
+    if (latestUpdateSeq !== appliedSeq || currentFloodMode !== "connected" ||
+        currentActiveScenarios.length === 2 || currentActiveScenarios.length === 3) return [];
+    const asset = bldgExpById.get(b.id);
+    if (!asset) return [];
+    const level = buildingThreshold(asset, currentActiveScenarios);
+    if (level > currentWaterLevel) return [];
+    const key = b.id + "/" + appliedSeq;
+    if (pathKey !== key) {
+      const core = b.cx >= coreSpec.xMin && b.cx < coreSpec.xMax && b.cz >= coreSpec.zMin && b.cz < coreSpec.zMax;
+      // Round upward by at most half a grid increment only when the active
+      // level supports it. Omit uncertain paths at quantization boundaries.
+      path = coastalPath(core ? coreSpec : townSpec, core ? demCore : demTown,
+        core ? activeReachCore : activeReachTown, scaleI16, b.cx, b.cz, Math.min(level + scaleI16 / 2, currentWaterLevel));
+      pathKey = path.length || currentWaterLevel >= level + scaleI16 / 2 ? key : "";
+    }
+    return path;
+  }
 
   async function setFloodState(next: {
     floodMode?: FloodMode;
@@ -1161,7 +1145,7 @@ export async function createFloodEngine(params: {
     rainfallInHr?: number;
     activeScenarios?: ScenarioId[];
   }): Promise<ImpactScorecardData> {
-    const seq = ++latestUpdateSeq;
+
     const prevMode = currentFloodMode;
     const prevScenarios = currentActiveScenarios;
 
@@ -1176,33 +1160,30 @@ export async function createFloodEngine(params: {
         prevScenarios.some((s, idx) => s !== currentActiveScenarios[idx]));
     const modeChanged = prevMode !== currentFloodMode;
 
-    const immediateScorecard = recomputeImpactAndTint();
+    // Tide-only updates must not cancel a pending barrier grid.
+    const seq = scenariosChanged || modeChanged ? ++latestUpdateSeq : latestUpdateSeq;
 
+    recomputeImpactAndTint();
     if (scenariosChanged || modeChanged) {
-      let reachPair: ScenarioReachPair;
-      if (currentFloodMode === "connected") {
-        reachPair = await scenarios.setActiveScenarios(currentActiveScenarios);
+      const mode = currentFloodMode;
+      try {
+        const reachPair = await scenarios.setActiveScenarios(mode === "connected" ? currentActiveScenarios : []);
+        if (seq !== latestUpdateSeq) return lastScorecard;
+        if (reachPair.town.length !== gridCount || reachPair.core.length !== gridCount) {
+          throw new Error("Invalid reach grid");
+        }
+        appliedSeq = seq;
         activeReachTown = reachPair.town;
         activeReachCore = reachPair.core;
-      } else {
-        // In MC-FRM mode keep marine sea surface masked to baseline coastal edge while showing MC-FRM overland depths
-        const scReach = await scenarios.setActiveScenarios(currentActiveScenarios);
-        activeReachTown = scReach.town;
-        activeReachCore = scReach.core;
-        reachPair = { town: reachBaseTown, core: reachBaseCore };
+        water.setMinReachGrids(reachPair.town, reachPair.core);
+        water.setFloodMaskEnabled(true);
+        await syncOverlayTextures(mode);
+      } catch (cause) {
+        if (seq === latestUpdateSeq) throw new GridUnavailable("Flood layer unavailable", { cause });
       }
-      if (seq !== latestUpdateSeq) return lastScorecard;
-
-      water.setMinReachGrids(reachPair.town, reachPair.core);
-      water.setFloodMaskEnabled(true);
     }
 
-    if (modeChanged || currentFloodMode !== "connected") {
-      await syncOverlayTextures(currentFloodMode);
-      if (seq !== latestUpdateSeq) return lastScorecard;
-    }
-
-    return immediateScorecard;
+    return lastScorecard;
   }
 
   function buildTelemetry(
@@ -1218,7 +1199,7 @@ export async function createFloodEngine(params: {
     const W = currentWaterLevel;
     const mitReach = getEffectiveMinReach(baseReach, scMap, currentActiveScenarios);
     const livePondDepthFt =
-      currentRainScale > 0 ? Number((pitFt * currentRainScale).toFixed(2)) : 0;
+      currentRainScale > 0 ? pitFt * currentRainScale : 0;
     const pondFlooded = livePondDepthFt >= POND_IMPACT_THRESHOLD_FT;
 
     let baselineFlooded = false;
@@ -1307,28 +1288,15 @@ export async function createFloodEngine(params: {
 
     // Compute live protection delta for this specific barrier at current connected surge
     const W = ctx.waterLevelNAVD88;
-    let baseB = 0;
-    let scB = 0;
-    let baseV = 0;
-    let scV = 0;
-    for (const b of exposure.buildings) {
-      if (b.minReach <= W) {
-        baseB++;
-        baseV += b.totalVal || 0;
-      }
-      if (b.scenarios[spec.id] <= W) {
-        scB++;
-        scV += b.totalVal || 0;
-      }
-    }
+    const { baseline, project } = summarizeExposure(exposure, W, [spec.id], currentRainfall);
     let baseR = 0;
     let scR = 0;
     for (const r of exposure.roads) {
-      if (r.minReach <= W) baseR += r.lengthFt;
-      if (r.scenarios[spec.id] <= W) scR += r.lengthFt;
+      if (r.minReach <= W || r.pitFt * currentRainScale >= 0.5) baseR += r.lengthFt;
+      if (r.scenarios[spec.id] <= W || r.pitFt * currentRainScale >= 0.5) scR += r.lengthFt;
     }
-    const savedB = Math.max(0, baseB - scB);
-    const savedValM = Math.max(0, baseV - scV) / 1e6;
+    const savedB = Math.max(0, baseline.buildings - project.buildings);
+    const savedValM = Math.max(0, baseline.value - project.value) / 1e6;
     const savedMi = Math.max(0, baseR - scR) / 5280.0;
 
     return {
@@ -1337,7 +1305,7 @@ export async function createFloodEngine(params: {
         <div class="insp-row"><div class="insp-lbl">Adaptation Project Status</div><span class="rating-pill" style="background:${isActive ? "#10b981" : "#64748b"}">${isActive ? "ACTIVE IN SIMULATION" : "INACTIVE"}</span></div>
         <div class="insp-row"><div class="insp-lbl">Design Crest Elevation</div><div><strong>${crestActive >= 0 ? "+" : ""}${crestActive.toFixed(1)} ft ${ctx.datum}</strong> &nbsp;(+${spec.crestFt.toFixed(1)} ft NAVD88 / +${crestMlw.toFixed(1)} ft MLW)</div></div>
         <div class="insp-row"><div class="insp-lbl">Alignment Length &amp; Footprint</div><div>${Math.round(lenFt).toLocaleString()} linear ft &nbsp;·&nbsp; ${spec.widthFt.toFixed(0)} ft berm/barrier width</div></div>
-        <div class="insp-row"><div class="insp-lbl">Protection at Current Tide (+${W.toFixed(1)}' NAVD88)</div><div>Saves <strong>${savedB.toLocaleString()} buildings</strong> &nbsp;·&nbsp; <strong>$${savedValM.toFixed(1)}M</strong> value &nbsp;·&nbsp; <strong>${savedMi.toFixed(2)} mi</strong> roads</div></div>
+        <div class="insp-row"><div class="insp-lbl">Modeled change with this project alone</div><div>${currentFloodMode === "connected" ? `At ${W.toFixed(2)} ft NAVD88, exposure decreases by ${savedB} structures and ${savedMi.toFixed(2)} mi of roads. Assessed value of affected parcels decreases by $${savedValM.toFixed(1)}M. This is a screening model, not a damage estimate.` : "No barrier comparison in MC-FRM."}</div></div>
         <div class="insp-row"><div class="insp-lbl">Engineering Scope</div><div>${spec.description}</div></div>
       `,
     };
@@ -1505,6 +1473,7 @@ export async function createFloodEngine(params: {
     getBuildingTelemetry: (b) => getAssetTelemetry(b.id, "building"),
     getRoadTelemetry: (r) => getAssetTelemetry(r.id, "road"),
     sampleDemElevationNAVD88,
+    traceBuilding,
     samplePointExposure,
     onFloodChange,
   };

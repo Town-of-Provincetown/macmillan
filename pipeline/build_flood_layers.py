@@ -1011,6 +1011,56 @@ def sample_point_dual(
     return float(town_arr[r, c])
 
 
+def parcel_value(rows: list[dict], field: str = "totalVal") -> int:
+    """MassGIS totals are already aggregated across condo units. Reject conflicting assessments."""
+    amounts = {}
+    for row in rows:
+        key, value = row["locId"], row[field]
+        if key and value is not None and amounts.setdefault(key, value) != value:
+            raise ValueError(f"Conflicting {field} for {key}")
+    return sum(amounts.values())
+
+
+def parcel_summary(buildings_out: list[dict], roads_out: list[dict]) -> dict:
+    scenario_ids = list(buildings_out[0]["scenarios"])
+    # Precomputed summary benchmarks for instant UI verification / summary display
+    benchmark_levels = [8.5, 9.5, 10.5, 11.5, 12.5, 13.5, 14.0]
+    summary_levels: dict[str, Any] = {}
+    for lvl in benchmark_levels:
+        b_base = [b for b in buildings_out if b["minReach"] <= lvl]
+        r_base = [r for r in roads_out if r["minReach"] <= lvl]
+        base_val = parcel_value(b_base)
+        base_miles = sum(r["lengthFt"] for r in r_base) / 5280.0
+        scen_summary: dict[str, Any] = {}
+        for sid in scenario_ids:
+            b_sc = [b for b in buildings_out if b["scenarios"][sid] <= lvl]
+            r_sc = [r for r in roads_out if r["scenarios"][sid] <= lvl]
+            sc_val = parcel_value(b_sc)
+            sc_miles = sum(r["lengthFt"] for r in r_sc) / 5280.0
+            scen_summary[sid] = {
+                "floodedBuildings": len(b_sc),
+                "savedBuildings": len(b_base) - len(b_sc),
+                "exposedValUsd": sc_val,
+                "savedValUsd": base_val - sc_val,
+                "floodedRoadSegs": len(r_sc),
+                "savedRoadSegs": len(r_base) - len(r_sc),
+                "savedRoadMiles": round(base_miles - sc_miles, 2),
+            }
+        summary_levels[f"{lvl:.1f}"] = {
+            "baselineFloodedBuildings": len(b_base),
+            "baselineExposedValUsd": base_val,
+            "baselineFloodedRoadSegs": len(r_base),
+            "baselineFloodedRoadMiles": round(base_miles, 2),
+            "scenarios": scen_summary,
+        }
+
+    return {
+        "totalBldgValUsd": parcel_value(buildings_out, "bldgVal"),
+        "totalPropValUsd": parcel_value(buildings_out),
+        "benchmarksByWaterLevelNavd88": summary_levels,
+    }
+
+
 def build_asset_exposure(
     reach_runs: dict[str, tuple[np.ndarray, np.ndarray]],
     pits_pair: tuple[np.ndarray, np.ndarray],
@@ -1067,8 +1117,6 @@ def build_asset_exposure(
     scenario_ids = ["ryder_dune", "west_end_barriers", "long_point_dike", "east_end_corridor", "all"]
     buildings_out: list[dict[str, Any]] = []
     fema_bldg_counts: Counter[str] = Counter()
-    total_bldg_val = 0
-    total_prop_val = 0
 
     for nb in b_manifest["neighborhoods"]:
         nb_id = nb["id"]
@@ -1079,10 +1127,6 @@ def build_asset_exposure(
             g_ft = float(b["groundNavd88Ft"])
             b_val = b.get("bldgVal")
             t_val = b.get("totalVal")
-            if b_val:
-                total_bldg_val += int(b_val)
-            if t_val:
-                total_prop_val += int(t_val)
 
             # Enforce reach >= groundNavd88Ft so pile-supported wharves & elevated pads match physical deck flooding
             base_r = max(g_ft, sample_point_dual(reach_runs["baseline"][0], reach_runs["baseline"][1], cx, cz))
@@ -1108,6 +1152,7 @@ def build_asset_exposure(
 
             rec: dict[str, Any] = {
                 "id": b["id"],
+                "locId": b.get("locId"),
                 "neighborhood": nb_id,
                 "groundNavd88Ft": round(g_ft, 2),
                 "bldgVal": b_val,
@@ -1200,36 +1245,6 @@ def build_asset_exposure(
             r_rec["femaBfe"] = fbfe
         roads_out.append(r_rec)
 
-    # Precomputed summary benchmarks for instant UI verification / summary display
-    benchmark_levels = [8.5, 9.5, 10.5, 11.5, 12.5, 13.5]
-    summary_levels: dict[str, Any] = {}
-    for lvl in benchmark_levels:
-        b_base = [b for b in buildings_out if b["minReach"] <= lvl]
-        r_base = [r for r in roads_out if r["minReach"] <= lvl]
-        base_val = sum((b["totalVal"] or 0) for b in b_base)
-        base_miles = sum(r["lengthFt"] for r in r_base) / 5280.0
-        scen_summary: dict[str, Any] = {}
-        for sid in scenario_ids:
-            b_sc = [b for b in buildings_out if b["scenarios"][sid] <= lvl]
-            r_sc = [r for r in roads_out if r["scenarios"][sid] <= lvl]
-            sc_val = sum((b["totalVal"] or 0) for b in b_sc)
-            sc_miles = sum(r["lengthFt"] for r in r_sc) / 5280.0
-            scen_summary[sid] = {
-                "floodedBuildings": len(b_sc),
-                "savedBuildings": len(b_base) - len(b_sc),
-                "savedValUsd": base_val - sc_val,
-                "floodedRoadSegs": len(r_sc),
-                "savedRoadSegs": len(r_base) - len(r_sc),
-                "savedRoadMiles": round(base_miles - sc_miles, 2),
-            }
-        summary_levels[f"{lvl:.1f}"] = {
-            "baselineFloodedBuildings": len(b_base),
-            "baselineExposedValUsd": base_val,
-            "baselineFloodedRoadSegs": len(r_base),
-            "baselineFloodedRoadMiles": round(base_miles, 2),
-            "scenarios": scen_summary,
-        }
-
     return {
         "version": 1,
         "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -1238,8 +1253,6 @@ def build_asset_exposure(
         "summary": {
             "buildingCount": len(buildings_out),
             "roadCount": len(roads_out),
-            "totalBldgValUsd": total_bldg_val,
-            "totalPropValUsd": total_prop_val,
             "totalRoadMiles": roads_data["totalMiles"],
             "femaBuildingCounts": dict(fema_bldg_counts),
             "femaRoadCounts": dict(fema_road_counts),
@@ -1252,7 +1265,7 @@ def build_asset_exposure(
                 "gt0_5ft": sum(1 for b in buildings_out if b["pitFt"] >= 0.5),
                 "gt1_0ft": sum(1 for b in buildings_out if b["pitFt"] >= 1.0),
             },
-            "benchmarksByWaterLevelNavd88": summary_levels,
+            **parcel_summary(buildings_out, roads_out),
         },
         "buildings": buildings_out,
         "roads": roads_out,

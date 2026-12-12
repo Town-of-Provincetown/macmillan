@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "verify:coords": "node scripts/verify_coords.mjs",
-    "verify:relay": "node scripts/verify_relay_and_pilot.mjs"
+    "verify:relay": "node scripts/verify_relay_and_pilot.mjs",
+    "benchmark": "python scripts/benchmark.py",
+    "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "three": "^0.174.0",

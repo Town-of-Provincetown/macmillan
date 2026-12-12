@@ -99,6 +99,8 @@ interface TerrainTileState {
 export interface TownTerrainController {
   manifest: TerrainManifest;
   group: THREE.Group;
+  startTownStream: () => void;
+  prefetchView: (x: number, z: number) => void;
   sampleElevationNAVD88: (x: number, z: number) => number | null;
   sampleRenderedSurfaceY: (x: number, z: number) => number | null;
   onSurfaceChanged: (listener: (dirtyBounds: TerrainBounds[] | null) => void) => () => void;
@@ -765,6 +767,21 @@ export async function initTownTerrain(
     scheduleSurfaceNotify(changedBounds);
   }
 
+  const failedTiles = new Set<TerrainTileState>();
+  const retry = document.createElement("button");
+  retry.className = "mini-btn";
+  retry.hidden = true;
+  retry.textContent = "Terrain incomplete · Retry";
+  document.getElementById("explore-tools")?.append(retry);
+  retry.onclick = () => {
+    retry.hidden = true;
+    for (const tile of failedTiles) {
+      if (tile.lod === "lod0") void loadTile(tile).then(() => { needsVisibilitySync = true; });
+    }
+    failedTiles.clear();
+    pumpStreamQueue();
+  };
+
   async function loadTile(tile: TerrainTileState): Promise<void> {
     if (tile.loaded || tile.loading) return;
     tile.loading = true;
@@ -795,6 +812,8 @@ export async function initTownTerrain(
         elevFt,
       });
     } catch (err) {
+      failedTiles.add(tile);
+      retry.hidden = false;
       console.warn(`Terrain tile ${tile.id} failed to load:`, err);
     } finally {
       tile.loading = false;
@@ -812,16 +831,19 @@ export async function initTownTerrain(
   let lastTargetZ = sceneCtx.controls.tTarget.z;
   let needsVisibilitySync = false;
 
+  let fullStream = false;
+  let nextView: TerrainTileState | undefined;
   function pumpStreamQueue(): void {
     if (activeFetches >= MAX_CONCURRENT) return;
     const pending: Array<{ tile: TerrainTileState; score: number }> = [];
     for (const lod of ["lod2", "lod1"] as TerrainLodId[]) {
       for (const t of tilesByLod[lod]) {
-        if (!t.loaded && !t.loading) {
+        if (!t.loaded && !t.loading && !failedTiles.has(t)) {
           const d = Math.sqrt(distSqToBounds(lastTargetX, lastTargetZ, t.meta.bounds));
+          if (!fullStream && d > 1200 && nextView !== t) continue;
           // Slightly prefer LOD2 near target so harbor & pier waterfront pop in sharp immediately
           const lodBias = lod === "lod2" ? 0 : 900;
-          pending.push({ tile: t, score: d + lodBias });
+          pending.push({ tile: t, score: nextView === t ? -1 : d + lodBias });
         }
       }
     }
@@ -996,6 +1018,16 @@ export async function initTownTerrain(
   return {
     manifest,
     group: terrainGroup,
+    startTownStream() {
+      fullStream = true;
+      pumpStreamQueue();
+    },
+    prefetchView(x,z) {
+      // Prioritize a single upcoming tile inside the existing concurrency cap.
+      nextView = tilesByLod.lod2.find(t=>distSqToBounds(x,z,t.meta.bounds) === 0)
+        ?? tilesByLod.lod1.find(t=>distSqToBounds(x,z,t.meta.bounds) === 0);
+      pumpStreamQueue();
+    },
     sampleElevationNAVD88,
     sampleRenderedSurfaceY,
     onSurfaceChanged,

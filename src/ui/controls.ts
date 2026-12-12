@@ -1,3 +1,5 @@
+import { installArrival } from "./arrival";
+import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import {
   NAVD88_IN_MLW,
@@ -29,7 +31,7 @@ import {
   type EnvironmentController,
 } from "../env/environment";
 import { CCS_BATHY_OFFSET_FT, type MacMillanPierBuild } from "../pier/buildMacMillanPier";
-import type { FloodSimulationEngine } from "../sim/floodEngine";
+import { GridUnavailable, type FloodSimulationEngine } from "../sim/floodEngine";
 import {
   MCFRM_OPEN_SEA_LEVEL_NAVD88,
 } from "../sim/floodEngine";
@@ -82,6 +84,7 @@ const PRESET_DISPLAY_NAMES: Record<string, string> = {
 };
 
 export interface AppController {
+  tour: ReturnType<typeof installArrival>;
   state: AppState;
   sceneCtx: SceneContext;
   pier: MacMillanPierBuild;
@@ -236,7 +239,7 @@ export function wireUIAndInteractions(params: {
       ...extraRaycastTargets,
       ...terrain.getRaycastTargets(),
     ].filter(isVisibleInHierarchy);
-    return sceneCtx.raycaster.intersectObjects(targets, false);
+    return sceneCtx.raycaster.intersectObjects(targets, false).filter(hit => !sectionClips(hit.point));
   }
 
   let hasTelemetryReading = false;
@@ -446,6 +449,8 @@ export function wireUIAndInteractions(params: {
     if (tideSlider) {
       const minVal = convertElevation(-2.0 - NAVD88_IN_MLW, state.datum);
       const maxVal = convertElevation(19.0 - NAVD88_IN_MLW, state.datum);
+      tideSlider.step = "0.01";
+      tideSlider.setAttribute("aria-label", `Tide level in feet ${state.datum}`);
       tideSlider.min = minVal.toFixed(2);
       tideSlider.max = maxVal.toFixed(2);
       tideSlider.value = Math.max(minVal, Math.min(maxVal, valPrimary)).toFixed(2);
@@ -608,6 +613,25 @@ export function wireUIAndInteractions(params: {
       );
   }
 
+  const floodNotice = document.createElement("div");
+  floodNotice.setAttribute("role", "status");
+  document.getElementById("simulate-tools")?.prepend(floodNotice);
+
+  async function updateFlood(next: Parameters<FloodSimulationEngine["setFloodState"]>[0]) {
+    try {
+      return await floodEngine.setFloodState(next);
+    } catch (error) {
+      if (!(error instanceof GridUnavailable)) throw error;
+      // The baseline is already resident. Reset both layers and controls so
+      // the water surface, scorecard and shared link agree even offline.
+      state.activeScenarios = [];
+      renderScenarioUI();
+      await applyFloodMode("connected");
+      floodNotice.textContent = "Flood layer unavailable. Showing Connected baseline. Reconnect and select the layer to retry.";
+      return floodEngine.getLastScorecard();
+    }
+  }
+
   function applyTideNAVD88(valNAVD88: number, labelName: string | null = null): void {
     if (state.floodMode !== "connected") {
       state.floodMode = "connected";
@@ -625,8 +649,7 @@ export function wireUIAndInteractions(params: {
     infraAlerts.onTideChanged(valNAVD88);
     renderTideUI();
     renderMarineOpsUI();
-    void floodEngine
-      .setFloodState({ floodMode: "connected", waterLevelNAVD88: valNAVD88 })
+    void updateFlood({ floodMode: "connected", waterLevelNAVD88: valNAVD88 })
       .then((sc) => {
         impactScorecard.update(sc, state.datum);
         renderRainfallUI();
@@ -635,6 +658,7 @@ export function wireUIAndInteractions(params: {
   }
 
   async function applyFloodMode(mode: FloodMode): Promise<void> {
+    floodNotice.textContent = "";
     if (state.floodMode === "connected" && mode !== "connected") {
       savedConnectedWaterLevel = state.waterLevelNAVD88;
       savedConnectedTideLabel = state.tideLabel;
@@ -663,8 +687,9 @@ export function wireUIAndInteractions(params: {
     renderTideUI();
     renderMarineOpsUI();
 
-    const sc = await floodEngine.setFloodState({
+    const sc = await updateFlood({
       floodMode: mode,
+      activeScenarios: state.activeScenarios,
       waterLevelNAVD88: nextWater,
     });
     impactScorecard.update(sc, state.datum);
@@ -674,13 +699,14 @@ export function wireUIAndInteractions(params: {
 
   async function applyRainfall(inHr: number): Promise<void> {
     state.rainfallInHr = Math.max(0, Math.min(6, inHr));
-    const sc = await floodEngine.setFloodState({ rainfallInHr: state.rainfallInHr });
+    const sc = await updateFlood({ rainfallInHr: state.rainfallInHr });
     impactScorecard.update(sc, state.datum);
     renderRainfallUI();
     inspector.refresh({ datum: state.datum, waterLevelNAVD88: state.waterLevelNAVD88 });
   }
 
   async function applyScenarios(ids: ScenarioId[]): Promise<void> {
+    floodNotice.textContent = "";
     const prevCount = state.activeScenarios.length;
     state.activeScenarios = [...ids];
     renderScenarioUI();
@@ -691,7 +717,7 @@ export function wireUIAndInteractions(params: {
       );
       if (barChk) barChk.checked = true;
     }
-    const sc = await floodEngine.setFloodState({ activeScenarios: ids });
+    const sc = await updateFlood({ activeScenarios: ids });
     impactScorecard.update(sc, state.datum);
     inspector.refresh({ datum: state.datum, waterLevelNAVD88: state.waterLevelNAVD88 });
   }
@@ -731,6 +757,7 @@ export function wireUIAndInteractions(params: {
 
   function applyMode(mode: VisualizationMode): void {
     state.mode = mode;
+    sceneCtx.scene.userData.analysis = mode !== "realistic";
     document
       .querySelectorAll<HTMLElement>("#mode-grid .mini-btn")
       .forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
@@ -815,10 +842,6 @@ export function wireUIAndInteractions(params: {
     }
   });
 
-  document.getElementById("cam-pills")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cam]");
-    if (btn?.dataset.cam) sceneCtx.setCameraPreset(btn.dataset.cam);
-  });
 
   document.getElementById("datum-switch")?.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-datum]");
@@ -837,7 +860,7 @@ export function wireUIAndInteractions(params: {
       .querySelectorAll(".tide-presets .mini-btn")
       .forEach((b) => b.classList.remove("active"));
     const sliderVal = parseFloat(tideSlider.value);
-    applyTideNAVD88(toNavd88(sliderVal, state.datum), "Custom Tide");
+    applyTideNAVD88(Number(toNavd88(sliderVal, state.datum).toFixed(2)), "Custom Tide");
   });
 
   document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach((btn) => {
@@ -1147,7 +1170,8 @@ export function wireUIAndInteractions(params: {
   const relayStatusReadout = document.getElementById("relay-status-readout");
 
   const savedRelayConfig = loadSavedRelayConfig();
-  const queryRelayUrl = getRelayUrlFromQuery();
+  // Shared snapshots never override the local relay or forward saved credentials.
+  const queryRelayUrl = new URLSearchParams(location.search).has("view") ? null : getRelayUrlFromQuery();
   if (relayUrlInput) {
     relayUrlInput.value = queryRelayUrl ?? savedRelayConfig.baseUrl;
   }
@@ -1340,6 +1364,7 @@ export function wireUIAndInteractions(params: {
     const viewsPopover = document.getElementById("board-views-popover");
     const alertsHudEl = document.getElementById("pier-alerts-hud");
 
+    document.documentElement.style.setProperty("--views-top", `${topOffset}px`);
     if (drawer) drawer.style.top = `${topOffset}px`;
     if (insp) {
       insp.style.top = `${topOffset}px`;
@@ -1525,6 +1550,7 @@ export function wireUIAndInteractions(params: {
   syncRelayUI();
 
   return {
+    tour: installArrival({ sceneCtx, terrain, boardMode, env, infraAlerts, solarAnalysis, marineOps }),
     state,
     sceneCtx,
     pier,

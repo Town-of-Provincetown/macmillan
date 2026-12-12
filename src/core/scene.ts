@@ -1,3 +1,5 @@
+import { QualityGovernor } from "./quality";
+import { startBenchmark } from "./benchmark";
 import * as THREE from "three";
 import { CSM } from "three/addons/csm/CSM.js";
 import {
@@ -78,6 +80,9 @@ export interface OrbitControlsState {
 }
 
 export interface SceneContext {
+  beforeDraw(callback: (pressure: number) => void): void;
+  markReady(): void;
+  markScorecard(): void;
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -92,7 +97,7 @@ export interface SceneContext {
   isLowPowerGpu: boolean;
   gpuRenderer: string;
   getPerfProfile: () => PerfProfile;
-  setPerfProfile: (profile: PerfProfile) => void;
+  setPerfProfile: (profile: PerfProfile, adaptive?: boolean) => void;
   getRenderInfo: () => {
     width: number;
     height: number;
@@ -153,9 +158,9 @@ export function initScene(
   container: HTMLElement,
   options?: SceneInitOptions
 ): SceneContext {
-  const initialBalanced =
-    options?.initialPerfPref === "balanced" ||
-    (options?.initialPerfPref !== "high" && Boolean(options?.initialBoardMode));
+  let adaptive = !options?.initialPerfPref || options.initialPerfPref === "auto";
+  let governor = new QualityGovernor();
+  const initialBalanced = options?.initialPerfPref !== "high";
 
   const renderer = new THREE.WebGLRenderer({
     antialias: !initialBalanced,
@@ -177,16 +182,17 @@ export function initScene(
     ? "balanced"
     : options?.initialPerfPref === "high"
     ? "high"
-    : isArmMobileGpu || Boolean(options?.initialBoardMode)
-    ? "balanced"
-    : "high";
+    : "balanced";
 
   function computeTargetPixelRatio(profile: PerfProfile): number {
-    if (isSoftwareRenderer) return 1;
+    const scale = [1, .86, .72, .6][governor.level];
+    // CPU rasterizers can stall for seconds before the governor has five samples.
+    // Keep text at native CSS resolution and reduce the initial canvas cost.
+    if (isSoftwareRenderer) return Math.min(0.65, scale);
     const nativeDpr = Math.min(window.devicePixelRatio || 1, 2);
     if (profile === "high") return nativeDpr;
     const cssPx = Math.max(1, window.innerWidth * window.innerHeight);
-    return Math.max(
+    return scale * Math.max(
       0.55,
       Math.min(nativeDpr, 1.25, Math.sqrt(2_400_000 / cssPx))
     );
@@ -238,7 +244,7 @@ export function initScene(
         for (let i = 1; i <= cnt; i++) target.push(i / cnt);
       }
     },
-    shadowMapSize: useLiteCsm ? 1024 : 2048,
+    shadowMapSize: isSoftwareRenderer ? 512 : useLiteCsm ? 1024 : 2048,
     shadowBias: -0.0002,
     lightDirection: new THREE.Vector3(-0.35, -0.75, -0.56).normalize(),
     lightIntensity: 3.1,
@@ -252,7 +258,9 @@ export function initScene(
     light.shadow.normalBias = 0.06;
   }
 
-  function setPerfProfile(next: PerfProfile): void {
+  function setPerfProfile(next: PerfProfile, auto = false): void {
+    if (auto !== adaptive) governor = new QualityGovernor();
+    adaptive = auto;
     perfProfile = isSoftwareRenderer ? "balanced" : next;
     renderer.setPixelRatio(computeTargetPixelRatio(perfProfile));
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -265,7 +273,7 @@ export function initScene(
         : THREE.PCFSoftShadowMap;
     }
 
-    const targetShadowSize = balanced ? 1024 : 2048;
+    const targetShadowSize = isSoftwareRenderer ? 512 : balanced ? 1024 : 2048;
     if (csm.shadowMapSize !== targetShadowSize) {
       csm.shadowMapSize = targetShadowSize;
       for (const light of csm.lights) {
@@ -734,8 +742,26 @@ export function initScene(
   }
 
   const layers = createLayerRegistry();
+  const drawHooks: Array<(pressure: number) => void> = [];
+  let shadowFrame = 0;
+  scene.onBeforeRender = () => {
+    for (const callback of drawHooks) callback(governor.level);
+    if (adaptive && governor.sample(performance.now(), controls.isInteracting())) {
+      renderer.setPixelRatio(computeTargetPixelRatio(perfProfile));
+      window.dispatchEvent(new Event("pier-quality"));
+    }
+    renderer.shadowMap.autoUpdate = governor.level === 0;
+    if (governor.level && ++shadowFrame % (1 << governor.level) === 0) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+  };
+  const benchmark = startBenchmark(renderer, gpuRenderer, isSoftwareRenderer);
+  if (benchmark) scene.onAfterRender = benchmark.frame;
 
   return {
+    beforeDraw: callback => drawHooks.push(callback),
+    markReady: () => benchmark?.ready(),
+    markScorecard: () => benchmark?.scorecard(),
     renderer,
     scene,
     camera,

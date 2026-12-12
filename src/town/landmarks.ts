@@ -822,6 +822,8 @@ export async function buildLandmarks(
   sceneCtx.computeBvhForObject(group);
 
   function updateLandmarks(tSec: number, nightBoost: number): void {
+    matGlass.emissive.setHex(0xffc583);
+    matGlass.emissiveIntensity = sceneCtx.scene.userData.analysis ? 0 : .34 * nightBoost;
     for (const b of animatedBeacons) {
       b.pivot.rotation.y = tSec * b.speedRad + b.phase;
       const pulse = 0.65 + 0.35 * Math.sin(tSec * 2.2 + b.phase);

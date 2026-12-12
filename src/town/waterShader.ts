@@ -224,6 +224,7 @@ varying vec3 vWorldPos;
 varying vec3 vWaveNormal;
 varying float vWavePhase;
 
+#include <clipping_planes_pars_vertex>
 void main() {
   vec3 worldBase = (modelMatrix * vec4(position, 1.0)).xyz;
   vec2 xz = worldBase.xz;
@@ -278,7 +279,9 @@ void main() {
   vWaveNormal = normalize(vec3(-grad.x, 1.0, -grad.y));
   vWavePhase = sin(p1) * 0.6 + cos(p2) * 0.4;
 
-  gl_Position = projectionMatrix * viewMatrix * vec4(displacedWorld, 1.0);
+  vec4 mvPosition = viewMatrix * vec4(displacedWorld, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <clipping_planes_vertex>
 }
 `;
 
@@ -299,6 +302,7 @@ uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform vec3 uWaterTint;
 uniform float uDayFactor;
+uniform float uDecor;
 
 uniform sampler2D uFloodMaskTex;
 uniform float uUseFloodMask;
@@ -355,7 +359,9 @@ float sampleMinReach(vec2 xz) {
   return sampleCellPacked(uReachTownTex, uReachTownSize, uReachTownMin, uReachTownSpan, xz);
 }
 
+#include <clipping_planes_pars_fragment>
 void main() {
+  #include <clipping_planes_fragment>
   if (uUseFloodMask > 0.5) {
     if (uHasReachGrids > 0.5) {
       if (
@@ -433,15 +439,17 @@ void main() {
   float ndh = max(dot(N, H), 0.0);
   float sunVis = smoothstep(-0.02, 0.18, L.y);
   float specTight = pow(ndh, 210.0) * 1.4;
-  float specBroad = pow(ndh, 26.0) * 0.11;
+  // Stretch the glitter path at grazing angles without obscuring depth overlays.
+  float lowSun = uDecor * (1.0 - smoothstep(0.02, 0.38, L.y));
+  float specBroad = pow(ndh, mix(26.0, 45.0, lowSun)) * mix(0.11, 0.36, lowSun);
   color += uSunColor * (specTight + specBroad) * clamp(uSunIntensity * 0.38, 0.0, 1.4) * sunVis;
 
   // Animated shoreline surf / foam band (0.02 < depth < 1.8 ft)
-  float surfZone = smoothstep(1.85, 0.06, depth) * smoothstep(0.01, 0.14, depth);
+  float surfZone = (1.0 - smoothstep(0.06, 1.85, depth)) * smoothstep(0.01, 0.14, depth);
   float surfWave = 0.5 + 0.5 * sin(depth * 9.0 - uTime * 2.4 + vWavePhase * 2.4);
   float surfFoam = surfZone * smoothstep(0.32, 0.88, surfWave + 0.25 * surfZone) * mix(0.35, 1.0, shelter);
   vec3 foamColor = mix(vec3(0.18, 0.22, 0.26), vec3(0.86, 0.92, 0.96), uDayFactor);
-  color = mix(color, foamColor, clamp(surfFoam * 0.72, 0.0, 0.82));
+  color = mix(color, foamColor, clamp(surfFoam * mix(0.8, 0.28, smoothstep(1000.0, 6500.0, viewDist)), 0.0, 0.82));
 
   // Exponential horizon fog matching scene.fog (THREE.FogExp2)
   float fogDist = viewDist;
@@ -562,6 +570,7 @@ export async function createWaterSurface(
 
   const uniforms = {
     uTime: { value: 0 },
+    uDecor: { value: 0 },
     uWaterLevel: { value: 4.35 },
     uOpacity: { value: 0.72 },
     uWindDir: { value: new THREE.Vector2(0.707, 0.707) },
@@ -633,6 +642,7 @@ export async function createWaterSurface(
 
   const material = new THREE.ShaderMaterial({
     uniforms,
+    clipping: true,
     vertexShader: WATER_VERTEX_SHADER,
     fragmentShader: WATER_FRAGMENT_SHADER,
     transparent: true,
@@ -703,6 +713,9 @@ export async function createWaterSurface(
       uniforms.uWindDir.value.set(wx, wz);
       uniforms.uWindSpeed.value = windKt;
       uniforms.uTime.value = timeSec;
+      uniforms.uDecor.value = sceneCtx.getPerfProfile() === "high" &&
+        !sceneCtx.scene.userData.analysis && !sceneCtx.layers.isVisible("waveExposure") &&
+        !sceneCtx.layers.isVisible("ukcOverlay") ? 1 : 0;
     },
     ingestTerrainTile,
     setFloodMaskTexture(tex: THREE.Texture | null) {

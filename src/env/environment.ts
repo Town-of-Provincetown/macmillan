@@ -347,7 +347,8 @@ void main() {
   // Subtle solar aureole near sun direction
   float sunCos = max(dot(dir, normalize(uSunDir)), 0.0);
   float sunGlow = pow(sunCos, 14.0) * 0.28 + pow(sunCos, 96.0) * 0.55;
-  col += uSunColor * sunGlow * (0.2 + 0.8 * uDayFactor);
+  float haze = exp(-10.0 * h) * smoothstep(-0.06, 0.14, uSunDir.y);
+  col += uSunColor * (sunGlow * uDayFactor + haze * sunCos * 0.18);
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -363,6 +364,30 @@ export function createEnvironment(
   callbacks: EnvironmentCallbacks
 ): EnvironmentController {
   const { scene, camera, hemiLight } = sceneCtx;
+  // Derive emissive masks from the dark-blue panes of the two 16m facades.
+  // No per-window meshes or additional point lights.
+  const windows = new Set<THREE.MeshStandardMaterial>();
+  pier.pierRoot.traverse(obj => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
+      if (!(mat instanceof THREE.MeshStandardMaterial) || windows.has(mat)) continue;
+      if (mat.map !== textures.eastFacade16m && mat.map !== textures.cedarWindows16m) continue;
+      const canvas = mat.map.image as HTMLCanvasElement;
+      const pixels = canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height).data;
+      const mask = new Uint8Array(pixels.length);
+      for (let i=0; i<pixels.length; i+=4) {
+        if (pixels[i] === 30 && pixels[i+1] === 41 && pixels[i+2] === 59) mask.fill(255,i,i+4);
+      }
+      mat.emissiveMap = new THREE.DataTexture(mask,canvas.width,canvas.height);
+      mat.emissiveMap.flipY = mat.map.flipY;
+      mat.emissiveMap.minFilter = mat.emissiveMap.magFilter = THREE.LinearFilter;
+      mat.emissiveMap.needsUpdate = true;
+      mat.emissive.setHex(0xffbc79);
+      mat.emissiveIntensity = 0;
+      mat.needsUpdate = true;
+      windows.add(mat);
+    }
+  });
   const initPtown = getPtownNowParts();
 
   const state: EnvState = {
@@ -517,11 +542,11 @@ export function createEnvironment(
       goldenF > 0 &&
       (state.weather === "clear" || state.weather === "partly_cloudy")
     ) {
-      sky.lerp(new THREE.Color(0xf97316), goldenF * 0.38);
+      sky.lerp(new THREE.Color(state.hour < 12 ? 0xf9a9a0 : 0xff9b4d), goldenF * 0.55);
       zenithColor.lerp(new THREE.Color(0x6b4c7a), goldenF * 0.28);
     }
 
-    let fogDensity = 0.000022;
+    let fogDensity = 0.000021 + goldenF * 0.000013;
     let sunGain = 1.0;
     let hemiGain = 1.0;
     let cloudOp = 0.0;
@@ -615,6 +640,7 @@ export function createEnvironment(
     // Night high-mast floodlights
     const nightBoost = Math.max(0, Math.min(1, (2 - alt) / 6));
     currentNightBoost = nightBoost;
+    windows.forEach(mat => { mat.emissiveIntensity = .72 * nightBoost; });
     pier.nightLights.forEach((l) => {
       l.intensity = nightBoost * 1400;
     });
@@ -787,7 +813,10 @@ export function createEnvironment(
           ? Number(mlwEntry.value)
           : -0.328;
 
-      if (Number.isFinite(mllwVal) && mllwVal > -50) {
+      const age = Date.now() - Date.parse(obs.validTime || "");
+      if (!Number.isFinite(age) || age > 3600000 || age < -300000 || !navigator.onLine) {
+        if (tideOut) tideOut.textContent = "Stale or undated tide · level unchanged";
+      } else if (obs.primary != null && Number.isFinite(mllwVal) && mllwVal > -50) {
         // Canonical NAVD88 conversion: mllw + mlwOffset - 4.95 (= mllw - 5.28)
         const valNAVD88 = mllwVal + mlwOffset - NAVD88_IN_MLW;
         let trendTxt = "";
@@ -810,7 +839,7 @@ export function createEnvironment(
         document
           .querySelectorAll(".tide-presets .mini-btn")
           .forEach((b) => b.classList.remove("active"));
-        callbacks.onLiveTideNAVD88(valNAVD88, "LIVE · PVHM3");
+        callbacks.onLiveTideNAVD88(valNAVD88, "PVHM3 · " + fmtEasternStamp(obs.validTime!));
         if (tideOut) {
           tideOut.textContent = `${mllwVal >= 0 ? "+" : ""}${mllwVal.toFixed(2)}' MLLW${trendTxt} (${fmtEasternStamp(obs.validTime || "")})`;
         }
@@ -825,7 +854,8 @@ export function createEnvironment(
     let kpvcWindDir: number | null = null;
     if (
       kpvcRes.status === "fulfilled" &&
-      (kpvcRes.value as KpvcMetarResponse)?.properties
+      (kpvcRes.value as KpvcMetarResponse)?.properties &&
+      Math.abs(Date.now() - Date.parse((kpvcRes.value as KpvcMetarResponse).properties?.timestamp ?? "")) <= 5400000
     ) {
       const p = (kpvcRes.value as KpvcMetarResponse).properties!;
       const parts: string[] = [];
@@ -952,7 +982,7 @@ export function createEnvironment(
     if (pill) pill.textContent = livePinned ? "ON" : "OFF";
     if (sub) {
       sub.textContent = livePinned
-        ? "Pinned to MacMillan Pier now"
+        ? "Station clock · see observation times"
         : "Pin to MacMillan Pier now";
     }
 

@@ -424,6 +424,7 @@ export interface FloodManifest {
 }
 
 export interface ExposureBuilding {
+  locId: string | null;
   id: string;
   neighborhood: string;
   groundNavd88Ft: number;
@@ -493,6 +494,10 @@ export interface CorridorEgressStatus {
 }
 
 export interface ImpactScorecardData {
+  assessedParcels: number;
+  unmatchedBuildings: number;
+  baselineAssessedParcels: number;
+  baselineUnmatchedBuildings: number;
   floodMode: FloodMode;
   waterLevelNAVD88: number;
   effectiveCoastalTideNAVD88: number;

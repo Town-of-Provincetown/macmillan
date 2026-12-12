@@ -40,6 +40,7 @@ export type FloodTelemetryResolver = (
 ) => FloodAssetTelemetry | null;
 
 export interface InspectorController {
+  selectedId(): string | undefined;
   open: (
     payload: InspectorPayload,
     ctx: { datum: Datum; waterLevelNAVD88: number }
@@ -123,6 +124,7 @@ export function createInspector(
 
   function close(): void {
     lastPayload = null;
+    window.dispatchEvent(new CustomEvent("property-selection", { detail: null }));
     panelEl?.classList.remove("open");
   }
 
@@ -161,6 +163,7 @@ export function createInspector(
   ): void {
     if (!panelEl || !titleEl || !bodyEl) return;
     lastPayload = payload;
+    if (payload.inspKey !== "townBuilding") window.dispatchEvent(new CustomEvent("property-selection", { detail: null }));
 
     const custom = customHandlers.get(payload.inspKey);
     if (custom) {
@@ -181,6 +184,7 @@ export function createInspector(
       if (!b) return;
       if (!payload.customData) lastPayload = { ...payload, customData: b };
 
+      window.dispatchEvent(new CustomEvent("property-selection", { detail: b }));
       const navd = b.groundNavd88Ft;
       const mlw = convertElevation(navd, "MLW");
       const activeGround = formatElev(navd, ctx.datum, 2);
@@ -209,11 +213,11 @@ export function createInspector(
           }
         } else if (tel.savedByBarrier) {
           tideBadgeColor = "#34d399";
-          tideBadgeText = `PROTECTED BY BARRIER (Reach +${tel.baselineMinReach.toFixed(1)}' → +${tel.mitigatedMinReach.toFixed(1)}')`;
+          tideBadgeText = `MODEL FLAGS BASELINE ONLY (Reach +${tel.baselineMinReach.toFixed(1)}' → +${tel.mitigatedMinReach.toFixed(1)}')`;
         } else if (tel.floodMode === "connected" && ctx.waterLevelNAVD88 >= navd) {
           const barrierMargin = tel.mitigatedMinReach - ctx.waterLevelNAVD88;
           tideBadgeColor = "#22c55e";
-          tideBadgeText = `HYDROLOGICALLY DRY (Protected to +${tel.mitigatedMinReach.toFixed(1)}' NAVD88, +${barrierMargin.toFixed(1)}' margin)`;
+          tideBadgeText = `MODEL BELOW REACH (Threshold +${tel.mitigatedMinReach.toFixed(1)}' NAVD88, +${barrierMargin.toFixed(1)}' margin)`;
         }
       } else {
         tideBadgeColor =
@@ -241,7 +245,7 @@ export function createInspector(
         ? `2030: <strong>${tel.mcfrm[0].toFixed(1)}'</strong> &nbsp;·&nbsp; 2050: <strong>${tel.mcfrm[1].toFixed(1)}'</strong> &nbsp;·&nbsp; 2070: <strong>${tel.mcfrm[2].toFixed(1)}'</strong>`
         : "Loading…";
       const hydroHtml = tel
-        ? `Surge Reach +${tel.mitigatedMinReach.toFixed(1)}' NAVD88${tel.activeScenarios.length > 0 && tel.mitigatedMinReach > tel.baselineMinReach ? ` (base +${tel.baselineMinReach.toFixed(1)}')` : ""} &nbsp;·&nbsp; Rain Pit ${tel.pitFt.toFixed(1)}'${tel.livePondDepthFt > 0 ? ` (Live ${tel.livePondDepthFt.toFixed(1)}')` : ""}`
+        ? `${tel.floodMode === "connected" ? `Modeled center threshold · baseline ${formatElev(tel.baselineMinReach, ctx.datum)} → selected ${formatElev(tel.mitigatedMinReach, ctx.datum)}` : "MC-FRM excludes project effects."} &nbsp;·&nbsp; Rain Pit ${tel.pitFt.toFixed(1)}'${tel.livePondDepthFt > 0 ? ` (Live ${tel.livePondDepthFt.toFixed(1)}')` : ""}`
         : "";
 
       const roofLabel = b.roofType.charAt(0).toUpperCase() + b.roofType.slice(1);
@@ -255,7 +259,7 @@ export function createInspector(
         <div class="insp-row"><div class="insp-lbl">Year Built</div><div>${b.yearBuilt ?? "N/A"}</div></div>
         <div class="insp-row"><div class="insp-lbl">Ground Elevation</div><div><strong>${activeGround}</strong> &nbsp;(${navd >= 0 ? "+" : ""}${navd.toFixed(2)} ft NAVD88 &nbsp;/&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW)</div></div>
         <div class="insp-row"><div class="insp-lbl">Eave &amp; Roof Peak</div><div>+${b.eaveFt.toFixed(1)}' eave &nbsp;·&nbsp; +${b.ridgeFt.toFixed(1)}' peak (${roofLabel} roof) &nbsp;·&nbsp; Peak ${peakElev}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Assessed Value (MassGIS)</div><div>Bldg ${formatUsd(b.bldgVal)} &nbsp;·&nbsp; Total <strong>${formatUsd(b.totalVal)}</strong></div></div>
+        <div class="insp-row"><div class="insp-lbl">Parcel assessment (MassGIS)</div><div>All improvements ${formatUsd(b.bldgVal)} &nbsp;·&nbsp; Parcel total <strong>${formatUsd(b.totalVal)}</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">Parcel LOC_ID &amp; Coordinates</div><div>${escapeHtml(b.locId || "Unparceled")} &nbsp;·&nbsp; Struct ${escapeHtml(b.id)}${formatCoordBlock(b.cx, b.cz)}</div></div>
       `;
     } else if (payload.inspKey === "townLandmark" && payload.customData) {
@@ -295,7 +299,7 @@ export function createInspector(
 
       titleEl.textContent = "CCS 2025 Harbor Floor Bathymetry";
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Raw Survey Sounding</div><div><strong>${navdM.toFixed(2)} m NAVD88</strong> (50cm Multibeam / Sonar Grid)</div></div>
+        <div class="insp-row"><div class="insp-lbl">Interpolated model elevation</div><div><strong>${navdM.toFixed(2)} m NAVD88</strong> (6 ft runtime grid from 50 cm survey)</div></div>
         <div class="insp-row"><div class="insp-lbl">Converted Elevations</div><div>${navdFt >= 0 ? "+" : ""}${navdFt.toFixed(2)} ft NAVD88 &nbsp;|&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW &nbsp;|&nbsp; ${mllw >= 0 ? "+" : ""}${mllw.toFixed(2)} ft MLLW</div></div>
         <div class="insp-row"><div class="insp-lbl">Water Depth at Current Tide (${tideInDatum >= 0 ? "+" : ""}${tideInDatum.toFixed(2)}' ${ctx.datum})</div><div><strong>${depthFt > 0 ? depthFt.toFixed(1) + " ft" : "Exposed / Dry"}</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">Location</div><div>STA ${staStr}${formatCoordBlock(payload.hitPoint.x, payload.hitPoint.z)}</div></div>
@@ -329,7 +333,7 @@ export function createInspector(
       if (!info) return;
       titleEl.textContent = info.title;
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Condition Rating</div><span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
+        <div class="insp-row"><div class="insp-lbl">Zone condition · individual component rating unavailable</div><span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
         <div class="insp-row"><div class="insp-lbl">Built / Modified</div><div>${info.built}</div></div>
         <div class="insp-row"><div class="insp-lbl">Dimensions</div><div>${info.dims}</div></div>
         <div class="insp-row"><div class="insp-lbl">Elevations</div><div>${info.elev}</div></div>
@@ -348,6 +352,13 @@ export function createInspector(
   }
 
   return {
+    selectedId() {
+      if (!lastPayload?.customData) return;
+      const data = lastPayload.customData as {id?: string; assetId?: string};
+      if (lastPayload.inspKey === "townBuilding") return data.id;
+      if (lastPayload.inspKey === "townLandmark") return "lm:" + data.id;
+      if (lastPayload.inspKey === "pierInfra") return "infra:" + data.assetId;
+    },
     open,
     close,
     refresh,

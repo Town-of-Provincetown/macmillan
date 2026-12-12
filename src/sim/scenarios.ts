@@ -312,8 +312,6 @@ export function createAdaptationScenarioManager(params: {
 
   const reachCache = new Map<string, Promise<ScenarioReachPair>>();
   const gridCount = manifest.grids.town.nx * manifest.grids.town.nz;
-  const combinedTown = new Int16Array(gridCount);
-  const combinedCore = new Int16Array(gridCount);
   let activeScenarios: ScenarioId[] = [];
 
   function loadScenarioPair(key: string): Promise<ScenarioReachPair> {
@@ -335,6 +333,7 @@ export function createAdaptationScenarioManager(params: {
         ]).then(([town, core]) => ({ town, core }));
       }
       reachCache.set(key, p);
+      p.catch(() => reachCache.delete(key));
     }
     return p;
   }
@@ -359,8 +358,8 @@ export function createAdaptationScenarioManager(params: {
     }
 
     const pairs = await Promise.all(validIds.map((id) => loadScenarioPair(id)));
-    combinedTown.set(baselineReach.town);
-    combinedCore.set(baselineReach.core);
+    const combinedTown = baselineReach.town.slice();
+    const combinedCore = baselineReach.core.slice();
     for (const pair of pairs) {
       const tSrc = pair.town;
       const cSrc = pair.core;

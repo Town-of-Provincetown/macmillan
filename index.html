@@ -6,7 +6,7 @@
 <title>MacMillan Pier — 3D Digital Twin | Provincetown, MA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230284c7'/><text x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='14' fill='white'>PT</text></svg>">
 </head>
-<body>
+<body data-workspace="explore">
 
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
@@ -16,32 +16,17 @@
     <div class="brand-badge">PT</div>
     <div>
       <h1>Provincetown &amp; MacMillan Pier</h1>
-      <div class="sub">EPSG:2249 · Town Frame: NAVD88 = 0.0 ft (MLW = -4.95 ft)</div>
+      <div class="sub"><span id="session-state">Simulation</span> · Cape Cod, MA</div>
     </div>
   </div>
 
-  <div class="cam-pills" id="cam-pills">
-    <div class="cam-row">
-      <span class="cam-grp-lbl">Town</span>
-      <button class="pill" data-cam="townOverview">Whole Town</button>
-      <button class="pill" data-cam="waterfront">Waterfront</button>
-      <button class="pill" data-cam="westEnd">West End</button>
-      <button class="pill" data-cam="longPoint">Long Point</button>
-      <button class="pill" data-cam="racePoint">Race Point</button>
-      <button class="pill" data-cam="eastEnd">East End</button>
-    </div>
-    <div class="cam-row">
-      <span class="cam-grp-lbl">Pier</span>
-      <button class="pill active" data-cam="overview">Overview</button>
-      <button class="pill" data-cam="ortho">Plan</button>
-      <button class="pill" data-cam="thead">T-Head</button>
-      <button class="pill" data-cam="marina">East Marina</button>
-      <button class="pill" data-cam="west">West Floats</button>
-      <button class="pill" data-cam="main">Harbormaster &amp; 16m</button>
-      <button class="pill" data-cam="under">Under-Pier</button>
-      <button class="pill" data-cam="approach">Approach</button>
-    </div>
-  </div>
+  <nav id="public-modes" aria-label="Workspace">
+    <button data-workspace="explore" aria-pressed="true">Explore</button>
+    <button data-workspace="simulate" aria-pressed="false" aria-controls="drawer">Simulate</button>
+    <button data-workspace="inspect" aria-pressed="false" aria-controls="drawer">Inspect</button>
+  </nav>
+  <button id="btn-views" aria-expanded="false" aria-controls="board-views-popover">Views ▾</button>
+  <button id="start-tour">Ferry tour</button>
 
   <div class="topbar-right">
     <div class="search-wrap" id="town-search-wrap">
@@ -68,9 +53,9 @@
   </div>
 </header>
 
-<aside class="drawer" id="drawer">
+<aside class="drawer collapsed" id="drawer">
   <div class="drawer-head">
-    <span>Engineering Controls</span>
+    <span><span id="workspace-title">Engineering controls</span></span>
     <button class="icon-btn" id="btn-collapse">Hide ◀</button>
   </div>
   <div class="drawer-tabs" id="drawer-tabs" role="tablist" aria-label="Control categories">
@@ -81,13 +66,15 @@
     <button type="button" class="drawer-tab-btn" data-tab-btn="tools" role="tab" aria-selected="false">Tools</button>
   </div>
   <div class="drawer-body">
+    <div id="inspect-tools" data-drawer-tab="layers"></div>
+    <div id="marine-tools" data-drawer-tab="marine"></div>
     <!-- LIVE Conditions Pin -->
     <div class="live-card" data-drawer-tab="tide">
       <button class="live-btn" id="btn-live" type="button" title="Pin simulation to current MacMillan Pier PVHM3 tide, weather, date & time">
         <span class="live-btn-left">
           <span class="live-dot"></span>
           <span>
-            <div class="live-title">LIVE</div>
+            <div class="live-title">Station updates</div>
             <div class="live-sub" id="live-btn-sub">Pin to MacMillan Pier now</div>
           </span>
         </span>
@@ -122,7 +109,7 @@
       </div>
       <div class="range-stepper">
         <button type="button" class="step-btn" data-step-for="sun-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Earlier time of day">−</button>
-        <input type="range" id="sun-slider" min="0" max="23.75" step="0.25" value="10.5">
+        <input type="range" aria-label="Time of day (hours)" id="sun-slider" min="0" max="23.75" step="0.25" value="10.5">
         <button type="button" class="step-btn" data-step-for="sun-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Later time of day">+</button>
       </div>
       <div class="preset-row-4" id="tod-presets">
@@ -138,7 +125,7 @@
       </div>
       <div class="range-stepper">
         <button type="button" class="step-btn" data-step-for="doy-slider" data-step-dir="-1" data-step-delta="7" aria-label="Previous week">−</button>
-        <input type="range" id="doy-slider" min="1" max="365" step="1" value="338">
+        <input type="range" aria-label="Day of year" id="doy-slider" min="1" max="365" step="1" value="338">
         <button type="button" class="step-btn" data-step-for="doy-slider" data-step-dir="1" data-step-delta="7" aria-label="Next week">+</button>
       </div>
       <div class="preset-row-4" id="season-presets">
@@ -180,7 +167,7 @@
       </div>
       <div class="range-stepper">
         <button type="button" class="step-btn" data-step-for="tide-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease tide level">−</button>
-        <input type="range" id="tide-slider" min="-2.0" max="19.0" step="0.1" value="9.3">
+        <input type="range" aria-label="Tide level (ft MLW)" id="tide-slider" min="-2.0" max="19.0" step="0.1" value="9.3">
         <button type="button" class="step-btn" data-step-for="tide-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase tide level">+</button>
       </div>
       <div class="tide-presets">
@@ -201,6 +188,7 @@
       <div class="alert-badge" id="tide-alert"></div>
     </div>
 
+    <div id="simulate-tools" data-drawer-tab="tide"></div>
     <!-- Coastal Resilience & Flood Sim -->
     <div class="section" data-drawer-tab="tide">
       <div class="section-title">
@@ -219,7 +207,7 @@
       </div>
       <div class="range-stepper">
         <button type="button" class="step-btn" data-step-for="rain-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease rainfall rate">−</button>
-        <input type="range" id="rain-slider" min="0" max="6" step="0.5" value="0">
+        <input type="range" aria-label="Rain (in/hr)" id="rain-slider" min="0" max="6" step="0.5" value="0">
         <button type="button" class="step-btn" data-step-for="rain-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase rainfall rate">+</button>
       </div>
       <div class="env-row-head" style="margin-top:6px">
@@ -352,7 +340,7 @@
             <span>W <strong id="massing-w-lbl">64'</strong></span>
             <div class="range-stepper">
               <button type="button" class="step-btn" data-step-for="massing-w" data-step-dir="-1" data-step-delta="4" aria-label="Decrease massing width">−</button>
-              <input type="range" id="massing-w" min="20" max="160" step="2" value="64">
+              <input type="range" aria-label="Width (ft)" id="massing-w" min="20" max="160" step="2" value="64">
               <button type="button" class="step-btn" data-step-for="massing-w" data-step-dir="1" data-step-delta="4" aria-label="Increase massing width">+</button>
             </div>
           </div>
@@ -360,7 +348,7 @@
             <span>D <strong id="massing-d-lbl">44'</strong></span>
             <div class="range-stepper">
               <button type="button" class="step-btn" data-step-for="massing-d" data-step-dir="-1" data-step-delta="4" aria-label="Decrease massing depth">−</button>
-              <input type="range" id="massing-d" min="20" max="160" step="2" value="44">
+              <input type="range" aria-label="Depth (ft)" id="massing-d" min="20" max="160" step="2" value="44">
               <button type="button" class="step-btn" data-step-for="massing-d" data-step-dir="1" data-step-delta="4" aria-label="Increase massing depth">+</button>
             </div>
           </div>
@@ -368,7 +356,7 @@
             <span>H <strong id="massing-h-lbl">28'</strong></span>
             <div class="range-stepper">
               <button type="button" class="step-btn" data-step-for="massing-h" data-step-dir="-1" data-step-delta="2" aria-label="Decrease massing height">−</button>
-              <input type="range" id="massing-h" min="12" max="65" step="1" value="28">
+              <input type="range" aria-label="Height (ft)" id="massing-h" min="12" max="65" step="1" value="28">
               <button type="button" class="step-btn" data-step-for="massing-h" data-step-dir="1" data-step-delta="2" aria-label="Increase massing height">+</button>
             </div>
           </div>
@@ -376,7 +364,7 @@
             <span>Rot <strong id="massing-rot-lbl">40°</strong></span>
             <div class="range-stepper">
               <button type="button" class="step-btn" data-step-for="massing-rot" data-step-dir="-1" data-step-delta="15" aria-label="Rotate massing counter-clockwise">−</button>
-              <input type="range" id="massing-rot" min="0" max="355" step="5" value="40">
+              <input type="range" aria-label="Rotation (degrees)" id="massing-rot" min="0" max="355" step="5" value="40">
               <button type="button" class="step-btn" data-step-for="massing-rot" data-step-dir="1" data-step-delta="15" aria-label="Rotate massing clockwise">+</button>
             </div>
           </div>
@@ -465,7 +453,7 @@
       <div class="section-title"><span>Water Opacity</span><span id="water-op-lbl" style="color:#fff;font-family:var(--mono)">72%</span></div>
       <div class="range-stepper">
         <button type="button" class="step-btn" data-step-for="water-op" data-step-dir="-1" data-step-delta="0.1" aria-label="Decrease water opacity">−</button>
-        <input type="range" id="water-op" min="0.15" max="0.95" step="0.05" value="0.72">
+        <input type="range" aria-label="Water opacity" id="water-op" min="0.15" max="0.95" step="0.05" value="0.72">
         <button type="button" class="step-btn" data-step-for="water-op" data-step-dir="1" data-step-delta="0.1" aria-label="Increase water opacity">+</button>
       </div>
     </div>
@@ -573,7 +561,7 @@
 <aside class="inspector" id="inspector">
   <div class="insp-head">
     <h2 id="insp-title">Structure Details</h2>
-    <button class="icon-btn" id="insp-close">✕</button>
+    <button class="icon-btn" aria-label="Close inspector" id="insp-close">✕</button>
   </div>
   <div class="insp-body" id="insp-body"></div>
 </aside>
@@ -605,6 +593,7 @@
 </button>
 
 <div class="board-views-popover" id="board-views-popover" role="dialog" aria-label="Camera Presets">
+  <div id="explore-tools"></div>
   <div class="views-pop-section">
     <div class="views-pop-title">Town Views</div>
     <div class="views-pop-grid">
@@ -656,6 +645,20 @@
 
 <button type="button" class="exit-annotate-btn" id="btn-exit-annotate">Show UI</button>
 
+<section id="tour" aria-label="Ferry tour" hidden>
+  <p id="tour-caption" role="status"></p>
+  <div>
+    <select id="tour-chapter" aria-label="Go to chapter"></select>
+    <button id="tour-play">Pause</button>
+    <button id="tour-replay">Replay</button>
+    <button id="tour-present" aria-pressed="false">Present</button>
+    <button id="tour-fullscreen">Full screen</button>
+    <button id="tour-copy">Copy chapter</button>
+    <button id="tour-skip">Skip</button>
+    <button id="tour-exit">Exit tour</button>
+  </div>
+  <div><span id="tour-share-status" role="status"></span><input id="tour-link" aria-label="Chapter link" readonly hidden></div>
+</section>
 <div class="hint-bar">Left-drag: Orbit · Right-drag / Shift+drag: Pan · Scroll: Zoom · WASD: Fly · Click any structure to inspect</div>
 
 <script type="module" src="/src/main.ts"></script>

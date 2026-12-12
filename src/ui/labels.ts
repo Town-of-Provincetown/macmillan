@@ -1,3 +1,4 @@
+import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import { pierLocalToTown } from "../core/coords";
 import type { Label3D } from "../core/types";
@@ -97,17 +98,24 @@ export function createLabelManager(container: HTMLElement): LabelManager {
     }
   }
 
+  let lastUpdate = 0;
+  const lastCamera = new THREE.Matrix4();
   function update(
     camera: THREE.Camera,
     showLabels: boolean,
     isLayerVisible: (id: string) => boolean
   ): void {
-    if (!showLabels) return;
+    if (!showLabels || document.hidden) return;
+    const now = performance.now();
+    const moving = !lastCamera.equals(camera.matrixWorld);
+    if (now - lastUpdate < (moving ? 30 : 125)) return;
+    lastCamera.copy(camera.matrixWorld);
+    lastUpdate = now;
     const modOn = isLayerVisible("modernization");
     const w = window.innerWidth;
     const h = window.innerHeight;
     for (const lbl of labels) {
-      if (lbl.isProposed && !modOn) {
+      if (sectionClips(lbl.pos) || (lbl.isProposed && !modOn)) {
         lbl.el.style.display = "none";
         continue;
       }

@@ -220,21 +220,43 @@ def main() -> int:
         assert tag_counts[req_tag] > 0, f"Missing road corridor tag: {req_tag}"
     print(f"  Verified {len(bldgs):,} buildings & {len(roads):,} roads | road tags={dict(tag_counts)} [PASS]")
 
-    # Verify EVERY scenario saves measurable buildings, property value, and roads at +11.5 ft NAVD88!
+    # Independent join checks the generated keys and reproduces both historical overcounts.
+    directory = ROOT_DIR / "public/data/buildings"
+    neighborhoods = json.loads((directory / "manifest.json").read_text())["neighborhoods"]
+    sources = {b["id"]: b for n in neighborhoods
+               for b in json.loads((directory / n["file"]).read_text())["buildings"]}
+    for b in bldgs:
+        assert (b["locId"], b["totalVal"]) == (sources[b["id"]]["locId"], sources[b["id"]]["totalVal"])
+
+    def assessed(rows):
+        return sum({b["locId"]: b["totalVal"] for b in rows
+                    if b["locId"] and b["totalVal"] is not None}.values())
+
+    pinned = exp["summary"]["benchmarksByWaterLevelNavd88"]["9.5"]
+    base = [b for b in bldgs if b["minReach"] <= 9.5]
+    dune = [b for b in bldgs if b["scenarios"]["ryder_dune"] <= 9.5]
+    assert (len(base), len(dune)) == (352, 255)
+    assert sum(b["totalVal"] or 0 for b in base) == 1903219660
+    assert sum(b["totalVal"] or 0 for b in dune) == 1565174760
+    assert assessed(base) == pinned["baselineExposedValUsd"] == 878131780
+    assert assessed(dune) == pinned["scenarios"]["ryder_dune"]["exposedValUsd"] == 618294780
+    assert exp["summary"] == {k: manifest["layers"]["assetExposure"][k] for k in exp["summary"]}
+    print("  Parcel join and assessed totals at +9.50 ft [PASS]")
+
     test_lvl = 11.5
     base_b = [b for b in bldgs if b["minReach"] <= test_lvl]
     base_r = [r for r in roads if r["minReach"] <= test_lvl]
-    base_val = sum((b["totalVal"] or 0) for b in base_b)
+    base_val = assessed(base_b)
     base_miles = sum(r["lengthFt"] for r in base_r) / 5280.0
     print(f"  Scenario Deltas at +{test_lvl:.1f}' NAVD88 (Baseline={len(base_b)} bldgs, ${base_val/1e6:,.1f}M, {len(base_r)} roads / {base_miles:.2f} mi):")
     for sid in scen_ids + ["all"]:
         sc_b = [b for b in bldgs if b["scenarios"][sid] <= test_lvl]
         sc_r = [r for r in roads if r["scenarios"][sid] <= test_lvl]
         saved_b = len(base_b) - len(sc_b)
-        saved_val = base_val - sum((b["totalVal"] or 0) for b in sc_b)
+        saved_val = base_val - assessed(sc_b)
         saved_r = len(base_r) - len(sc_r)
         saved_mi = base_miles - sum(r["lengthFt"] for r in sc_r) / 5280.0
-        print(f"    - {sid:18s}: saves {saved_b:3d} bldgs (${saved_val/1e6:6.1f}M), {saved_r:3d} roads ({saved_mi:5.2f} mi)")
+        print(f"    - {sid:18s}: exposure falls by {saved_b:3d} bldgs (${saved_val/1e6:6.1f}M), {saved_r:3d} roads ({saved_mi:5.2f} mi)")
         assert saved_b > 0 and saved_val > 0, f"Scenario {sid} saved 0 buildings/value at +{test_lvl}'!"
 
     print("\n=== 7. Directory & Dataset Sizes ===")

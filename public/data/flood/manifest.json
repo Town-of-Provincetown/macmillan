@@ -216,8 +216,8 @@
       "file": "asset_exposure.json",
       "buildingCount": 3282,
       "roadCount": 785,
-      "totalBldgValUsd": 11506779280,
-      "totalPropValUsd": 13377303980,
+      "totalBldgValUsd": 4605955910,
+      "totalPropValUsd": 5940321310,
       "totalRoadMiles": 61.38,
       "femaBuildingCounts": {
         "AE": 447,
@@ -248,13 +248,14 @@
       "benchmarksByWaterLevelNavd88": {
         "8.5": {
           "baselineFloodedBuildings": 23,
-          "baselineExposedValUsd": 73848000,
+          "baselineExposedValUsd": 60707300,
           "baselineFloodedRoadSegs": 8,
           "baselineFloodedRoadMiles": 1.18,
           "scenarios": {
             "ryder_dune": {
               "floodedBuildings": 22,
               "savedBuildings": 1,
+              "exposedValUsd": 56205100,
               "savedValUsd": 4502200,
               "floodedRoadSegs": 8,
               "savedRoadSegs": 0,
@@ -263,7 +264,8 @@
             "west_end_barriers": {
               "floodedBuildings": 9,
               "savedBuildings": 14,
-              "savedValUsd": 48148500,
+              "exposedValUsd": 25699500,
+              "savedValUsd": 35007800,
               "floodedRoadSegs": 5,
               "savedRoadSegs": 3,
               "savedRoadMiles": 0.3
@@ -271,6 +273,7 @@
             "long_point_dike": {
               "floodedBuildings": 23,
               "savedBuildings": 0,
+              "exposedValUsd": 60707300,
               "savedValUsd": 0,
               "floodedRoadSegs": 8,
               "savedRoadSegs": 0,
@@ -279,6 +282,7 @@
             "east_end_corridor": {
               "floodedBuildings": 23,
               "savedBuildings": 0,
+              "exposedValUsd": 60707300,
               "savedValUsd": 0,
               "floodedRoadSegs": 8,
               "savedRoadSegs": 0,
@@ -287,7 +291,8 @@
             "all": {
               "floodedBuildings": 8,
               "savedBuildings": 15,
-              "savedValUsd": 52650700,
+              "exposedValUsd": 21197300,
+              "savedValUsd": 39510000,
               "floodedRoadSegs": 5,
               "savedRoadSegs": 3,
               "savedRoadMiles": 0.3
@@ -296,14 +301,15 @@
         },
         "9.5": {
           "baselineFloodedBuildings": 352,
-          "baselineExposedValUsd": 1903219660,
+          "baselineExposedValUsd": 878131780,
           "baselineFloodedRoadSegs": 127,
           "baselineFloodedRoadMiles": 16.66,
           "scenarios": {
             "ryder_dune": {
               "floodedBuildings": 255,
               "savedBuildings": 97,
-              "savedValUsd": 338044900,
+              "exposedValUsd": 618294780,
+              "savedValUsd": 259837000,
               "floodedRoadSegs": 105,
               "savedRoadSegs": 22,
               "savedRoadMiles": 1.1
@@ -311,7 +317,8 @@
             "west_end_barriers": {
               "floodedBuildings": 276,
               "savedBuildings": 76,
-              "savedValUsd": 315425800,
+              "exposedValUsd": 663797680,
+              "savedValUsd": 214334100,
               "floodedRoadSegs": 99,
               "savedRoadSegs": 28,
               "savedRoadMiles": 1.48
@@ -319,7 +326,8 @@
             "long_point_dike": {
               "floodedBuildings": 333,
               "savedBuildings": 19,
-              "savedValUsd": 275892760,
+              "exposedValUsd": 819421000,
+              "savedValUsd": 58710780,
               "floodedRoadSegs": 126,
               "savedRoadSegs": 1,
               "savedRoadMiles": 0.02
@@ -327,7 +335,8 @@
             "east_end_corridor": {
               "floodedBuildings": 232,
               "savedBuildings": 120,
-              "savedValUsd": 524918000,
+              "exposedValUsd": 630659880,
+              "savedValUsd": 247471900,
               "floodedRoadSegs": 93,
               "savedRoadSegs": 34,
               "savedRoadMiles": 2.2
@@ -335,7 +344,8 @@
             "all": {
               "floodedBuildings": 39,
               "savedBuildings": 313,
-              "savedValUsd": 1466675260,
+              "exposedValUsd": 85384200,
+              "savedValUsd": 792747580,
               "floodedRoadSegs": 37,
               "savedRoadSegs": 90,
               "savedRoadMiles": 4.99
@@ -344,14 +354,15 @@
         },
         "10.5": {
           "baselineFloodedBuildings": 622,
-          "baselineExposedValUsd": 3020933020,
+          "baselineExposedValUsd": 1355090680,
           "baselineFloodedRoadSegs": 189,
           "baselineFloodedRoadMiles": 21.27,
           "scenarios": {
             "ryder_dune": {
               "floodedBuildings": 476,
               "savedBuildings": 146,
-              "savedValUsd": 527175900,
+              "exposedValUsd": 971954580,
+              "savedValUsd": 383136100,
               "floodedRoadSegs": 150,
               "savedRoadSegs": 39,
               "savedRoadMiles": 2.16
@@ -359,7 +370,8 @@
             "west_end_barriers": {
               "floodedBuildings": 514,
               "savedBuildings": 108,
-              "savedValUsd": 451089200,
+              "exposedValUsd": 1047765680,
+              "savedValUsd": 307325000,
               "floodedRoadSegs": 160,
               "savedRoadSegs": 29,
               "savedRoadMiles": 1.53
@@ -367,7 +379,8 @@
             "long_point_dike": {
               "floodedBuildings": 600,
               "savedBuildings": 22,
-              "savedValUsd": 334951420,
+              "exposedValUsd": 1293659400,
+              "savedValUsd": 61431280,
               "floodedRoadSegs": 188,
               "savedRoadSegs": 1,
               "savedRoadMiles": 0.02
@@ -375,7 +388,8 @@
             "east_end_corridor": {
               "floodedBuildings": 362,
               "savedBuildings": 260,
-              "savedValUsd": 874753100,
+              "exposedValUsd": 945425580,
+              "savedValUsd": 409665100,
               "floodedRoadSegs": 126,
               "savedRoadSegs": 63,
               "savedRoadMiles": 4.88
@@ -383,7 +397,8 @@
             "all": {
               "floodedBuildings": 84,
               "savedBuildings": 538,
-              "savedValUsd": 2208788020,
+              "exposedValUsd": 185108600,
+              "savedValUsd": 1169982080,
               "floodedRoadSegs": 52,
               "savedRoadSegs": 137,
               "savedRoadMiles": 8.79
@@ -392,14 +407,15 @@
         },
         "11.5": {
           "baselineFloodedBuildings": 716,
-          "baselineExposedValUsd": 3467620420,
+          "baselineExposedValUsd": 1616165180,
           "baselineFloodedRoadSegs": 197,
           "baselineFloodedRoadMiles": 21.55,
           "scenarios": {
             "ryder_dune": {
               "floodedBuildings": 551,
               "savedBuildings": 165,
-              "savedValUsd": 577304700,
+              "exposedValUsd": 1197909980,
+              "savedValUsd": 418255200,
               "floodedRoadSegs": 157,
               "savedRoadSegs": 40,
               "savedRoadMiles": 2.18
@@ -407,7 +423,8 @@
             "west_end_barriers": {
               "floodedBuildings": 589,
               "savedBuildings": 127,
-              "savedValUsd": 530455300,
+              "exposedValUsd": 1246538580,
+              "savedValUsd": 369626600,
               "floodedRoadSegs": 168,
               "savedRoadSegs": 29,
               "savedRoadMiles": 1.53
@@ -415,7 +432,8 @@
             "long_point_dike": {
               "floodedBuildings": 692,
               "savedBuildings": 24,
-              "savedValUsd": 342492420,
+              "exposedValUsd": 1547192900,
+              "savedValUsd": 68972280,
               "floodedRoadSegs": 196,
               "savedRoadSegs": 1,
               "savedRoadMiles": 0.02
@@ -423,7 +441,8 @@
             "east_end_corridor": {
               "floodedBuildings": 413,
               "savedBuildings": 303,
-              "savedValUsd": 1084923000,
+              "exposedValUsd": 1088637780,
+              "savedValUsd": 527527400,
               "floodedRoadSegs": 129,
               "savedRoadSegs": 68,
               "savedRoadMiles": 5.11
@@ -431,7 +450,8 @@
             "all": {
               "floodedBuildings": 94,
               "savedBuildings": 622,
-              "savedValUsd": 2560406020,
+              "exposedValUsd": 218946900,
+              "savedValUsd": 1397218280,
               "floodedRoadSegs": 54,
               "savedRoadSegs": 143,
               "savedRoadMiles": 9.02
@@ -440,14 +460,15 @@
         },
         "12.5": {
           "baselineFloodedBuildings": 792,
-          "baselineExposedValUsd": 3908843700,
+          "baselineExposedValUsd": 1817537180,
           "baselineFloodedRoadSegs": 210,
           "baselineFloodedRoadMiles": 22.67,
           "scenarios": {
             "ryder_dune": {
               "floodedBuildings": 615,
               "savedBuildings": 177,
-              "savedValUsd": 643224100,
+              "exposedValUsd": 1376882380,
+              "savedValUsd": 440654800,
               "floodedRoadSegs": 169,
               "savedRoadSegs": 41,
               "savedRoadMiles": 2.25
@@ -455,7 +476,8 @@
             "west_end_barriers": {
               "floodedBuildings": 652,
               "savedBuildings": 140,
-              "savedValUsd": 578222100,
+              "exposedValUsd": 1413537280,
+              "savedValUsd": 403999900,
               "floodedRoadSegs": 181,
               "savedRoadSegs": 29,
               "savedRoadMiles": 1.53
@@ -463,7 +485,8 @@
             "long_point_dike": {
               "floodedBuildings": 788,
               "savedBuildings": 4,
-              "savedValUsd": 23172000,
+              "exposedValUsd": 1810557480,
+              "savedValUsd": 6979700,
               "floodedRoadSegs": 209,
               "savedRoadSegs": 1,
               "savedRoadMiles": 0.02
@@ -471,7 +494,8 @@
             "east_end_corridor": {
               "floodedBuildings": 452,
               "savedBuildings": 340,
-              "savedValUsd": 1268508900,
+              "exposedValUsd": 1204627880,
+              "savedValUsd": 612909300,
               "floodedRoadSegs": 132,
               "savedRoadSegs": 78,
               "savedRoadMiles": 6.11
@@ -479,7 +503,8 @@
             "all": {
               "floodedBuildings": 128,
               "savedBuildings": 664,
-              "savedValUsd": 2538357700,
+              "exposedValUsd": 340156680,
+              "savedValUsd": 1477380500,
               "floodedRoadSegs": 56,
               "savedRoadSegs": 154,
               "savedRoadMiles": 10.11
@@ -488,14 +513,15 @@
         },
         "13.5": {
           "baselineFloodedBuildings": 1051,
-          "baselineExposedValUsd": 4779405280,
+          "baselineExposedValUsd": 2240843080,
           "baselineFloodedRoadSegs": 315,
           "baselineFloodedRoadMiles": 28.65,
           "scenarios": {
             "ryder_dune": {
               "floodedBuildings": 859,
               "savedBuildings": 192,
-              "savedValUsd": 698244600,
+              "exposedValUsd": 1756191480,
+              "savedValUsd": 484651600,
               "floodedRoadSegs": 275,
               "savedRoadSegs": 40,
               "savedRoadMiles": 2.09
@@ -503,6 +529,7 @@
             "west_end_barriers": {
               "floodedBuildings": 1051,
               "savedBuildings": 0,
+              "exposedValUsd": 2240843080,
               "savedValUsd": 0,
               "floodedRoadSegs": 315,
               "savedRoadSegs": 0,
@@ -511,6 +538,7 @@
             "long_point_dike": {
               "floodedBuildings": 1051,
               "savedBuildings": 0,
+              "exposedValUsd": 2240843080,
               "savedValUsd": 0,
               "floodedRoadSegs": 315,
               "savedRoadSegs": 0,
@@ -519,7 +547,8 @@
             "east_end_corridor": {
               "floodedBuildings": 674,
               "savedBuildings": 377,
-              "savedValUsd": 1369728900,
+              "exposedValUsd": 1557371880,
+              "savedValUsd": 683471200,
               "floodedRoadSegs": 229,
               "savedRoadSegs": 86,
               "savedRoadMiles": 6.4
@@ -527,10 +556,64 @@
             "all": {
               "floodedBuildings": 482,
               "savedBuildings": 569,
-              "savedValUsd": 2067973500,
+              "exposedValUsd": 1072720280,
+              "savedValUsd": 1168122800,
               "floodedRoadSegs": 189,
               "savedRoadSegs": 126,
               "savedRoadMiles": 8.49
+            }
+          }
+        },
+        "14.0": {
+          "baselineFloodedBuildings": 1080,
+          "baselineExposedValUsd": 2273541280,
+          "baselineFloodedRoadSegs": 323,
+          "baselineFloodedRoadMiles": 29.22,
+          "scenarios": {
+            "ryder_dune": {
+              "floodedBuildings": 1080,
+              "savedBuildings": 0,
+              "exposedValUsd": 2273541280,
+              "savedValUsd": 0,
+              "floodedRoadSegs": 323,
+              "savedRoadSegs": 0,
+              "savedRoadMiles": 0.0
+            },
+            "west_end_barriers": {
+              "floodedBuildings": 1080,
+              "savedBuildings": 0,
+              "exposedValUsd": 2273541280,
+              "savedValUsd": 0,
+              "floodedRoadSegs": 323,
+              "savedRoadSegs": 0,
+              "savedRoadMiles": 0.0
+            },
+            "long_point_dike": {
+              "floodedBuildings": 1080,
+              "savedBuildings": 0,
+              "exposedValUsd": 2273541280,
+              "savedValUsd": 0,
+              "floodedRoadSegs": 323,
+              "savedRoadSegs": 0,
+              "savedRoadMiles": 0.0
+            },
+            "east_end_corridor": {
+              "floodedBuildings": 1080,
+              "savedBuildings": 0,
+              "exposedValUsd": 2273541280,
+              "savedValUsd": 0,
+              "floodedRoadSegs": 323,
+              "savedRoadSegs": 0,
+              "savedRoadMiles": 0.0
+            },
+            "all": {
+              "floodedBuildings": 1080,
+              "savedBuildings": 0,
+              "exposedValUsd": 2273541280,
+              "savedValUsd": 0,
+              "floodedRoadSegs": 323,
+              "savedRoadSegs": 0,
+              "savedRoadMiles": 0.0
             }
           }
         }

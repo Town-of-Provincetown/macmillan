@@ -1,0 +1,32 @@
+#meeting-pack { line-height: 1.45; padding: 8px 0; font-size: 13px; }
+#meeting-pack summary, #waterfront-map summary { color: #7dd3fc; cursor: pointer; font-weight: 600; }
+#meeting-pack button, #waterfront-map :is(button,input,select) {
+  font: inherit; color: #f0f9ff; background: #13314c; border: 1px solid #437897;
+  border-radius: 7px; padding: 7px; min-height: 38px; max-width: 100%;
+}
+#meeting-pack button, #waterfront-map button { cursor: pointer; }
+#meeting-pack button:disabled, #waterfront-map button:disabled { opacity: .6; cursor: default; }
+#meeting-network, body > .meeting-error {
+  position: fixed; z-index: 9999; bottom: 4px; left: 50%; transform: translateX(-50%);
+  border-radius: 6px; background: #552e0e; color: #fff2bc; padding: 6px 12px; pointer-events: none;
+}
+#waterfront-map {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  color: var(--text); background: #0a192b; border: none; font-size: 14px; line-height: 1.45;
+}
+#waterfront-map[open] { display: grid; grid-template-columns: min(340px,45vw) 1fr; grid-template-rows: 100%; }
+#waterfront-map aside { display: flex; flex-direction: column; overflow: auto; padding: 14px; gap: 10px; }
+#waterfront-map aside > * { flex-shrink: 0; }
+#waterfront-map .strip { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#waterfront-map :is(input[type=number]) { width: 83px; }
+#waterfront-map :is(input[type=range],input[type=search],.link) { width: 100%; }
+#waterfront-map :focus-visible { outline: 3px solid #fcd34d; outline-offset: -3px; }
+#waterfront-map canvas { min-width: 0; min-height: 0; cursor: grab; }
+#waterfront-map .hits { max-height: 160px; overflow-y: auto; }
+#waterfront-map .hits button { width: 100%; text-align: left; margin-bottom: 3px; }
+#waterfront-map output { display: block; padding: 8px; background: #132e42; border-radius: 8px; white-space: pre-line; }
+#waterfront-map small { font-size: 13px; color: #b5d0e7; }
+#waterfront-map .meeting-error { color: #fcd34d; }
+@media (max-width: 650px) {
+  #waterfront-map[open] { grid-template-columns: 100%; grid-template-rows: 48% 52%; }
+}

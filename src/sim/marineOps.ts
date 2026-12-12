@@ -62,6 +62,8 @@ export interface MarineOpsController {
   setWaveExposureVisible: (visible: boolean) => void;
   setUkcDraftFt: (draftFt: number) => void;
   setVesselFeedAdapter: (adapter: VesselFeedAdapter) => void;
+  getVesselFeedAdapter: () => VesselFeedAdapter;
+  setVisualTide: (level: number) => void;
   sampleLocation: (x: number, z: number) => MarineLocationSample;
   getDynamicVessels: () => LiveVesselTelemetry[];
   updateMarineOps: (tSec: number, nightBoost: number) => void;
@@ -366,6 +368,8 @@ interface PreparedFairway {
 }
 
 export class SimulatedScheduleAdapter implements VesselFeedAdapter {
+  // Only the opt-in ferry tour sets a route fraction. Other traffic keeps its clock.
+  arrivalProgress: number | null = null;
   public readonly sourceName = "SimulatedScheduleAdapter (Pluggable AIS Ready)";
   private readonly routes: PreparedFairway[];
 
@@ -452,7 +456,9 @@ export class SimulatedScheduleAdapter implements VesselFeedAdapter {
     const out: LiveVesselTelemetry[] = [];
     for (const r of this.routes) {
       const { fw, transitSec, dwellStartSec, dwellEndSec, cycleSec, phaseOffsetSec } = r;
-      const tc = (((tSec + phaseOffsetSec) % cycleSec) + cycleSec) % cycleSec;
+      const tc = fw.id === "boston_ferry" && this.arrivalProgress !== null
+        ? dwellStartSec + transitSec * this.arrivalProgress
+        : (((tSec + phaseOffsetSec) % cycleSec) + cycleSec) % cycleSec;
 
       let u = 0;
       let forward = true;
@@ -528,6 +534,28 @@ export class SimulatedScheduleAdapter implements VesselFeedAdapter {
 // ---------------------------------------------------------------------------
 // Detailed 3D Vessel Builders
 // ---------------------------------------------------------------------------
+// One reusable, tapered V of foam. UV y=0 is the stern, y=1 trails aft.
+let foam: THREE.DataTexture | undefined;
+function wakeTexture() {
+  if (foam) return foam;
+  const size = 64;
+  const data = new Uint8Array(size * size * 4);
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
+      const t = row / size;
+      const x = Math.abs(2 * (col + .5) / size - 1);
+      const crest = (x - .18 - .76 * t) / (.08 + .12 * t);
+      const bubbles = .77 + .23 * Math.sin(27 * row + 32 * col);
+      const alpha = (Math.exp(-crest * crest) + .5 * Math.exp(-x * x * 18)) * (1 - t) * bubbles;
+      data.set([255, 255, 255, Math.min(255, 255 * alpha)], (row * size + col) * 4);
+    }
+  }
+  foam = new THREE.DataTexture(data,size,size);
+  foam.magFilter = foam.minFilter = THREE.LinearFilter;
+  foam.needsUpdate = true;
+  return foam;
+}
+
 interface AnimatedVesselHandle {
   id: string;
   group: THREE.Group;
@@ -696,17 +724,19 @@ function buildDetailedVesselMesh(
   }
 
   // Subtle V-shaped trailing wake plane
-  const wakeGeo = new THREE.PlaneGeometry(B * 1.8, L * 1.4);
+  const wakeGeo = new THREE.PlaneGeometry(B * 2.2, L);
   wakeGeo.rotateX(-Math.PI / 2);
-  wakeGeo.translate(0, 0.18, -L * 0.95);
+  wakeGeo.translate(0, 0.18, -L * 0.5);
   const wakeMat = new THREE.MeshBasicMaterial({
     color: 0xe0f2fe,
     transparent: true,
-    opacity: 0.26,
+    opacity: 0,
+    map: wakeTexture(),
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const wakeMesh = new THREE.Mesh(wakeGeo, wakeMat);
+  wakeMesh.position.z = -L * .4;
   wakeMesh.renderOrder = 2;
   wakeMesh.userData.noExport = true;
   g.add(wakeMesh);
@@ -1882,9 +1912,9 @@ export async function createMarineOps(params: {
     return {
       title: `Mooring ${m.code} · ${m.fieldName}`,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Under-Keel Clearance (Live Tide)</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
+        <div class="insp-row"><div class="insp-lbl">Under-Keel Clearance (Scene Tide)</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
         <div class="insp-row"><div class="insp-lbl">Assignment &amp; Swing Circle</div><div><strong>${m.status}</strong> · ${m.vesselType}<br>Swing Radius <strong>${m.swingRadiusFt.toFixed(0)} ft</strong> · Max Assigned Draft ${m.maxDraftFt.toFixed(1)}'</div></div>
-        <div class="insp-row"><div class="insp-lbl">Seabed &amp; Live Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth: <strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Exposed / Dry"}</strong></div></div>
+        <div class="insp-row"><div class="insp-lbl">Seabed &amp; Scene Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth: <strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Exposed / Dry"}</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">Wind-Fetch Wave Exposure (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div>Local Wave Hs: <strong>${samp.waveHsFt.toFixed(2)} ft</strong> &nbsp;·&nbsp; Basin Shelter: <strong>${shelterPct}% attenuated</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${m.x.toFixed(0)}, ${m.z.toFixed(0)})</div></div>
       `,
@@ -1929,6 +1959,13 @@ export async function createMarineOps(params: {
     if (!rawTel) return null;
     const liveTel =
       vesselHandles.find((h) => h.id === rawTel.id)?.telemetry ?? rawTel;
+    if (feedAdapter.sourceName.startsWith("Harbor day")) {
+      if (!vesselHandles.some(h => h.id === rawTel.id && h.group.visible)) return null;
+      return {
+        title: liveTel.name,
+        html: `<p>${feedAdapter.sourceName}</p><p>${liveTel.speedKt.toFixed(1)} kt · ${Math.round(liveTel.headingDeg)}° track</p><p>Illustrative vessel model. Actual dimensions and under-keel clearance unavailable.</p>`,
+      };
+    }
     const samp = sampleLocation(liveTel.x, liveTel.z);
     const ukc = samp.waterDepthFt - liveTel.draftFt;
     const badge = ukcBadge(ukc, liveTel.draftFt);
@@ -1940,7 +1977,7 @@ export async function createMarineOps(params: {
         <div class="insp-row"><div class="insp-lbl">Vessel Under-Keel Clearance (UKC)</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
         <div class="insp-row"><div class="insp-lbl">Status &amp; Navigation</div><div><strong>${liveTel.status}</strong><br>Speed <strong>${liveTel.speedKt.toFixed(1)} kt</strong> · Heading <strong>${String(liveTel.headingDeg).padStart(3, "0")}°T (${compassLabel(liveTel.headingDeg)})</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">Vessel Particulars</div><div>${liveTel.role}<br>${liveTel.lengthFt.toFixed(0)}' LOA × ${liveTel.beamFt.toFixed(0)}' Beam × <strong>${liveTel.draftFt.toFixed(1)}' Draft</strong> · Callsign ${liveTel.callsign}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Live Seabed &amp; Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Live Water Depth: <strong>${samp.waterDepthFt.toFixed(1)} ft</strong></div></div>
+        <div class="insp-row"><div class="insp-lbl">Scene Seabed &amp; Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Scene Water Depth: <strong>${samp.waterDepthFt.toFixed(1)} ft</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">Wave Exposure &amp; Fairway</div><div>Local Wave Hs: <strong>${samp.waveHsFt.toFixed(2)} ft</strong> (${shelterPct}% shelter)<br>Route: ${liveTel.routeName}</div></div>
         <div class="insp-row"><div class="insp-lbl">Feed Adapter &amp; Position</div><div>${feedAdapter.sourceName}<br><span style="color:var(--muted)">EPSG:2249 E ${spE.toFixed(0)}, N ${spN.toFixed(0)}</span></div></div>
       `,
@@ -1996,10 +2033,14 @@ export async function createMarineOps(params: {
     recomputeWaveExposure();
   }
 
-  function setWaterLevel(waterLevelNAVD88: number): void {
+  function setVisualTide(waterLevelNAVD88: number): void {
     currentWaterLevel = waterLevelNAVD88;
     waveHeatMat.uniforms.uWaterLevel.value = waterLevelNAVD88;
     ukcMat.uniforms.uWaterLevel.value = waterLevelNAVD88;
+  }
+
+  function setWaterLevel(waterLevelNAVD88: number): void {
+    setVisualTide(waterLevelNAVD88);
     recomputeMarineConnectedMask(waterLevelNAVD88);
     recomputeWaveExposure();
     recomputeUkcOverlay();
@@ -2031,6 +2072,30 @@ export async function createMarineOps(params: {
 
   function setVesselFeedAdapter(adapter: VesselFeedAdapter): void {
     feedAdapter = adapter;
+  }
+
+  let lastWakeTime = 0;
+  window.addEventListener("harbor-seek", () => {
+    for (const vessel of vesselHandles) {
+      vessel.wakeMat.opacity = 0;
+      vessel.wakeMesh.visible = false;
+    }
+    lastWakeTime = NaN;
+  });
+  function wakeIsWet(tel: LiveVesselTelemetry, yaw:number, stretch:number) {
+    const sx = Math.sin(yaw);
+    const sz = Math.cos(yaw);
+    for (const fraction of [0, .5, 1]) {
+      const aft = tel.lengthFt * (.4 + stretch * fraction);
+      for (const sign of [-1,0,1]) {
+        const across = tel.beamFt * sign * (.22 + fraction * .84);
+        const x = tel.x - sx * aft + sz * across;
+        const z = tel.z - sz * aft - sx * across;
+        const bed = terrain?.sampleElevationNAVD88(x,z) ?? sampleHarborBathyNAVD88(x,z);
+        if (bed === null || bed >= currentWaterLevel - .4) return false;
+      }
+    }
+    return true;
   }
 
   let lastMooringSyncSec = -999;
@@ -2070,12 +2135,27 @@ export async function createMarineOps(params: {
 
     // 3. Update Dynamic Harbor Vessels from pluggable VesselFeedAdapter
     if (vesselTrafficGroup.visible) {
+      const wakeDt = Number.isFinite(lastWakeTime) ? Math.min(.2, Math.abs(tSec-lastWakeTime)) : 0;
+      lastWakeTime = tSec;
+      const high = sceneCtx.getPerfProfile() === "high";
+      const showWakes = !state.waveExposureVisible && !ukcOverlayGroup.visible && !sceneCtx.scene.userData.analysis;
       const liveList = feedAdapter.sampleVessels(tSec);
       const byId = new Map(liveList.map((v) => [v.id, v]));
       for (let i = 0; i < vesselHandles.length; i++) {
         const h = vesselHandles[i];
         const tel = byId.get(h.id);
-        if (!tel) continue;
+        // An AIS gap is an absence of data. Remove both geometry and label.
+        h.group.visible = Boolean(tel);
+        const label = vesselLabels[i];
+        if (label) {
+          label.el.hidden = !tel;
+          label.el.style.visibility = tel ? "" : "hidden";
+          if (tel && label.el.textContent !== tel.name) label.el.textContent = tel.name;
+        }
+        if (!tel) {
+          h.wakeMat.opacity = 0;
+          continue;
+        }
         h.telemetry = tel;
         const s = sampleHarborGrid(tel.x, tel.z);
         const waveAmp = Math.min(0.55, s.hs * 0.14);
@@ -2087,13 +2167,14 @@ export async function createMarineOps(params: {
         h.group.rotation.x = Math.sin(tSec * 1.65 + i) * motionAmp;
         h.group.rotation.z = Math.cos(tSec * 1.35 + i) * motionAmp * 1.3;
 
-        const isMoving = tel.speedKt > 0.8;
-        h.wakeMesh.visible = isMoving;
-        if (isMoving) {
-          h.wakeMat.opacity = Math.min(0.38, 0.08 + (tel.speedKt / 22) * 0.28);
-          const wakeStretch = 0.75 + Math.min(0.8, tel.speedKt / 24);
-          h.wakeMesh.scale.set(1.0, 1.0, wakeStretch);
-        }
+        const speed = Math.min(1, tel.speedKt / 22);
+        const stretch = (.45 + speed * .85) * (high ? 1 : .72);
+        const moving = tel.speedKt > .8;
+        const strength = showWakes && moving ? (.13 + speed * .44) * (1 - nightBoost * .63) : 0;
+        h.wakeMat.opacity = THREE.MathUtils.damp(h.wakeMat.opacity, strength, moving ? 5 : 2.2, wakeDt);
+        h.wakeMesh.visible = showWakes && h.wakeMat.opacity > .012 &&
+          wakeIsWet(tel,h.group.rotation.y,stretch);
+        h.wakeMesh.scale.z = stretch;
 
         const navInt = 0.45 + nightBoost * 2.2;
         for (const nm of h.navLightMats) {
@@ -2134,8 +2215,10 @@ export async function createMarineOps(params: {
     setWaveExposureVisible,
     setUkcDraftFt,
     setVesselFeedAdapter,
+    getVesselFeedAdapter: () => feedAdapter,
+    setVisualTide,
     sampleLocation,
-    getDynamicVessels: () => vesselHandles.map((h) => h.telemetry),
+    getDynamicVessels: () => vesselHandles.filter(h => h.group.visible).map((h) => h.telemetry),
     updateMarineOps,
   };
 }

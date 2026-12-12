@@ -5,32 +5,24 @@ import { createPierTextures } from "./core/textures";
 import type { PierData } from "./core/types";
 import { createEnvironment } from "./env/environment";
 import { buildMacMillanPier } from "./pier/buildMacMillanPier";
-import { createFloodEngine } from "./sim/floodEngine";
-import { createInfraAlertsController } from "./sim/infraAlerts";
-import { createMarineOps, type MarineOpsController } from "./sim/marineOps";
-import { createEmergencyRoutingEngine } from "./sim/routing";
-import { createPierInfraController } from "./sim/pierInfra";
-import { createSolarAnalysis } from "./sim/solarAnalysis";
-import { createTownXrayController } from "./sim/townXray";
-import {
-  createViewshedAndMassing,
-  type ViewshedAndMassingController,
-} from "./sim/viewshed";
-import { buildTownBuildings } from "./town/buildings";
-import { buildCoastalStructures } from "./town/coastalStructures";
-import { buildLandmarks } from "./town/landmarks";
-import { buildRoadsAndCanopy } from "./town/roadsAndCanopy";
+import type { MarineOpsController } from "./sim/marineOps";
+import type { ViewshedAndMassingController } from "./sim/viewshed";
+import { startup } from "./ui/startup";
+import { setupMeeting, watchGraphics, showMap } from "./ui/meeting";
 import { initTownTerrain, type LoadedTileInfo } from "./town/terrain";
 import { createWaterSurface, type WaterSurfaceController } from "./town/waterShader";
-import { createAlertsHud } from "./ui/alertsHud";
-import { wireUIAndInteractions, type AppController } from "./ui/controls";
+import type { AppController } from "./ui/controls";
 import { preDetectBoardConfig } from "./ui/boardMode";
-import { createImpactScorecard } from "./ui/impactScorecard";
-import { createInspector } from "./ui/inspector";
 import { createLabelManager } from "./ui/labels";
-import { createMeasureTool } from "./ui/measure";
-import { createRoiExporter } from "./ui/roiExport";
-import { createSearchBar } from "./ui/search";
+import { createInspector } from "./ui/inspector";
+
+declare const __MHW_MASK__: [number[], number[]];
+
+function expandMask(changes: number[]) {
+  const grid = new Int16Array(512 * 384).fill(32767);
+  for (let i = 0; i < changes.length; i += 2) grid.fill(-32768, changes[i], changes[i + 1]);
+  return grid;
+}
 
 async function loadPierData(): Promise<PierData> {
   const url = `${import.meta.env.BASE_URL}data/pier/macmillan_pier.json`;
@@ -41,7 +33,9 @@ async function loadPierData(): Promise<PierData> {
   return (await res.json()) as PierData;
 }
 
-async function bootstrap(): Promise<AppController> {
+async function bootstrap(): Promise<void> {
+  if (new URLSearchParams(location.search).get("map") === "2d") return showMap();
+  const progress = startup();
   const wrap = document.getElementById("canvas-wrap");
   const labelsLayer = document.getElementById("labels-layer");
   if (!wrap || !labelsLayer) {
@@ -49,31 +43,28 @@ async function bootstrap(): Promise<AppController> {
   }
 
   const preBoard = preDetectBoardConfig();
-  const pierData = await loadPierData();
-  const sceneCtx = initScene(wrap, {
-    initialBoardMode: preBoard.initialBoardMode,
-    initialPerfPref: preBoard.urlPerfOverride ?? preBoard.perfPreference,
-  });
+  let sceneCtx: ReturnType<typeof initScene>;
+  try {
+    sceneCtx = initScene(wrap, {
+      initialBoardMode: preBoard.initialBoardMode,
+      initialPerfPref: preBoard.urlPerfOverride ?? preBoard.perfPreference,
+    });
+  } catch {
+    progress.finish();
+    return showMap();
+  }
+  let app!: AppController;
+  const inMap = watchGraphics(sceneCtx, () => app, () => app?.search);
+  const pierData = await progress.load("Pier", loadPierData);
   const textures = createPierTextures();
   const labels = createLabelManager(labelsLayer);
   const pier = buildMacMillanPier(sceneCtx, pierData, textures, labels);
   const inspector = createInspector(pierData, pier);
   let viewshedRef: ViewshedAndMassingController | null = null;
-  const measure = createMeasureTool(sceneCtx.scene, {
-    onActiveChange(active) {
-      if (active) viewshedRef?.setPickMode(null);
-    },
-  });
-
   let waterRef: WaterSurfaceController | null = null;
   const earlyLoadedTiles: LoadedTileInfo[] = [];
 
-  // Kick off independent Phase 2 Town GIS builds in parallel with terrain
-  const townBuildingsPromise = buildTownBuildings(sceneCtx);
-  const landmarksPromise = buildLandmarks(sceneCtx, labels);
-  const roadsAndCanopyPromise = buildRoadsAndCanopy(sceneCtx, labels);
-
-  const terrain = await initTownTerrain(sceneCtx, {
+  const terrain = await progress.load("Terrain", () => initTownTerrain(sceneCtx, {
     parentGroup: pier.shoreRoot,
     isSoftwareRenderer: sceneCtx.isSoftwareRenderer,
     onTileLoaded(info) {
@@ -83,26 +74,16 @@ async function bootstrap(): Promise<AppController> {
         earlyLoadedTiles.push(info);
       }
     },
-  });
+  }));
 
-  const [water, coastalStructures, townBuildings, landmarks, roadsAndCanopy] =
-    await Promise.all([
-      createWaterSurface(sceneCtx, terrain.manifest),
-      buildCoastalStructures(sceneCtx, pier.shoreRoot, terrain, inspector, labels),
-      townBuildingsPromise,
-      landmarksPromise,
-      roadsAndCanopyPromise,
-    ]);
+  const water = await progress.load("Shoreline", () => createWaterSurface(sceneCtx, terrain.manifest));
+  const [town, core] = __MHW_MASK__;
+  water.setMinReachGrids(expandMask(town), expandMask(core));
   waterRef = water;
   for (const info of earlyLoadedTiles) {
     water.ingestTerrainTile(info);
   }
   earlyLoadedTiles.length = 0;
-  roadsAndCanopy.conformToTerrain(terrain);
-
-  const impactScorecard = createImpactScorecard();
-
-  let app!: AppController;
   let marineOpsRef: MarineOpsController | null = null;
   const env = createEnvironment(sceneCtx, pier, water, textures, {
     onLiveTideNAVD88(waterLevelNAVD88, labelName) {
@@ -116,8 +97,105 @@ async function bootstrap(): Promise<AppController> {
     },
   });
 
+  env.applyEnvironment();
+  pier.updateWaterAndFloats(9.3 - NAVD88_IN_MLW);
+  let updateAnalysis: ((dt: number, time: number) => void) | undefined;
+  let beforeRender: (() => void) | undefined;
+  let lastFrameMs = -Infinity;
+  const benchmark = new URLSearchParams(location.search).get("benchmark") === "1";
+  function animate(nowMs: number): void {
+    // Let network callbacks and controls run while software rendering is slow.
+    const idleSoftware = sceneCtx.isSoftwareRenderer && !updateAnalysis && !sceneCtx.controls.isInteracting();
+    if (inMap() || document.hidden || (idleSoftware && nowMs - lastFrameMs < 1000) || (!benchmark && !sceneCtx.controls.isInteracting() && nowMs-lastFrameMs < 31)) {
+      requestAnimationFrame(animate);
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0.001, (nowMs-lastFrameMs)*0.001));
+    lastFrameMs = nowMs;
+    const t0 = performance.now();
+    if (updateAnalysis) updateAnalysis(dt, nowMs * 0.001);
+    else env.updateFrame(dt, nowMs * 0.001);
+    sceneCtx.controls.updateCamera(dt);
+    terrain.update(sceneCtx.camera.position, sceneCtx.controls.target);
+    beforeRender?.();
+    sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
+    labels.update(sceneCtx.camera, app?.state.showLabels ?? true, id => sceneCtx.layers.isVisible(id));
+    const cost = performance.now() - t0;
+    if (sceneCtx.isSoftwareRenderer && cost > 35) {
+      setTimeout(() => requestAnimationFrame(animate), Math.min(220, Math.round(cost * 0.25) + 45));
+    } else requestAnimationFrame(animate);
+  }
+  await new Promise<void>(resolve => requestAnimationFrame(now => {
+    animate(now);
+    resolve();
+  }));
+  await progress.wait(sceneCtx);
+  const {load} = progress;
+  const [
+    { wireUIAndInteractions },
+    { createMeasureTool },
+    { createImpactScorecard },
+    { createAlertsHud },
+    { createRoiExporter },
+    { createSearchBar },
+    { createFloodEngine },
+    { createInfraAlertsController },
+    { createMarineOps },
+    { createEmergencyRoutingEngine },
+    { createPierInfraController },
+    { createSolarAnalysis },
+    { createTownXrayController },
+    { createViewshedAndMassing },
+    { buildTownBuildings },
+    { buildCoastalStructures },
+    { buildLandmarks },
+    { buildRoadsAndCanopy },
+    { initSection },
+    { createHarborReplay },
+    { installFloodComparison },
+    { installShare },
+  ] = await load("Tools", () => Promise.all([
+    import("./ui/controls"),
+    import("./ui/measure"),
+    import("./ui/impactScorecard"),
+    import("./ui/alertsHud"),
+    import("./ui/roiExport"),
+    import("./ui/search"),
+    import("./sim/floodEngine"),
+    import("./sim/infraAlerts"),
+    import("./sim/marineOps"),
+    import("./sim/routing"),
+    import("./sim/pierInfra"),
+    import("./sim/solarAnalysis"),
+    import("./sim/townXray"),
+    import("./sim/viewshed"),
+    import("./town/buildings"),
+    import("./town/coastalStructures"),
+    import("./town/landmarks"),
+    import("./town/roadsAndCanopy"),
+    import("./ui/section"),
+    import("./sim/harborReplay"),
+    import("./ui/floodComparison"),
+    import("./ui/share"),
+  ]));
+  terrain.startTownStream();
+  const measure = createMeasureTool(sceneCtx.scene, {
+    onActiveChange(active) {
+      if (active) viewshedRef?.setPickMode(null);
+    },
+  });
+
+  const [coastalStructures, townBuildings, landmarks, roadsAndCanopy] = await Promise.all([
+    load("Coast", () => buildCoastalStructures(sceneCtx, pier.shoreRoot, terrain, inspector, labels)),
+    load("Buildings", () => buildTownBuildings(sceneCtx)),
+    load("Landmarks", () => buildLandmarks(sceneCtx, labels)),
+    load("Roads", () => buildRoadsAndCanopy(sceneCtx, labels)),
+  ]);
+  roadsAndCanopy.conformToTerrain(terrain);
+  const impactScorecard = createImpactScorecard();
+  impactScorecard.element.style.display = "none";
   const [search, floodEngine, marineOps] = await Promise.all([
-    createSearchBar({
+    load("Search", () => createSearchBar({
       sceneCtx,
       townBuildings,
       landmarks,
@@ -132,8 +210,8 @@ async function bootstrap(): Promise<AppController> {
               datum: "MLW",
               waterLevelNAVD88: 9.3 - NAVD88_IN_MLW,
             },
-    }),
-    createFloodEngine({
+    })),
+    load("Flood", () => createFloodEngine({
       sceneCtx,
       terrain,
       water,
@@ -144,9 +222,10 @@ async function bootstrap(): Promise<AppController> {
       initialWaterLevelNAVD88: 9.3 - NAVD88_IN_MLW,
       onScorecardUpdate(data) {
         impactScorecard.update(data, app ? app.state.datum : "MLW");
+        sceneCtx.markScorecard();
       },
-    }),
-    createMarineOps({
+    })),
+    load("Marine", () => createMarineOps({
       sceneCtx,
       water,
       terrain,
@@ -157,7 +236,7 @@ async function bootstrap(): Promise<AppController> {
       initialWaterLevelNAVD88: 9.3 - NAVD88_IN_MLW,
       initialWindDirDeg: env.state.windDirDeg,
       initialWindKt: env.state.windKt,
-    }),
+    })),
   ]);
   marineOpsRef = marineOps;
 
@@ -220,12 +299,12 @@ async function bootstrap(): Promise<AppController> {
     labels,
   });
 
-  const pierInfra = await createPierInfraController({
+  const pierInfra = await load("Infrastructure", () => createPierInfraController({
     sceneCtx,
     pier,
     floodEngine,
     inspector,
-  });
+  }));
 
   const infraAlerts = createInfraAlertsController({
     sceneCtx,
@@ -274,6 +353,17 @@ async function bootstrap(): Promise<AppController> {
       })
     );
   };
+  const ryder = roadsAndCanopy.segments.find(segment => segment.name === "Ryder Street");
+  if (ryder) {
+    const [x,z,y] = ryder.pts[Math.floor(ryder.pts.length / 2)];
+    search.setDynamicEntries("waterfront", [{
+      entry: ["road:ryder", "Ryder Street", "Waterfront comparison", x, y, z, "center"],
+      onSelect() {
+        inspector.close();
+        sceneCtx.controls.tRadius = 1150;
+      },
+    }]);
+  }
   syncInfraSearch();
   pierInfra.onAssetsChanged(syncInfraSearch);
 
@@ -318,53 +408,36 @@ async function bootstrap(): Promise<AppController> {
     preBoard,
   });
 
-  infraAlerts.openAssetFromUrlParam();
-
-  // Expose app context cleanly for modular Phases 1-4C extensions & debugging
-  (window as unknown as { __PTOWN_APP__?: AppController }).__PTOWN_APP__ = app;
-
-  let lastFrameMs = performance.now();
-  function animate(nowMs: number): void {
-    const curMs = nowMs || performance.now();
-    const dt = Math.min(0.05, Math.max(0.001, (curMs - lastFrameMs) * 0.001));
-    lastFrameMs = curMs;
-    const tSec = curMs * 0.001;
-
-    const t0 = performance.now();
+  impactScorecard.element.style.removeProperty("display");
+  const section = initSection(sceneCtx, pierData, app, pierInfra, inspector);
+  const replay = createHarborReplay(app);
+  const comparison = installFloodComparison(app);
+  beforeRender = () => section.update();
+  updateAnalysis = (dt,tSec) => {
     solarAnalysis.update(dt);
-    env.updateFrame(dt, tSec);
+    const harborTime = replay.update(tSec);
+    env.updateFrame(dt, harborTime);
     const nightBoost = env.getNightBoost();
-    landmarks.updateLandmarks(tSec, nightBoost);
-    marineOps.updateMarineOps(tSec, nightBoost);
+    landmarks.updateLandmarks(harborTime, nightBoost);
+    marineOps.updateMarineOps(harborTime, nightBoost);
     infraAlerts.update(tSec);
     search.update(tSec);
-    sceneCtx.controls.updateCamera(dt);
-    terrain.update(sceneCtx.camera.position, sceneCtx.controls.target);
-    sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
-    labels.update(
-      sceneCtx.camera,
-      app.state.showLabels,
-      (id) => sceneCtx.layers.isVisible(id)
-    );
-    const frameCost = performance.now() - t0;
-    const interacting = sceneCtx.controls.isInteracting();
-    if (sceneCtx.isSoftwareRenderer && frameCost > 35) {
-      const delayMs = Math.min(220, Math.round(frameCost * 0.25) + 45);
-      setTimeout(() => requestAnimationFrame(animate), delayMs);
-    } else if (!interacting && frameCost > 90) {
-      setTimeout(() => requestAnimationFrame(animate), 16);
-    } else {
-      requestAnimationFrame(animate);
-    }
-  }
-
-  requestAnimationFrame(animate);
-  return app;
+    app.tour.tick(tSec * 1000);
+  };
+  const queued = progress.finish();
+  await installShare(app, {section, replay, comparison});
+  if (queued.tide !== undefined) app.applyTideNAVD88(queued.tide, "Custom Tide");
+  queued.queuedButton?.click();
+  const input = document.querySelector<HTMLInputElement>("#town-search-input");
+  if (input?.value && document.activeElement === input) input.dispatchEvent(new Event("input"));
+  sceneCtx.markReady();
+  Object.assign(window, { __PTOWN_APP__: app });
 }
 
+setupMeeting();
 bootstrap().catch((err) => {
   console.error("MacMillan Pier Digital Twin failed to initialize:", err);
-  const readout = document.getElementById("hover-readout");
+  const readout = document.getElementById("startup") ?? document.getElementById("hover-readout");
   if (readout) {
     readout.textContent = `Load error: ${err instanceof Error ? err.message : String(err)}`;
   }

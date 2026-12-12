@@ -1,3 +1,5 @@
+import { installPierDetail } from "./detail";
+import { decodeSoundings } from "./profileGeometry";
 import * as THREE from "three";
 import {
   NAVD88_IN_MLW,
@@ -50,6 +52,7 @@ export interface PierSurfaceSample {
 }
 
 export interface MacMillanPierBuild {
+  ensureProposal: () => void;
   pierRoot: THREE.Group;
   pierInner: THREE.Group;
   shoreRoot: THREE.Group;
@@ -447,17 +450,7 @@ export function buildMacMillanPier(
   }
 
   // Decode high-res 6-ft CCS 2025 raw sonar grid (Int16 * 0.01 ft MLW, -32768 = nodata)
-  const ccsRawGrid: Int16Array | null = (() => {
-    const cb = pierData.ccsBathy;
-    if (!cb || !cb.b64) return null;
-    const bin = atob(cb.b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const dv = new DataView(bytes.buffer);
-    const arr = new Int16Array(cb.nx * cb.nz);
-    for (let i = 0; i < arr.length; i++) arr[i] = dv.getInt16(i * 2, true);
-    return arr;
-  })();
+  const ccsRawGrid = decodeSoundings(pierData);
 
   function sampleBathyLocalMlw(xp: number, zp: number): number {
     const cb = pierData.ccsBathy;
@@ -793,6 +786,7 @@ export function buildMacMillanPier(
       cap.rotation.y = b.h;
       cap.castShadow = true;
       layerGroups.substructure.add(cap);
+      registerClick(cap, "pierSupport", "Pile cap");
 
       for (const pe of b.pilesEast) {
         const [px, pz] = pierPoint(b.s, pe, curve);
@@ -826,6 +820,7 @@ export function buildMacMillanPier(
       cap.position.set(tb.x, 13.7, 1251.93);
       cap.castShadow = true;
       layerGroups.substructure.add(cap);
+      registerClick(cap, "pierSupport", "Pile cap");
 
       for (const pz of tb.pilesZ) {
         const sb = sampleBathyLocalMlw(tb.x, pz);
@@ -848,6 +843,7 @@ export function buildMacMillanPier(
       const stabCap = new THREE.Mesh(new THREE.BoxGeometry(11, 2.6, 11), matCap);
       stabCap.position.set(sx, 10.6, sz);
       layerGroups.substructure.add(stabCap);
+      registerClick(stabCap, "pierSupport", "Stabilizer");
       for (let dx = -4; dx <= 4; dx += 4) {
         for (let dz = -4; dz <= 4; dz += 8) {
           steelPositions.push([sx + dx, sz + dz, -18.0, 9.5]);
@@ -855,10 +851,14 @@ export function buildMacMillanPier(
       }
     });
 
-    addInstancedCyls(layerGroups.substructure, steelPositions, 0.56, 0x334155, 0.6);
-    addInstancedCyls(layerGroups.substructure, jacketPositions, 0.72, 0x64748b, 0.85);
-    addInstancedCyls(layerGroups.substructure, fenderWoodPositions, 0.55, 0x4b3b2c, 0.92);
-    addInstancedCyls(layerGroups.substructure, fenderUhmxPositions, 0.62, 0x1e293b, 0.55);
+    const steelPositionsMesh = addInstancedCyls(layerGroups.substructure, steelPositions, 0.56, 0x334155, 0.6);
+    if (steelPositionsMesh) registerClick(steelPositionsMesh, "pierSupport", "Steel pile");
+    const jacketPositionsMesh = addInstancedCyls(layerGroups.substructure, jacketPositions, 0.72, 0x64748b, 0.85);
+    if (jacketPositionsMesh) registerClick(jacketPositionsMesh, "pierSupport", "Pile jacket");
+    const fenderWoodPositionsMesh = addInstancedCyls(layerGroups.substructure, fenderWoodPositions, 0.55, 0x4b3b2c, 0.92);
+    if (fenderWoodPositionsMesh) registerClick(fenderWoodPositionsMesh, "pierSupport", "Timber fender");
+    const fenderUhmxPositionsMesh = addInstancedCyls(layerGroups.substructure, fenderUhmxPositions, 0.62, 0x1e293b, 0.55);
+    if (fenderUhmxPositionsMesh) registerClick(fenderUhmxPositionsMesh, "pierSupport", "Composite fender");
   }
 
   // -------------------------------------------------------------------------
@@ -1848,7 +1848,8 @@ export function buildMacMillanPier(
   // -------------------------------------------------------------------------
   // 10. Foth Phase 1 Modernization Proposal Overlay
   // -------------------------------------------------------------------------
-  {
+  function ensureProposal() {
+    if (layerGroups.modernization.children.length) return;
     const cp = pierData.controlPoints;
     const matGhost = new THREE.MeshStandardMaterial({
       color: 0x06b6d4,
@@ -1874,6 +1875,7 @@ export function buildMacMillanPier(
       const wire = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matWire);
       m.add(wire);
       layerGroups.modernization.add(m);
+      registerClick(m, "proposedPier", lbl);
       if (lbl) labels.addPierLabel(lbl, x, y + h + 4, z, "proposed");
     };
 
@@ -2113,6 +2115,8 @@ export function buildMacMillanPier(
     };
   }
 
+  installPierDetail(sceneCtx, layerGroups.pierDeck, layerGroups.substructure);
+
   function updateWaterAndFloats(waterNAVD88: number): void {
     const waterMLW = waterNAVD88 + NAVD88_IN_MLW;
     for (const item of tideDynamic) {
@@ -2121,6 +2125,7 @@ export function buildMacMillanPier(
   }
 
   return {
+    ensureProposal,
     pierRoot,
     pierInner,
     shoreRoot,

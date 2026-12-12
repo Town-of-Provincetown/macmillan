@@ -5,6 +5,12 @@ Interactive, survey-accurate 3D digital twin and WebGL simulation platform cover
 - **[Launch Live 3D Digital Twin (GitHub Pages)](https://town-of-provincetown.github.io/macmillan/)** *(defaults safely to Simulated Mode)*
 - **[Launch with Live Railway Telemetry](https://town-of-provincetown.github.io/macmillan/?relay=https://macmillan-production.up.railway.app)** *(connects via SSE to the live Phase 4D Railway relay)*
 
+## Public harbor tour
+
+Start with **Ferry tour** or **Places → Ryder Street**. **Simulate** compares the connected flood model with a proposed dune. **Inspect** opens the pier section and the engineering tools. The [meeting guide](docs/guide.md) covers offline preparation, recovery, sharing and data sources. [Open the 2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) if WebGL is unavailable.
+
+Flood counts describe modeled exposure. The assessed total counts each affected matched parcel once and cannot predict damage. The storm exercise is synthetic. Check the [release record](docs/release.md) for measurements and pending hardware tests.
+
 ## Key Capabilities
 
 - **Town-Wide Streamed Topobathy & Orthoimagery:** 3-tier LOD (`LOD0/1/2`) terrain (`64,000' × 48,000'` peninsula + Cape Cod Bay) fusing `1m` USGS 3DEP LiDAR, NOAA CUDEM topobathy, CCS 2025 50cm harbor sonar, and MassGIS 2023 orthoimagery, plus 6 coastal structures (West End Breakwater, Long Point Dike, Fisherman's Wharf, Flyer's Boatyard, East Harbor Breakwater, USCG Pier).
