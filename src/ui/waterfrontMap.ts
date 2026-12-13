@@ -255,18 +255,23 @@ export async function openMap(session?: MapSession) {
   }
   get<HTMLButtonElement>("#world-2d").disabled = false;
   get("#world-2d").onclick = async () => {
-    const destination = await openWorld();
-    if (!destination) return;
-    const local = destination.view;
-    if (local === "pier" || destination.approachPier) select(index.get("cam:overview")!);
-    else {
-      view.target = [local.x,0,local.z];
-      view.feature = undefined;
-      view.orbit![0] = local.radius;
-      get("#map-selection").textContent = "Select a building or search by address.";
-      draw();
+    modal.close();
+    try {
+      const destination = await openWorld();
+      if (!destination) return;
+      const local = destination.view;
+      if (local === "pier" || destination.approachPier) select(index.get("cam:overview")!);
+      else {
+        view.target = [local.x,0,local.z];
+        view.feature = undefined;
+        view.orbit![0] = local.radius;
+        get("#map-selection").textContent = "Select a building or search by address.";
+        draw();
+      }
+      destination.reveal?.();
+    } finally {
+      if (modal.isConnected && !modal.open) modal.showModal();
     }
-    destination.reveal?.();
   };
   get("#pier-map").onclick = () => select(index.get("cam:overview")!);
   get("#ryder-map").onclick = () => select(index.get("road:ryder") ?? entries.find(e=>/ryder/i.test(e[1]))!);

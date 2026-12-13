@@ -18,9 +18,16 @@ function meetingLayers(dir: string) {
   if (!tiles.length || tiles.some(t => !/^lod\d+\/lod\d+_r\d+_c\d+\.(bin|webp)$/.test(t))) {
     throw Error("Invalid terrain tile paths");
   }
+  const approach = JSON.parse(readFileSync(join(dir, "data/earth/approach/manifest.json"), "utf8"));
+  const approachTiles: string[] = (approach.levels ?? []).map((l: { file: string }) => l.file);
+  if (!approachTiles.length || approachTiles.some(t => !/^earth\/approach\/[a-z0-9_]+\.webp$/.test(t))) {
+    throw Error("Invalid approach tile paths");
+  }
   return [
     ...earth,
     ...approachImagery.map(({id}) => `earth/${id}.jpg`),
+    "earth/approach/manifest.json",
+    ...approachTiles,
     "replay/2024-07-15.json", "replay/2024-12-21.json", "replay/manifest.json", "replay/shore.json",
     "terrain/manifest.json", "terrain/water_depth_grid.bin", "terrain/coastal_structures.json",
     ...tiles.map(t => "terrain/" + t),

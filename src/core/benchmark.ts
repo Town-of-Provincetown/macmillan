@@ -1,6 +1,6 @@
 import type { WebGLRenderer } from "three";
 
-const percentile = (values: number[], fraction: number) =>
+export const percentile = (values: number[], fraction: number) =>
   values.length ? [...values].sort((a,b) => a-b)[Math.ceil(values.length*fraction)-1] : null;
 
 export function startBenchmark(renderer: WebGLRenderer, gpu: string, software: boolean) {

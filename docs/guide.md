@@ -4,11 +4,11 @@
 
 ## From the world to the pier
 
-Choose **MacMillan Pier** to zoom from Earth to the harbor and tilt toward the pier. Drag or scroll to take control during the flight. If your device uses reduced motion, the pier opens directly.
+Choose **MacMillan Pier** to fly from Earth into a north-up overhead view of the pier. Drag, scroll, or press a key to take control at any time during the flight. If your device uses reduced motion, the overhead pier view opens directly.
 
-To explore at your own pace, drag to spin Earth. Scroll, pinch or use **+** and **−** to zoom. Select the light over Provincetown to center the town. Select it again to approach the pier, or keep zooming to enter the overhead view. Drag to pan. Choose **3D** to tilt and orbit or **2D** to return overhead. Zoom out to return to the globe.
+To explore at your own pace, drag to spin Earth and scroll, pinch, or use **+** and **−** to zoom. Select **Provincetown** to center the town at town-overview scale; the label fades out cleanly as town detail becomes visible and returns when zooming back out. Continue zooming in to cross-fade smoothly into the north-up overhead 3D view. Drag to pan, scroll or pinch to zoom around the cursor, and choose **3D** when you want to tilt into an angled 3D view (or **2D** to return overhead). Zoom back out to cross-fade smoothly to the globe.
 
-**Earth** returns to the whole planet. **Tools** reveals search, views, simulation and inspection controls. Select **×** to hide them. Shared views and asset links open directly at their saved destinations.
+**Earth** untilts (if angled) and returns to the whole planet. **Tools** reveals search, views, simulation and inspection controls. Select **×** to hide them. Shared views and asset links open directly at their saved destinations.
 
 The globe uses [NASA Blue Marble](https://www.earthdata.nasa.gov/) and [EOxCloudless](https://cloudless.eox.at/) by [EOX IT Services GmbH](https://eox.at/) via [EOX::Maps](https://maps.eox.at/). The mosaic contains modified Copernicus Sentinel data from 2016 and 2017. The local aerial imagery comes from MassGIS. These images show different dates and resolutions. They are not live observations.
 

@@ -1,5 +1,6 @@
-import { installPierDetail } from "./detail";
+import { installPierDetail, type PierDetailState } from "./detail";
 import { decodeSoundings } from "./profileGeometry";
+import { parseLodMode, type LodMode } from "../town/progressiveLod";
 import * as THREE from "three";
 import {
   NAVD88_IN_MLW,
@@ -69,6 +70,8 @@ export interface MacMillanPierBuild {
   sampleBathyTownNavd88: (xTown: number, zTown: number) => number;
   samplePierSurface: (xTown: number, zTown: number) => PierSurfaceSample;
   updateWaterAndFloats: (waterNAVD88: number) => void;
+  setLodMode: (mode: LodMode) => void;
+  getDetailState: () => PierDetailState;
 }
 
 const CCS_TURBO_STOPS: Array<[number, THREE.Color]> = (
@@ -247,7 +250,13 @@ function makeArticulatedGangway(
   fz: number,
   _floatFreeboard: number,
   width = 4.5
-): { group: THREE.Group; gangLen: number; horizLen: number; update: (floatTopY: number) => void } {
+): {
+  group: THREE.Group;
+  gangLen: number;
+  horizLen: number;
+  furniture: THREE.Mesh[];
+  update: (floatTopY: number) => void;
+} {
   const dx = fx - px;
   const dz = fz - pz;
   const horizLen = Math.hypot(dx, dz);
@@ -277,14 +286,17 @@ function makeArticulatedGangway(
   deck.castShadow = true;
   pivot.add(deck);
 
+  const furniture: THREE.Mesh[] = [];
   [-width * 0.48, width * 0.48].forEach((rx) => {
     const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, gangLen), matAlum);
     topRail.position.set(rx, 3.4, gangLen * 0.5);
     pivot.add(topRail);
+    furniture.push(topRail);
     for (let s = 2; s < gangLen; s += 5) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 0.2), matAlum);
       post.position.set(rx, 1.7, s);
       pivot.add(post);
+      furniture.push(post);
     }
   });
 
@@ -292,6 +304,7 @@ function makeArticulatedGangway(
     group,
     gangLen,
     horizLen,
+    furniture,
     update(floatTopY: number) {
       const dy = floatTopY - py;
       const dist = Math.max(horizLen, 10);
@@ -423,6 +436,7 @@ export function buildMacMillanPier(
   layerGroups.shore = shoreRoot;
 
   const clickableObjects: THREE.Object3D[] = [];
+  const furnitureMeshes: THREE.Object3D[] = [];
   const deckMaterials: THREE.MeshStandardMaterial[] = [];
   const conditionMeshes: ConditionMeshEntry[] = [];
   const tideDynamic: TideDynamicItem[] = [];
@@ -728,6 +742,7 @@ export function buildMacMillanPier(
         false
       );
       layerGroups.pierDeck.add(cW);
+      furnitureMeshes.push(cW);
     }
 
     const tHead = new THREE.Mesh(new THREE.BoxGeometry(379.0, 2.0, 60.0), matConcDeck);
@@ -746,6 +761,7 @@ export function buildMacMillanPier(
     );
     ringMesh.position.set(42, 16.82, 1252);
     layerGroups.pierDeck.add(ringMesh);
+    furnitureMeshes.push(ringMesh);
     const centerDot = new THREE.Mesh(
       new THREE.CircleGeometry(7.5, 32),
       new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
@@ -753,12 +769,14 @@ export function buildMacMillanPier(
     centerDot.rotation.x = -Math.PI / 2;
     centerDot.position.set(42, 16.82, 1252);
     layerGroups.pierDeck.add(centerDot);
+    furnitureMeshes.push(centerDot);
 
     const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     for (let z = 1045; z <= 1185; z += 10) {
       const st = new THREE.Mesh(new THREE.BoxGeometry(16, 0.08, 0.4), stripeMat);
       st.position.set(72, 16.6, z);
       layerGroups.pierDeck.add(st);
+      furnitureMeshes.push(st);
     }
 
     const matYellowCurb = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 });
@@ -771,6 +789,7 @@ export function buildMacMillanPier(
     const tCurbE = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 60), matYellowCurb);
     tCurbE.position.set(366.0, 17.2, 1251.93);
     layerGroups.pierDeck.add(tCurbE);
+    furnitureMeshes.push(tCurbS, tCurbN, tCurbE);
 
     const steelPositions: Array<[number, number, number, number]> = [];
     const jacketPositions: Array<[number, number, number, number]> = [];
@@ -894,6 +913,7 @@ export function buildMacMillanPier(
         );
         cb.position.set(xStart + lengthFt * 0.5, 15.9, zCenter + dz);
         grp.add(cb);
+        furnitureMeshes.push(cb);
       });
 
       for (let dx = 12; dx <= lengthFt - 4; dx += 14) {
@@ -932,6 +952,7 @@ export function buildMacMillanPier(
     });
     const hmGW = makeArticulatedGangway(56, 16.4, 895, 79, 895, 1.4, 3.6);
     layerGroups.fingers.add(hmGW.group);
+    furnitureMeshes.push(...hmGW.furniture);
     tideDynamic.push({
       onTide(_wyNavd, wyMlw) {
         hmGW.update(wyMlw + 1.5);
@@ -1118,6 +1139,7 @@ export function buildMacMillanPier(
       5.0
     );
     layerGroups.marina.add(nGW.group);
+    furnitureMeshes.push(...nGW.furniture);
     tideDynamic.push({
       onTide(_wyNavd, wyMlw) {
         nGW.update(wyMlw + 1.7);
@@ -1205,6 +1227,7 @@ export function buildMacMillanPier(
 
     const sGW = makeArticulatedGangway(64, 16.5, 682, cp.G[0], cp.G[1], 1.7, 5.0);
     layerGroups.marina.add(sGW.group);
+    furnitureMeshes.push(...sGW.furniture);
     tideDynamic.push({
       onTide(_wyNavd, wyMlw) {
         sGW.update(wyMlw + 1.7);
@@ -1358,6 +1381,7 @@ export function buildMacMillanPier(
       const [gxEnd, gzEnd] = pierPoint(sMid, -28, curve);
       const gw = makeArticulatedGangway(pxEdge, 16.4, pzEdge, gxEnd, gzEnd, 1.4, 4.0);
       layerGroups.westFloats.add(gw.group);
+      furnitureMeshes.push(...gw.furniture);
       tideDynamic.push({
         onTide(_wyNavd, wyMlw) {
           gw.update(wyMlw + 1.4);
@@ -1484,10 +1508,12 @@ export function buildMacMillanPier(
     const rSouth = new THREE.Mesh(new THREE.BoxGeometry(54, 3.5, 0.6), matM16Rail);
     rSouth.position.set(-71, 17.55, 985.7);
     m16Grp.add(rWest, rNorth, rSouth);
+    furnitureMeshes.push(rWest, rNorth, rSouth);
     [926, 940].forEach((bz) => {
       const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.5, 8), matBollard);
       bol.position.set(1.5, 18.2, bz);
       m16Grp.add(bol);
+      furnitureMeshes.push(bol);
     });
 
     const eastMats = [
@@ -1538,6 +1564,7 @@ export function buildMacMillanPier(
     const blcRail = new THREE.Mesh(new THREE.BoxGeometry(16, 3.2, 0.5), matM16Rail);
     blcRail.position.set(-68, 28.5, 986.2);
     m16Grp.add(blcFloor, blcRail);
+    furnitureMeshes.push(blcRail);
 
     registerClick(m16Deck, "mac16");
     registerClick(m16EastWing, "mac16");
@@ -1598,6 +1625,7 @@ export function buildMacMillanPier(
     const m16GwN = makeArticulatedGangway(-8, 15.8, 902, -20, 895, 1.5, 4.0);
     const m16GwS = makeArticulatedGangway(-8, 15.8, 985, -38, 1004, 1.5, 4.5);
     layerGroups.buildings.add(m16GwN.group, m16GwS.group);
+    furnitureMeshes.push(...m16GwN.furniture, ...m16GwS.furniture);
     tideDynamic.push({
       onTide(_wyNavd, wyMlw) {
         m16GwN.update(wyMlw + 1.5);
@@ -1712,6 +1740,7 @@ export function buildMacMillanPier(
     const fg1 = makeArticulatedGangway(0, 16.5, 1212, -26, 1230, 4.5, 6.0);
     const fg2 = makeArticulatedGangway(0, 16.5, 1226, -26, 1244, 4.5, 5.5);
     layerGroups.ferry.add(fg1.group, fg2.group);
+    furnitureMeshes.push(...fg1.furniture, ...fg2.furniture);
     tideDynamic.push({
       onTide(_wyNavd, wyMlw) {
         fg1.update(wyMlw + 4.5);
@@ -2028,7 +2057,17 @@ export function buildMacMillanPier(
     };
   }
 
-  installPierDetail(sceneCtx, layerGroups.pierDeck, layerGroups.substructure);
+  let pierLodMode: LodMode = parseLodMode();
+  const pierDetail = installPierDetail(
+    sceneCtx,
+    layerGroups.pierDeck,
+    layerGroups.substructure,
+    {
+      furnitureMeshes,
+      furnitureGroups: [layerGroups.utilities],
+      progressiveEnabled: () => pierLodMode === "progressive",
+    }
+  );
 
   function updateWaterAndFloats(waterNAVD88: number): void {
     const waterMLW = waterNAVD88 + NAVD88_IN_MLW;
@@ -2055,5 +2094,9 @@ export function buildMacMillanPier(
     sampleBathyTownNavd88,
     samplePierSurface,
     updateWaterAndFloats,
+    setLodMode: (mode: LodMode) => {
+      pierLodMode = mode;
+    },
+    getDetailState: () => pierDetail.getState(),
   };
 }

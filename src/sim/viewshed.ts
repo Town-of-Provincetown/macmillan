@@ -431,6 +431,7 @@ export function createViewshedAndMassing(params: {
   // ---------------------------------------------------------------------------
   const viewshedRaycaster = new THREE.Raycaster();
   viewshedRaycaster.firstHitOnly = true;
+  viewshedRaycaster.layers.enable(1);
 
   let pickMode: "viewshed" | "massing" | null = null;
   let lastVantage: {

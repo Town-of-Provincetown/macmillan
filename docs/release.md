@@ -7,7 +7,8 @@
 | Scope | Result |
 | --- | --- |
 | [Startup and adaptive rendering](performance.md) | The instrumented f4dd461 baseline submitted its first controllable frame after 37.674 s on Linux SwiftShader. The initial integrated 3D test timed out waiting 180 s for all tools under concurrent load. A subsequent [cloud run](bench/cloud-startup.json) reached the first controllable render at 12.742 s and optional readiness at 153.597 s. Neither is a physical device measurement. |
-| [Prepared 2D fallback](meeting.md) | Chromium passed touch, keyboard search, asset preparation, cancellation, storage failures, offline share restoration and stale copy detection. One offline 2D reopen took 8.328 s. |
+| [Globe-to-town zoom POC (#48–#53)](performance.md#globe-to-town-continuous-zoom-4953) | On `macOS arm64` Chrome `158.0.8127.108` (`Apple M4 Max` Metal, `1366 × 768`, `DPR 1`, `10 Mbps / 50 ms`), 5-run cold medians improved from `7,231.6 ms` to `3,419.9 ms` first controllable local 3D (-52.7%), `2,307,468 B` to `786,306 B` initial globe transfer (-65.9%), and `2.092 px` to `1.143 px` max landmark drift (`<= 2.0 px`). Over 6 sustained globe-to-town-to-globe cycles (`22.5 s`), `releaseFarTiles()` disposed far `lod2` GPU textures/geometries while retaining CPU `elevFt`, yielding `0` WebGL resets and `0` retained globe texture growth. **Physical 4 GB ChromeOS hardware validation remains pending.** |
+| [Prepared 2D fallback](meeting.md) | Chromium passed touch, keyboard search, asset preparation, cancellation, storage failures, offline share restoration and stale copy detection (160 files including `earth/approach/*`, `12,949,635 B` total pack, `120 ms` offline reopen). |
 | [Flood comparison](flood-comparison.md) | Building and flood checks passed. Independent parcel join and regression fixtures cover baseline and Ryder, crest behavior, rain, state probabilities, threshold paths and the simulated exercise. |
 | [Pier cutaway](pier-section.md) | 70 supports checked against the fixture. Isolated Chromium control smoke passed. Equipment status and zone evidence remain distinct. |
 | [Harbor activity and shoreline](harbor-history.md) | Tide predictions, station weather and dated vectors passed replay checks. No verified historical storm time series or approved historical aerial pair. |
@@ -25,7 +26,9 @@ For [#40](https://github.com/Town-of-Provincetown/macmillan/issues/40), the pres
 
 For [#47](https://github.com/Town-of-Provincetown/macmillan/issues/47), repeat on both devices with the cutaway, existing/proposed switch, GIS export, season change and shoreline dates. Check the same station and flood level in the 2D profile. Compare live rendering and restored links at the same local replay second. Repeat for 20 minutes and record memory trend, resets, timing and missing data. Use local fixtures for equipment tests.
 
-The [benchmark commands](performance.md) collect the five cold loads at 10 Mbps and 50 ms latency, motion and scorecard measurements. The [roadmap](https://github.com/Town-of-Provincetown/macmillan/issues/25) targets under five seconds median, at least 30 FPS, p95 intervals under 50 ms, a settled scorecard within 200 ms and a stable 20-minute session. All remain unverified on the target hardware. Keep the prepared 2D route available until the 3D route passes.
+The [benchmark commands](performance.md) collect the five cold loads at 10 Mbps and 50 ms latency, motion and scorecard measurements. The [roadmap](https://github.com/Town-of-Provincetown/macmillan/issues/25) targets under five seconds median, at least 30 FPS, p95 intervals under 50 ms, a settled scorecard within 200 ms and a stable 20-minute session. All remain **pending** on physical 4 GB ChromeOS hardware (desktop macOS Apple Silicon Metal and software SwiftShader runs are emulation/desktop baselines only). Keep the prepared 2D route available until the 3D route passes on target hardware.
+
+For [#48](https://github.com/Town-of-Provincetown/macmillan/issues/48) / [#52](https://github.com/Town-of-Provincetown/macmillan/issues/52), `?lod=progressive` is recommended as the default for globe-to-town exploration (`-277` draw calls and `-292,212` / `-15.5%` triangles at `13,000 ft`, `-277` calls / `-13.3%` triangles at `10,000 ft`, full detail restored by `2,500 ft`) with verified invariance for picking IDs, tide floats, Ryder flood counts (`352→255`, `$878,131,780 → $618,294,780`), and ROI GLB/OBJ exports (`verify_lod.mjs --browser`).
 
 Run the integrated clean-profile check with Python Playwright against a locally served production build.
 
@@ -34,6 +37,8 @@ npm run typecheck
 npm run build
 npm run preview
 # From another terminal
-python scripts/verify_public.py --executable /usr/bin/chromium
-python scripts/verify_meeting.py http://localhost:4173/
+python scripts/verify_public.py --executable "$CHROME"
+python scripts/verify_meeting.py http://localhost:4173/ --chromium "$CHROME"
+python scripts/verify_world.py --executable "$CHROME"
+node --experimental-strip-types scripts/verify_lod.mjs --browser
 ```

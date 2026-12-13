@@ -1,0 +1,944 @@
+{
+  "route": "world",
+  "build": "dff56ced8df2dd43b0540f28b7b44dd7074084c8",
+  "device": "macOS Chrome emulation (ChromeOS hardware and power mode pending)",
+  "chrome": "158.0.8127.108",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "software": false,
+  "viewport": [
+    1366,
+    768
+  ],
+  "dpr": 1,
+  "lodMode": "full",
+  "smoke": false,
+  "coldRuns": [
+    {
+      "marks": {
+        "navigation": 0,
+        "firstInteractiveGlobe": 2640.9000000003725,
+        "inputStart": 2761.9000000003725,
+        "lastMapFrame": 6073.299999998882,
+        "firstControllableLocal": 7236.9000000003725,
+        "settledView": 8692
+      },
+      "timingBreakdown": {
+        "intentionalAnimationMs": 3311,
+        "loadingAndStallMs": 1215.1299999988823
+      },
+      "frames": {
+        "count": 690,
+        "medianFPS": 59.171597638353404,
+        "p95IntervalMs": 33.90000000037253,
+        "longestStallMs": 164.39999999850988,
+        "early": {
+          "count": 138,
+          "medianFPS": 60.2409638500141,
+          "p95IntervalMs": 18.300000000745058,
+          "longestStallMs": 20.300000000745058
+        },
+        "late": {
+          "count": 138,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 19.09999999962747,
+          "longestStallMs": 32.90000000037253,
+          "calls": 582,
+          "triangles": 1144044
+        },
+        "byPhase": {
+          "globe": {
+            "count": 57,
+            "medianFPS": 60.24096385677358,
+            "p95IntervalMs": 18.300000000745058,
+            "longestStallMs": 20.300000000745058
+          },
+          "approach": {
+            "count": 199,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 18.300000000745058,
+            "longestStallMs": 35.5
+          },
+          "blend": {
+            "count": 86,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 17.59999999962747,
+            "longestStallMs": 67.79999999888241,
+            "calls": 567,
+            "triangles": 487198
+          },
+          "local_zoom": {
+            "count": 229,
+            "medianFPS": 30.58103975604846,
+            "p95IntervalMs": 61.90000000037253,
+            "longestStallMs": 164.39999999850988,
+            "calls": 587,
+            "triangles": 1178730
+          },
+          "local_pan": {
+            "count": 36,
+            "medianFPS": 58.8235294117647,
+            "p95IntervalMs": 18.800000000745058,
+            "longestStallMs": 32.90000000037253,
+            "calls": 560,
+            "triangles": 1142616
+          },
+          "reverse": {
+            "count": 83,
+            "medianFPS": 60.2409638500141,
+            "p95IntervalMs": 19.09999999962747,
+            "longestStallMs": 23.5,
+            "calls": 743,
+            "triangles": 1440252
+          }
+        }
+      },
+      "alignment": {
+        "pier_head": {
+          "beforePx": {
+            "x": 732.410236125605,
+            "y": 411.1854924327797
+          },
+          "afterPx": {
+            "x": 732.9500225474043,
+            "y": 410.3770834235179
+          },
+          "driftPx": 0.9720568437156948,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "pier_shore": {
+          "beforePx": {
+            "x": 650.7555916727417,
+            "y": 359.3195001524356
+          },
+          "afterPx": {
+            "x": 650.3225596080047,
+            "y": 359.8650961498514
+          },
+          "driftPx": 0.6965570769769112,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "waterfront_ref": {
+          "beforePx": {
+            "x": 561.032925515953,
+            "y": 348.3512242515054
+          },
+          "afterPx": {
+            "x": 560.2491912371598,
+            "y": 350.29135159594534
+          },
+          "driftPx": 2.0924467812584897,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        }
+      },
+      "transfers": {
+        "documentBytes": 44195,
+        "appBytes": 2488505,
+        "localImageryBytes": 1145319,
+        "externalBytes": 0,
+        "initialGlobeBytes": 2307468,
+        "totalBytes": 3678019,
+        "resourceCount": 250
+      },
+      "memory": {
+        "jsHeapBytes": 199781196,
+        "estimatedGpuTextureBytes": 87434387,
+        "estimatedGpuBufferBytes": 86820668,
+        "texturesCount": 47,
+        "geometriesCount": 773,
+        "unavailable": []
+      },
+      "resets": 0,
+      "visited": {
+        "globe": true,
+        "local": true
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "software": false,
+      "viewport": [
+        1366,
+        768
+      ],
+      "dpr": 1,
+      "renderRatio": 0.86,
+      "lodMode": "full",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    {
+      "marks": {
+        "navigation": 0,
+        "firstInteractiveGlobe": 2704.7999999988824,
+        "inputStart": 2740.199999999255,
+        "lastMapFrame": 6055.299999998882,
+        "firstControllableLocal": 7231.5999999996275,
+        "settledView": 8689
+      },
+      "timingBreakdown": {
+        "intentionalAnimationMs": 3314.5,
+        "loadingAndStallMs": 1222.0299999992549
+      },
+      "frames": {
+        "count": 693,
+        "medianFPS": 59.52380952116972,
+        "p95IntervalMs": 34,
+        "longestStallMs": 167,
+        "early": {
+          "count": 139,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 17.699999999254942,
+          "longestStallMs": 21.09999999962747
+        },
+        "late": {
+          "count": 139,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 19.199999999254942,
+          "longestStallMs": 32.80000000074506,
+          "calls": 578,
+          "triangles": 1144040
+        },
+        "byPhase": {
+          "globe": {
+            "count": 57,
+            "medianFPS": 60.24096385677358,
+            "p95IntervalMs": 17.699999999254942,
+            "longestStallMs": 21.09999999962747
+          },
+          "approach": {
+            "count": 199,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 18,
+            "longestStallMs": 44.5
+          },
+          "blend": {
+            "count": 88,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 17.5,
+            "longestStallMs": 61.79999999888241,
+            "calls": 567,
+            "triangles": 484250
+          },
+          "local_zoom": {
+            "count": 230,
+            "medianFPS": 30.487804879087584,
+            "p95IntervalMs": 59.80000000074506,
+            "longestStallMs": 167,
+            "calls": 587,
+            "triangles": 1178730
+          },
+          "local_pan": {
+            "count": 36,
+            "medianFPS": 59.52380952776923,
+            "p95IntervalMs": 18.300000000745058,
+            "longestStallMs": 32.80000000074506,
+            "calls": 560,
+            "triangles": 1142616
+          },
+          "reverse": {
+            "count": 83,
+            "medianFPS": 60.24096385677358,
+            "p95IntervalMs": 19.40000000037253,
+            "longestStallMs": 22.800000000745058,
+            "calls": 743,
+            "triangles": 1440276
+          }
+        }
+      },
+      "alignment": {
+        "pier_head": {
+          "beforePx": {
+            "x": 732.410236125605,
+            "y": 411.1854924327797
+          },
+          "afterPx": {
+            "x": 732.9500225474043,
+            "y": 410.3770834235179
+          },
+          "driftPx": 0.9720568437156948,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "pier_shore": {
+          "beforePx": {
+            "x": 650.7555916727417,
+            "y": 359.3195001524356
+          },
+          "afterPx": {
+            "x": 650.3225596080047,
+            "y": 359.8650961498514
+          },
+          "driftPx": 0.6965570769769112,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "waterfront_ref": {
+          "beforePx": {
+            "x": 561.032925515953,
+            "y": 348.3512242515054
+          },
+          "afterPx": {
+            "x": 560.2491912371598,
+            "y": 350.29135159594534
+          },
+          "driftPx": 2.0924467812584897,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        }
+      },
+      "transfers": {
+        "documentBytes": 44195,
+        "appBytes": 2462550,
+        "localImageryBytes": 1145319,
+        "externalBytes": 0,
+        "initialGlobeBytes": 2307468,
+        "totalBytes": 3652064,
+        "resourceCount": 250
+      },
+      "memory": {
+        "jsHeapBytes": 197890951,
+        "estimatedGpuTextureBytes": 87434387,
+        "estimatedGpuBufferBytes": 86820668,
+        "texturesCount": 47,
+        "geometriesCount": 773,
+        "unavailable": []
+      },
+      "resets": 0,
+      "visited": {
+        "globe": true,
+        "local": true
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "software": false,
+      "viewport": [
+        1366,
+        768
+      ],
+      "dpr": 1,
+      "renderRatio": 0.86,
+      "lodMode": "full",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    {
+      "marks": {
+        "navigation": 0,
+        "firstInteractiveGlobe": 2597.9000000003725,
+        "inputStart": 2667.199999999255,
+        "lastMapFrame": 5981.799999998882,
+        "firstControllableLocal": 7172.699999999255,
+        "settledView": 8614.900000000373
+      },
+      "timingBreakdown": {
+        "intentionalAnimationMs": 3314,
+        "loadingAndStallMs": 1247.9299999996274
+      },
+      "frames": {
+        "count": 683,
+        "medianFPS": 59.52380952776923,
+        "p95IntervalMs": 33.70000000111759,
+        "longestStallMs": 175.90000000037253,
+        "early": {
+          "count": 137,
+          "medianFPS": 60.24096385677358,
+          "p95IntervalMs": 19,
+          "longestStallMs": 21.600000001490116
+        },
+        "late": {
+          "count": 137,
+          "medianFPS": 59.880239516950816,
+          "p95IntervalMs": 19.300000000745058,
+          "longestStallMs": 33.90000000037253,
+          "calls": 582,
+          "triangles": 1144044
+        },
+        "byPhase": {
+          "globe": {
+            "count": 51,
+            "medianFPS": 60.60606060606061,
+            "p95IntervalMs": 18.199999999254942,
+            "longestStallMs": 21.600000001490116
+          },
+          "approach": {
+            "count": 199,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 19,
+            "longestStallMs": 42.59999999962747
+          },
+          "blend": {
+            "count": 86,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 17.200000001117587,
+            "longestStallMs": 73.09999999962747,
+            "calls": 567,
+            "triangles": 484250
+          },
+          "local_zoom": {
+            "count": 228,
+            "medianFPS": 30.303030303030305,
+            "p95IntervalMs": 60.19999999925494,
+            "longestStallMs": 175.90000000037253,
+            "calls": 587,
+            "triangles": 1178730
+          },
+          "local_pan": {
+            "count": 36,
+            "medianFPS": 60.24096385677358,
+            "p95IntervalMs": 17.800000000745058,
+            "longestStallMs": 33.90000000037253,
+            "calls": 560,
+            "triangles": 1142616
+          },
+          "reverse": {
+            "count": 83,
+            "medianFPS": 59.52380952776923,
+            "p95IntervalMs": 19.5,
+            "longestStallMs": 22.40000000037253,
+            "calls": 743,
+            "triangles": 1440218
+          }
+        }
+      },
+      "alignment": {
+        "pier_head": {
+          "beforePx": {
+            "x": 732.410236125605,
+            "y": 411.1854924327797
+          },
+          "afterPx": {
+            "x": 732.9500225474043,
+            "y": 410.3770834235179
+          },
+          "driftPx": 0.9720568437156948,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "pier_shore": {
+          "beforePx": {
+            "x": 650.7555916727417,
+            "y": 359.3195001524356
+          },
+          "afterPx": {
+            "x": 650.3225596080047,
+            "y": 359.8650961498514
+          },
+          "driftPx": 0.6965570769769112,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "waterfront_ref": {
+          "beforePx": {
+            "x": 561.032925515953,
+            "y": 348.3512242515054
+          },
+          "afterPx": {
+            "x": 560.2491912371598,
+            "y": 350.29135159594534
+          },
+          "driftPx": 2.0924467812584897,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        }
+      },
+      "transfers": {
+        "documentBytes": 44195,
+        "appBytes": 2617951,
+        "localImageryBytes": 1145319,
+        "externalBytes": 0,
+        "initialGlobeBytes": 2307468,
+        "totalBytes": 3807465,
+        "resourceCount": 250
+      },
+      "memory": {
+        "jsHeapBytes": 200231556,
+        "estimatedGpuTextureBytes": 87434387,
+        "estimatedGpuBufferBytes": 86820668,
+        "texturesCount": 47,
+        "geometriesCount": 773,
+        "unavailable": []
+      },
+      "resets": 0,
+      "visited": {
+        "globe": true,
+        "local": true
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "software": false,
+      "viewport": [
+        1366,
+        768
+      ],
+      "dpr": 1,
+      "renderRatio": 1,
+      "lodMode": "full",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    {
+      "marks": {
+        "navigation": 0,
+        "firstInteractiveGlobe": 2687,
+        "inputStart": 2773.5999999996275,
+        "lastMapFrame": 6086.800000000745,
+        "firstControllableLocal": 7240.5,
+        "settledView": 8686.900000000373
+      },
+      "timingBreakdown": {
+        "intentionalAnimationMs": 3312.5999999996275,
+        "loadingAndStallMs": 1235.3600000029803
+      },
+      "frames": {
+        "count": 691,
+        "medianFPS": 59.52380952116972,
+        "p95IntervalMs": 34,
+        "longestStallMs": 165.7000000011176,
+        "early": {
+          "count": 139,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 18.300000000745058,
+          "longestStallMs": 21.799999998882413
+        },
+        "late": {
+          "count": 139,
+          "medianFPS": 59.880239516950816,
+          "p95IntervalMs": 19,
+          "longestStallMs": 34.40000000037253,
+          "calls": 578,
+          "triangles": 1144040
+        },
+        "byPhase": {
+          "globe": {
+            "count": 57,
+            "medianFPS": 60.24096385677358,
+            "p95IntervalMs": 18.399999998509884,
+            "longestStallMs": 21.799999998882413
+          },
+          "approach": {
+            "count": 198,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 18.300000000745058,
+            "longestStallMs": 51.20000000111759
+          },
+          "blend": {
+            "count": 86,
+            "medianFPS": 59.880239516950816,
+            "p95IntervalMs": 17.199999999254942,
+            "longestStallMs": 63.20000000111759,
+            "calls": 567,
+            "triangles": 484250
+          },
+          "local_zoom": {
+            "count": 231,
+            "medianFPS": 30.6748466261174,
+            "p95IntervalMs": 58.5,
+            "longestStallMs": 165.7000000011176,
+            "calls": 587,
+            "triangles": 1178730
+          },
+          "local_pan": {
+            "count": 36,
+            "medianFPS": 62.1118012436732,
+            "p95IntervalMs": 18.40000000037253,
+            "longestStallMs": 34.40000000037253,
+            "calls": 560,
+            "triangles": 1142616
+          },
+          "reverse": {
+            "count": 83,
+            "medianFPS": 59.880239516950816,
+            "p95IntervalMs": 19,
+            "longestStallMs": 21.59999999962747,
+            "calls": 743,
+            "triangles": 1440276
+          }
+        }
+      },
+      "alignment": {
+        "pier_head": {
+          "beforePx": {
+            "x": 732.410236125605,
+            "y": 411.1854924327797
+          },
+          "afterPx": {
+            "x": 732.9500225474043,
+            "y": 410.3770834235179
+          },
+          "driftPx": 0.9720568437156948,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "pier_shore": {
+          "beforePx": {
+            "x": 650.7555916727417,
+            "y": 359.3195001524356
+          },
+          "afterPx": {
+            "x": 650.3225596080047,
+            "y": 359.8650961498514
+          },
+          "driftPx": 0.6965570769769112,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "waterfront_ref": {
+          "beforePx": {
+            "x": 561.032925515953,
+            "y": 348.3512242515054
+          },
+          "afterPx": {
+            "x": 560.2491912371598,
+            "y": 350.29135159594534
+          },
+          "driftPx": 2.0924467812584897,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        }
+      },
+      "transfers": {
+        "documentBytes": 44195,
+        "appBytes": 2524013,
+        "localImageryBytes": 1145319,
+        "externalBytes": 0,
+        "initialGlobeBytes": 2307468,
+        "totalBytes": 3713527,
+        "resourceCount": 250
+      },
+      "memory": {
+        "jsHeapBytes": 198748108,
+        "estimatedGpuTextureBytes": 87434387,
+        "estimatedGpuBufferBytes": 86820668,
+        "texturesCount": 47,
+        "geometriesCount": 773,
+        "unavailable": []
+      },
+      "resets": 0,
+      "visited": {
+        "globe": true,
+        "local": true
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "software": false,
+      "viewport": [
+        1366,
+        768
+      ],
+      "dpr": 1,
+      "renderRatio": 0.86,
+      "lodMode": "full",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    },
+    {
+      "marks": {
+        "navigation": 0,
+        "firstInteractiveGlobe": 2665.2000000011176,
+        "inputStart": 2750.5999999996275,
+        "lastMapFrame": 6065,
+        "firstControllableLocal": 7217.700000001118,
+        "settledView": 8665
+      },
+      "timingBreakdown": {
+        "intentionalAnimationMs": 3314,
+        "loadingAndStallMs": 1200.8300000018626
+      },
+      "frames": {
+        "count": 691,
+        "medianFPS": 59.52380952776923,
+        "p95IntervalMs": 33.80000000074506,
+        "longestStallMs": 149,
+        "early": {
+          "count": 139,
+          "medianFPS": 60.2409638500141,
+          "p95IntervalMs": 17.800000000745058,
+          "longestStallMs": 20.399999998509884
+        },
+        "late": {
+          "count": 139,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 19,
+          "longestStallMs": 34.70000000111759,
+          "calls": 578,
+          "triangles": 1144040
+        },
+        "byPhase": {
+          "globe": {
+            "count": 57,
+            "medianFPS": 60.24096385677358,
+            "p95IntervalMs": 17.800000000745058,
+            "longestStallMs": 20.399999998509884
+          },
+          "approach": {
+            "count": 199,
+            "medianFPS": 60.2409638500141,
+            "p95IntervalMs": 17.90000000037253,
+            "longestStallMs": 43.5
+          },
+          "blend": {
+            "count": 86,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 17.59999999962747,
+            "longestStallMs": 64.40000000037253,
+            "calls": 567,
+            "triangles": 484250
+          },
+          "local_zoom": {
+            "count": 230,
+            "medianFPS": 30.487804879087584,
+            "p95IntervalMs": 59.80000000074506,
+            "longestStallMs": 149,
+            "calls": 587,
+            "triangles": 1178730
+          },
+          "local_pan": {
+            "count": 36,
+            "medianFPS": 60.60606060606061,
+            "p95IntervalMs": 17.40000000037253,
+            "longestStallMs": 34.70000000111759,
+            "calls": 560,
+            "triangles": 1142616
+          },
+          "reverse": {
+            "count": 83,
+            "medianFPS": 59.8802395236296,
+            "p95IntervalMs": 19.399999998509884,
+            "longestStallMs": 21.90000000037253,
+            "calls": 743,
+            "triangles": 1440276
+          }
+        }
+      },
+      "alignment": {
+        "pier_head": {
+          "beforePx": {
+            "x": 732.410236125605,
+            "y": 411.1854924327797
+          },
+          "afterPx": {
+            "x": 732.9500225474043,
+            "y": 410.3770834235179
+          },
+          "driftPx": 0.9720568437156948,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "pier_shore": {
+          "beforePx": {
+            "x": 650.7555916727417,
+            "y": 359.3195001524356
+          },
+          "afterPx": {
+            "x": 650.3225596080047,
+            "y": 359.8650961498514
+          },
+          "driftPx": 0.6965570769769112,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        },
+        "waterfront_ref": {
+          "beforePx": {
+            "x": 561.032925515953,
+            "y": 348.3512242515054
+          },
+          "afterPx": {
+            "x": 560.2491912371598,
+            "y": 350.29135159594534
+          },
+          "driftPx": 2.0924467812584897,
+          "scaleRatio": 1.001131939291858,
+          "bearingDiffDeg": -0.9848309654448713
+        }
+      },
+      "transfers": {
+        "documentBytes": 44195,
+        "appBytes": 2480531,
+        "localImageryBytes": 1145319,
+        "externalBytes": 0,
+        "initialGlobeBytes": 2307468,
+        "totalBytes": 3670045,
+        "resourceCount": 250
+      },
+      "memory": {
+        "jsHeapBytes": 201702266,
+        "estimatedGpuTextureBytes": 87434387,
+        "estimatedGpuBufferBytes": 86820668,
+        "texturesCount": 47,
+        "geometriesCount": 773,
+        "unavailable": []
+      },
+      "resets": 0,
+      "visited": {
+        "globe": true,
+        "local": true
+      },
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+      "software": false,
+      "viewport": [
+        1366,
+        768
+      ],
+      "dpr": 1,
+      "renderRatio": 1,
+      "lodMode": "full",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+    }
+  ],
+  "coldMedian": {
+    "firstInteractiveGlobeMs": 2665.2000000011176,
+    "firstControllableLocalMs": 7231.5999999996275,
+    "settledViewMs": 8686.900000000373,
+    "initialGlobeBytes": 2307468,
+    "medianFPS": 59.52380952116972,
+    "p95IntervalMs": 33.90000000037253,
+    "maxDriftPx": 2.0924467812584897
+  },
+  "warmRun": {
+    "marks": {
+      "navigation": 0,
+      "firstInteractiveGlobe": 382.90000000037253,
+      "inputStart": 500.19999999925494,
+      "lastMapFrame": 3814.7999999988824,
+      "firstControllableLocal": 4280.5,
+      "settledView": 5786.5
+    },
+    "timingBreakdown": {
+      "intentionalAnimationMs": 3314.199999999255,
+      "loadingAndStallMs": 1173.48
+    },
+    "frames": {
+      "count": 441,
+      "medianFPS": 60.2409638500141,
+      "p95IntervalMs": 19.899999998509884,
+      "longestStallMs": 274.5,
+      "early": {
+        "count": 89,
+        "medianFPS": 60.24096385677358,
+        "p95IntervalMs": 17.40000000037253,
+        "longestStallMs": 20.90000000037253
+      },
+      "late": {
+        "count": 89,
+        "medianFPS": 59.8802395236296,
+        "p95IntervalMs": 18.800000000745058,
+        "longestStallMs": 21.40000000037253,
+        "calls": 697,
+        "triangles": 1242188
+      },
+      "byPhase": {
+        "globe": {
+          "count": 16,
+          "medianFPS": 61.3496932557401,
+          "p95IntervalMs": 17.299999998882413,
+          "longestStallMs": 17.299999998882413
+        },
+        "approach": {
+          "count": 199,
+          "medianFPS": 60.2409638500141,
+          "p95IntervalMs": 17.799999998882413,
+          "longestStallMs": 46.29999999888241
+        },
+        "blend": {
+          "count": 44,
+          "medianFPS": 60.2409638500141,
+          "p95IntervalMs": 120.39999999850988,
+          "longestStallMs": 274.5,
+          "calls": 564,
+          "triangles": 487198
+        },
+        "local_zoom": {
+          "count": 76,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 17.5,
+          "longestStallMs": 32.59999999962747,
+          "calls": 578,
+          "triangles": 1144560
+        },
+        "local_pan": {
+          "count": 36,
+          "medianFPS": 60.24096385677358,
+          "p95IntervalMs": 17.800000000745058,
+          "longestStallMs": 33.5,
+          "calls": 560,
+          "triangles": 1142616
+        },
+        "reverse": {
+          "count": 70,
+          "medianFPS": 59.8802395236296,
+          "p95IntervalMs": 19.899999998509884,
+          "longestStallMs": 21.40000000037253,
+          "calls": 743,
+          "triangles": 1440252
+        }
+      }
+    },
+    "alignment": {
+      "pier_head": {
+        "beforePx": {
+          "x": 732.410236125605,
+          "y": 411.1854924327797
+        },
+        "afterPx": {
+          "x": 732.9500225474043,
+          "y": 410.3770834235179
+        },
+        "driftPx": 0.9720568437156948,
+        "scaleRatio": 1.001131939291858,
+        "bearingDiffDeg": -0.9848309654448713
+      },
+      "pier_shore": {
+        "beforePx": {
+          "x": 650.7555916727417,
+          "y": 359.3195001524356
+        },
+        "afterPx": {
+          "x": 650.3225596080047,
+          "y": 359.8650961498514
+        },
+        "driftPx": 0.6965570769769112,
+        "scaleRatio": 1.001131939291858,
+        "bearingDiffDeg": -0.9848309654448713
+      },
+      "waterfront_ref": {
+        "beforePx": {
+          "x": 561.032925515953,
+          "y": 348.3512242515054
+        },
+        "afterPx": {
+          "x": 560.2491912371598,
+          "y": 350.29135159594534
+        },
+        "driftPx": 2.0924467812584897,
+        "scaleRatio": 1.001131939291858,
+        "bearingDiffDeg": -0.9848309654448713
+      }
+    },
+    "transfers": {
+      "documentBytes": 300,
+      "appBytes": 900,
+      "localImageryBytes": 3000,
+      "externalBytes": 0,
+      "initialGlobeBytes": 4200,
+      "totalBytes": 4200,
+      "resourceCount": 250
+    },
+    "memory": {
+      "jsHeapBytes": 194355552,
+      "estimatedGpuTextureBytes": 87434387,
+      "estimatedGpuBufferBytes": 86820668,
+      "texturesCount": 47,
+      "geometriesCount": 773,
+      "unavailable": []
+    },
+    "resets": 0,
+    "visited": {
+      "globe": true,
+      "local": true
+    },
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+    "software": false,
+    "viewport": [
+      1366,
+      768
+    ],
+    "dpr": 1,
+    "renderRatio": 1,
+    "lodMode": "full",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+  }
+}

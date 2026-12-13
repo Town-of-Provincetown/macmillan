@@ -18,10 +18,13 @@ export interface NeighborhoodMeshChunk {
   id: string;
   name: string;
   mesh: THREE.Mesh;
+  proxyMesh: THREE.Mesh;
   buildings: BuildingRecord[];
   buildingVertRanges: BuildingVertRange[];
+  proxyVertRanges: BuildingVertRange[];
   triToBuildingIdx: Int32Array;
   baseColors: Float32Array;
+  proxyBaseColors: Float32Array;
   overridden: Uint8Array;
 }
 
@@ -45,6 +48,8 @@ export interface TownBuildingsController {
     options?: { shadeParts?: boolean }
   ) => void;
   resetBuildingColors: () => void;
+  setUseProxy: (useProxy: boolean) => void;
+  isUsingProxy: () => boolean;
 }
 
 interface NeighborhoodJson {
@@ -709,22 +714,170 @@ function buildNeighborhoodMesh(
   ud.inspKey = "townBuilding";
   ud.noExport = true;
 
+  const proxy = buildNeighborhoodProxyMesh(meta, buildings, mat);
+
   return {
     id: meta.id,
     name: meta.name,
     mesh,
+    proxyMesh: proxy.mesh,
     buildings,
     buildingVertRanges,
+    proxyVertRanges: proxy.vertRanges,
     triToBuildingIdx: new Int32Array(triToBldg),
     baseColors,
+    proxyBaseColors: proxy.baseColors,
     overridden: new Uint8Array(buildings.length),
   };
+}
+
+function buildNeighborhoodProxyMesh(
+  meta: { id: string; name: string },
+  buildings: BuildingRecord[],
+  mat: THREE.MeshStandardMaterial
+): {
+  mesh: THREE.Mesh;
+  vertRanges: BuildingVertRange[];
+  baseColors: Float32Array;
+} {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const vertRanges: BuildingVertRange[] = [];
+
+  const cFound = new THREE.Color();
+  const cWall = new THREE.Color();
+  const cRoof = new THREE.Color();
+
+  const pushTri = (
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    cx: number,
+    cy: number,
+    cz: number,
+    c: THREE.Color
+  ) => {
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    col.push(c.r, c.g, c.b, c.r, c.g, c.b, c.r, c.g, c.b);
+  };
+
+  for (let bIdx = 0; bIdx < buildings.length; bIdx++) {
+    const b = buildings[bIdx];
+    const outerRaw = cleanRing(b.ring);
+    if (outerRaw.length < 3) {
+      const vNow = pos.length / 3;
+      vertRanges.push({
+        buildingIdx: bIdx,
+        vStart: vNow,
+        vEnd: vNow,
+        wallVStart: vNow,
+        roofVStart: vNow,
+      });
+      continue;
+    }
+
+    const axes = computeBuildingAxes(outerRaw);
+    const p00: Pt2 = [
+      axes.uMin * axes.ux + axes.vMin * axes.vx,
+      axes.uMin * axes.uz + axes.vMin * axes.vz,
+    ];
+    const p10: Pt2 = [
+      axes.uMax * axes.ux + axes.vMin * axes.vx,
+      axes.uMax * axes.uz + axes.vMin * axes.vz,
+    ];
+    const p11: Pt2 = [
+      axes.uMax * axes.ux + axes.vMax * axes.vx,
+      axes.uMax * axes.uz + axes.vMax * axes.vz,
+    ];
+    const p01: Pt2 = [
+      axes.uMin * axes.ux + axes.vMax * axes.vx,
+      axes.uMin * axes.uz + axes.vMax * axes.vz,
+    ];
+    const boxRing: Pt2[] = [p00, p10, p11, p01];
+    if (signedArea2D(boxRing) < 0) boxRing.reverse();
+
+    const yBot = Math.min(b.groundMinFt, b.groundNavd88Ft) - 3.0;
+    const yEave = b.groundNavd88Ft + b.eaveFt;
+    const yRidge = b.groundNavd88Ft + b.ridgeFt;
+    const yTop =
+      b.roofType === "flat"
+        ? yRidge
+        : yEave + 0.5 * Math.max(0.5, yRidge - yEave);
+
+    const pal = pickBuildingPalette(b);
+    cFound.setHex(pal.foundationHex);
+    cWall.setHex(pal.wallHex);
+    cRoof.setHex(pal.roofHex);
+
+    const vStart = pos.length / 3;
+    const [a, bPt, cPt, dPt] = boxRing;
+
+    // Ensure +Y upward winding in XZ for top face, and opposite for bottom face
+    const ny =
+      (bPt[1] - a[1]) * (cPt[0] - a[0]) - (bPt[0] - a[0]) * (cPt[1] - a[1]);
+    const tB = ny >= 0 ? bPt : cPt;
+    const tC = ny >= 0 ? cPt : bPt;
+    const tD = ny >= 0 ? dPt : bPt;
+
+    // 1. Bottom cap (2 tris)
+    pushTri(a[0], yBot, a[1], tC[0], yBot, tC[1], tB[0], yBot, tB[1], cFound);
+    pushTri(a[0], yBot, a[1], tD[0], yBot, tD[1], tC[0], yBot, tC[1], cFound);
+
+    const wallVStart = pos.length / 3;
+
+    // 2. Four flat-massing side walls (8 tris)
+    for (let i = 0; i < 4; i++) {
+      const p0 = boxRing[i];
+      const p1 = boxRing[(i + 1) % 4];
+      pushTri(p0[0], yBot, p0[1], p1[0], yBot, p1[1], p1[0], yTop, p1[1], cWall);
+      pushTri(p0[0], yBot, p0[1], p1[0], yTop, p1[1], p0[0], yTop, p0[1], cWall);
+    }
+
+    const roofVStart = pos.length / 3;
+
+    // 3. Flat roof cap (2 tris)
+    pushTri(a[0], yTop, a[1], tB[0], yTop, tB[1], tC[0], yTop, tC[1], cRoof);
+    pushTri(a[0], yTop, a[1], tC[0], yTop, tC[1], tD[0], yTop, tD[1], cRoof);
+
+    const vEnd = pos.length / 3;
+    vertRanges.push({
+      buildingIdx: bIdx,
+      vStart,
+      vEnd,
+      wallVStart,
+      roofVStart,
+    });
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const baseColors = new Float32Array(col);
+  geo.setAttribute(
+    "color",
+    new THREE.BufferAttribute(new Float32Array(baseColors), 3)
+  );
+  geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = `town-buildings-proxy-${meta.id}`;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.layers.set(2);
+  mesh.visible = false;
+  (mesh.userData as ClickableUserData).noExport = true;
+
+  return { mesh, vertRanges, baseColors };
 }
 
 export async function buildTownBuildings(
   sceneCtx: SceneContext
 ): Promise<TownBuildingsController> {
-  const base = `${import.meta.env.BASE_URL}data/buildings/`;
+  const base = `${import.meta.env?.BASE_URL ?? "/"}data/buildings/`;
   const manifestRes = await fetch(`${base}manifest.json`);
   if (!manifestRes.ok) {
     throw new Error(`Failed to fetch buildings/manifest.json (${manifestRes.status})`);
@@ -778,11 +931,56 @@ export async function buildTownBuildings(
     }
   }
 
+  sceneCtx.camera?.layers?.enable(2);
+  sceneCtx.raycaster?.layers?.enable(1);
+
   sceneCtx.setupCsmObject(group);
   sceneCtx.computeBvhForObject(group);
+  for (const ch of chunks) {
+    group.add(ch.proxyMesh);
+  }
 
   const tmpCol = new THREE.Color();
   const hexCache = new Map<number, [number, number, number]>();
+
+  function writeRangeColor(
+    arr: Float32Array,
+    rng: BuildingVertRange,
+    r: number,
+    g: number,
+    bl: number,
+    shadeParts: boolean
+  ): void {
+    if (!shadeParts) {
+      for (let o = rng.vStart * 3, end = rng.vEnd * 3; o < end; o += 3) {
+        arr[o] = r;
+        arr[o + 1] = g;
+        arr[o + 2] = bl;
+      }
+    } else {
+      const rf = r * 0.72;
+      const gf = g * 0.72;
+      const bf = bl * 0.72;
+      for (let o = rng.vStart * 3, end = rng.wallVStart * 3; o < end; o += 3) {
+        arr[o] = rf;
+        arr[o + 1] = gf;
+        arr[o + 2] = bf;
+      }
+      for (let o = rng.wallVStart * 3, end = rng.roofVStart * 3; o < end; o += 3) {
+        arr[o] = r;
+        arr[o + 1] = g;
+        arr[o + 2] = bl;
+      }
+      const rr = r * 0.84;
+      const gr = g * 0.84;
+      const br = bl * 0.84;
+      for (let o = rng.roofVStart * 3, end = rng.vEnd * 3; o < end; o += 3) {
+        arr[o] = rr;
+        arr[o + 1] = gr;
+        arr[o + 2] = br;
+      }
+    }
+  }
 
   function setBuildingColors(
     colorFn: BuildingColorFn,
@@ -793,17 +991,31 @@ export async function buildTownBuildings(
       const attr = ch.mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
       const arr = attr.array as Float32Array;
       const baseArr = ch.baseColors;
-      const ovr = ch.overridden;
 
+      const proxyAttr = ch.proxyMesh.geometry.getAttribute(
+        "color"
+      ) as THREE.BufferAttribute;
+      const proxyArr = proxyAttr.array as Float32Array;
+      const proxyBaseArr = ch.proxyBaseColors;
+
+      const ovr = ch.overridden;
       const ranges = ch.buildingVertRanges;
+      const proxyRanges = ch.proxyVertRanges;
       const bldgs = ch.buildings;
+
       for (let i = 0; i < ranges.length; i++) {
         const rng = ranges[i];
+        const pRng = proxyRanges[i];
         const res = colorFn(bldgs[rng.buildingIdx]);
         if (res === null) {
           if (ovr[i] === 1) {
             for (let o = rng.vStart * 3, end = rng.vEnd * 3; o < end; o++) {
               arr[o] = baseArr[o];
+            }
+            if (pRng) {
+              for (let o = pRng.vStart * 3, end = pRng.vEnd * 3; o < end; o++) {
+                proxyArr[o] = proxyBaseArr[o];
+              }
             }
             ovr[i] = 0;
           }
@@ -830,37 +1042,13 @@ export async function buildTownBuildings(
           bl = res.b;
         }
 
-        if (!shadeParts) {
-          for (let o = rng.vStart * 3, end = rng.vEnd * 3; o < end; o += 3) {
-            arr[o] = r;
-            arr[o + 1] = g;
-            arr[o + 2] = bl;
-          }
-        } else {
-          const rf = r * 0.72;
-          const gf = g * 0.72;
-          const bf = bl * 0.72;
-          for (let o = rng.vStart * 3, end = rng.wallVStart * 3; o < end; o += 3) {
-            arr[o] = rf;
-            arr[o + 1] = gf;
-            arr[o + 2] = bf;
-          }
-          for (let o = rng.wallVStart * 3, end = rng.roofVStart * 3; o < end; o += 3) {
-            arr[o] = r;
-            arr[o + 1] = g;
-            arr[o + 2] = bl;
-          }
-          const rr = r * 0.84;
-          const gr = g * 0.84;
-          const br = bl * 0.84;
-          for (let o = rng.roofVStart * 3, end = rng.vEnd * 3; o < end; o += 3) {
-            arr[o] = rr;
-            arr[o + 1] = gr;
-            arr[o + 2] = br;
-          }
+        writeRangeColor(arr, rng, r, g, bl, shadeParts);
+        if (pRng) {
+          writeRangeColor(proxyArr, pRng, r, g, bl, shadeParts);
         }
       }
       attr.needsUpdate = true;
+      proxyAttr.needsUpdate = true;
     }
   }
 
@@ -868,8 +1056,26 @@ export async function buildTownBuildings(
     for (const ch of chunks) {
       const attr = ch.mesh.geometry.getAttribute("color") as THREE.BufferAttribute;
       (attr.array as Float32Array).set(ch.baseColors);
-      ch.overridden.fill(0);
       attr.needsUpdate = true;
+
+      const proxyAttr = ch.proxyMesh.geometry.getAttribute(
+        "color"
+      ) as THREE.BufferAttribute;
+      (proxyAttr.array as Float32Array).set(ch.proxyBaseColors);
+      proxyAttr.needsUpdate = true;
+
+      ch.overridden.fill(0);
+    }
+  }
+
+  let usingProxy = false;
+  function setUseProxy(next: boolean): void {
+    if (usingProxy === next) return;
+    usingProxy = next;
+    for (const ch of chunks) {
+      ch.mesh.layers.set(next ? 1 : 0);
+      ch.proxyMesh.visible = next;
+      if (next) ch.proxyMesh.layers.set(2);
     }
   }
 
@@ -899,5 +1105,7 @@ export async function buildTownBuildings(
     getBuildingFromHit,
     setBuildingColors,
     resetBuildingColors,
+    setUseProxy,
+    isUsingProxy: () => usingProxy,
   };
 }

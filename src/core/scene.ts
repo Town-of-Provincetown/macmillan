@@ -46,6 +46,20 @@ export const CAM_PRESETS: Record<string, CameraPreset> = {
   ...TOWN_CAM_PRESETS,
 };
 
+export const PLAN_PHI = 0.01;
+export const TILT_THRESHOLD_PHI = 0.25;
+export const HANDOFF_ENTER_RADIUS_FT = 14500;
+export const HANDOFF_MIN_RADIUS_FT = 5500;
+export const HANDOFF_EXIT_RADIUS_FT = 15500;
+export const REFERENCE_VIEWPORT_HEIGHT_PX = 768;
+
+export function normalizeGroundRadiusFt(
+  groundRadiusFt: number,
+  viewportHeight = typeof window !== "undefined" ? window.innerHeight : REFERENCE_VIEWPORT_HEIGHT_PX
+): number {
+  return groundRadiusFt * (REFERENCE_VIEWPORT_HEIGHT_PX / Math.max(1, viewportHeight));
+}
+
 export interface SunProxy {
   position: THREE.Vector3;
   targetPosition: THREE.Vector3;
@@ -78,6 +92,7 @@ export interface OrbitControlsState {
   resetNorth: () => void;
   togglePlanView: () => void;
   isInteracting: () => boolean;
+  getActivePointerCount: () => number;
 }
 
 export interface SceneContext {
@@ -99,6 +114,9 @@ export interface SceneContext {
   gpuRenderer: string;
   getPerfProfile: () => PerfProfile;
   setPerfProfile: (profile: PerfProfile, adaptive?: boolean) => void;
+  getQualityLevel?: () => number;
+  isAdaptiveQuality?: () => boolean;
+  isCameraMoving?: () => boolean;
   getRenderInfo: () => {
     width: number;
     height: number;
@@ -395,6 +413,13 @@ export function initScene(
   const panRightVec = new THREE.Vector3();
   const panFwdVec = new THREE.Vector3();
 
+  const OVERHEAD_BG = new THREE.Color(0x050c17);
+  const nominalBg = new THREE.Color(0x9bd0f5);
+  const lastWrittenBg = new THREE.Color(0x9bd0f5);
+  let nominalFogDensity = 0.000022;
+  let lastWrittenFogDensity = 0.000022;
+  let hasWrittenOverheadAtmos = false;
+
   const controls: OrbitControlsState = {
     target: new THREE.Vector3(...initPreset.target),
     radius: initPreset.radius,
@@ -412,18 +437,28 @@ export function initScene(
     },
     zoomBy(factor: number) {
       this.tRadius = Math.max(35, Math.min(36000, this.tRadius * factor));
-      if (factor > 1 && this.tRadius >= 19000) this.onZoomOut?.();
+      if (factor > 1) {
+        const normRadius = normalizeGroundRadiusFt(this.tRadius);
+        if (this.tPhi < TILT_THRESHOLD_PHI && normRadius >= HANDOFF_EXIT_RADIUS_FT) {
+          this.onZoomOut?.();
+        } else if (this.tPhi >= TILT_THRESHOLD_PHI && this.tRadius >= 19000) {
+          this.onZoomOut?.();
+        }
+      }
     },
     resetNorth() {
       this.tTheta = Math.round(this.tTheta / (Math.PI * 2)) * Math.PI * 2;
     },
     togglePlanView() {
-      if (this.tPhi < 0.25) {
+      if (this.tPhi < TILT_THRESHOLD_PHI) {
         this.tPhi = Math.max(0.45, Math.min(Math.PI * 0.45, last3dPhi));
       } else {
         last3dPhi = this.tPhi;
-        this.tPhi = 0.04;
+        this.tPhi = PLAN_PHI;
       }
+    },
+    getActivePointerCount() {
+      return activePointers.size;
     },
     isInteracting() {
       if (activePointers.size > 0) return true;
@@ -453,6 +488,13 @@ export function initScene(
       this.phi += (this.tPhi - this.phi) * k;
       this.radius += (this.tRadius - this.radius) * k;
       this.target.lerp(this.tTarget, k);
+
+      if (this.tPhi < TILT_THRESHOLD_PHI) {
+        this.tTarget.y = 0;
+      }
+      if (this.phi < TILT_THRESHOLD_PHI) {
+        this.target.y = 0;
+      }
 
       if (this.tPhi >= 0.3) {
         last3dPhi = this.tPhi;
@@ -513,17 +555,37 @@ export function initScene(
   }
 
   function overheadMap() {
-    return controls.tPhi < .1 && document.body.classList.contains("minimal-twin");
+    return controls.tPhi < 0.1 && document.body.classList.contains("minimal-twin");
   }
   function panFactor() {
-    return 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov/2)) / renderer.domElement.clientHeight;
+    const h = Math.max(1, renderer.domElement.clientHeight);
+    return (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / h;
   }
-  function applyGroundPan(dx: number, dy: number, factor = 0.0014): void {
-    const scale = controls.radius * factor;
-    panRightVec.set(Math.cos(controls.theta), 0, -Math.sin(controls.theta));
-    panFwdVec.set(-Math.sin(controls.theta), 0, -Math.cos(controls.theta));
+  function applyGroundPan(dx: number, dy: number, factor = 0.0014, useTargetScale = false): void {
+    const r = useTargetScale ? controls.tRadius : controls.radius;
+    const th = useTargetScale ? controls.tTheta : controls.theta;
+    const scale = r * factor;
+    panRightVec.set(Math.cos(th), 0, -Math.sin(th));
+    panFwdVec.set(-Math.sin(th), 0, -Math.cos(th));
     controls.tTarget.addScaledVector(panRightVec, -dx * scale);
     controls.tTarget.addScaledVector(panFwdVec, dy * scale);
+  }
+  function zoomAtScreenPoint(factor: number, clientX: number, clientY: number): void {
+    if (overheadMap()) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const prevRadius = controls.tRadius;
+      const nextRadius = Math.max(35, Math.min(36000, prevRadius * factor));
+      const offset = (nextRadius - prevRadius) * panFactor();
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      panRightVec.set(Math.cos(controls.tTheta), 0, -Math.sin(controls.tTheta));
+      panFwdVec.set(-Math.sin(controls.tTheta), 0, -Math.cos(controls.tTheta));
+      controls.tTarget.addScaledVector(panRightVec, -dx * offset);
+      controls.tTarget.addScaledVector(panFwdVec, dy * offset);
+    }
+    controls.zoomBy(factor);
   }
 
   renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -595,11 +657,13 @@ export function initScene(
       if (!isPan) {
         controls.tTheta -= dx * 0.0055;
         controls.tPhi = Math.max(
-          0.03,
+          PLAN_PHI,
           Math.min(Math.PI * 0.495, controls.tPhi - dy * 0.0055)
         );
+      } else if (overheadMap()) {
+        applyGroundPan(dx, dy, panFactor(), true);
       } else {
-        applyGroundPan(dx, dy, overheadMap() ? panFactor() : 0.0014);
+        applyGroundPan(dx, dy, 0.0014, false);
       }
     } else {
       const pair = getFirstTwoPointers();
@@ -611,10 +675,14 @@ export function initScene(
 
       if (prevPinchDist > 8 && dist > 8 && prevPinchMid) {
         const ratio = Math.max(0.7, Math.min(1.4, prevPinchDist / dist));
-        controls.zoomBy(ratio);
+        zoomAtScreenPoint(ratio, midX, midY);
         const mdx = midX - prevPinchMid.x;
         const mdy = midY - prevPinchMid.y;
-        applyGroundPan(mdx, mdy, overheadMap() ? panFactor() : 0.0015);
+        if (overheadMap()) {
+          applyGroundPan(mdx, mdy, panFactor(), true);
+        } else {
+          applyGroundPan(mdx, mdy, 0.0015, false);
+        }
       }
       prevPinchDist = dist;
       prevPinchMid = { x: midX, y: midY };
@@ -708,13 +776,8 @@ export function initScene(
     "wheel",
     (e) => {
       e.preventDefault();
-      const factor = Math.exp(THREE.MathUtils.clamp(e.deltaY * .0011,-1,1));
-      if (overheadMap()) {
-        const offset = (Math.max(35, Math.min(36000,controls.tRadius*factor))-controls.tRadius)*panFactor();
-        controls.tTarget.x -= (e.clientX - innerWidth/2)*offset;
-        controls.tTarget.z -= (e.clientY - innerHeight/2)*offset;
-      }
-      controls.zoomBy(factor);
+      const factor = Math.exp(THREE.MathUtils.clamp(e.deltaY * 0.0011, -1, 1));
+      zoomAtScreenPoint(factor, e.clientX, e.clientY);
     },
     { passive: false }
   );
@@ -755,12 +818,61 @@ export function initScene(
   const layers = createLayerRegistry();
   const drawHooks: Array<(pressure: number) => void> = [];
   let shadowFrame = 0;
+  const prevMotionCam = new THREE.Vector3(Number.NaN, 0, 0);
+  const prevMotionTarget = new THREE.Vector3(Number.NaN, 0, 0);
+  let prevMotionTheta = Number.NaN;
+  let prevMotionPhi = Number.NaN;
+  let lastMoving = false;
   scene.onBeforeRender = () => {
-    for (const callback of drawHooks) callback(governor.level);
-    if (adaptive && governor.sample(performance.now(), controls.isInteracting())) {
+    // Capture any external environment changes before applying overhead fog/backdrop blend
+    if (scene.background instanceof THREE.Color) {
+      if (!hasWrittenOverheadAtmos || !scene.background.equals(lastWrittenBg)) {
+        nominalBg.copy(scene.background);
+      }
+    }
+    if (scene.fog instanceof THREE.FogExp2) {
+      if (!hasWrittenOverheadAtmos || Math.abs(scene.fog.density - lastWrittenFogDensity) > 1e-8) {
+        nominalFogDensity = scene.fog.density;
+      }
+    }
+
+    const bgT = THREE.MathUtils.clamp(
+      (controls.phi - TILT_THRESHOLD_PHI) / (0.45 - TILT_THRESHOLD_PHI),
+      0,
+      1
+    );
+    const fogT = THREE.MathUtils.clamp((controls.phi - 0.15) / (0.45 - 0.15), 0, 1);
+    const skyDome = scene.getObjectByName("camera-sky-dome");
+    if (skyDome) {
+      skyDome.visible = controls.phi >= TILT_THRESHOLD_PHI;
+    }
+    if (scene.background instanceof THREE.Color) {
+      scene.background.copy(OVERHEAD_BG).lerp(nominalBg, bgT);
+      lastWrittenBg.copy(scene.background);
+    }
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.density = controls.phi < TILT_THRESHOLD_PHI ? 0 : nominalFogDensity * fogT;
+      lastWrittenFogDensity = scene.fog.density;
+    }
+    hasWrittenOverheadAtmos = true;
+
+    const camMoved =
+      !Number.isNaN(prevMotionCam.x) &&
+      (camera.position.distanceToSquared(prevMotionCam) > 1e-3 ||
+        controls.target.distanceToSquared(prevMotionTarget) > 1e-3 ||
+        Math.abs(controls.theta - prevMotionTheta) > 1e-5 ||
+        Math.abs(controls.phi - prevMotionPhi) > 1e-5);
+    prevMotionCam.copy(camera.position);
+    prevMotionTarget.copy(controls.target);
+    prevMotionTheta = controls.theta;
+    prevMotionPhi = controls.phi;
+    lastMoving = Boolean(controls.isInteracting() || camMoved);
+
+    if (adaptive && governor.sample(performance.now(), lastMoving)) {
       renderer.setPixelRatio(computeTargetPixelRatio(perfProfile));
       window.dispatchEvent(new Event("pier-quality"));
     }
+    for (const callback of drawHooks) callback(governor.level);
     renderer.shadowMap.autoUpdate = governor.level === 0;
     if (governor.level && ++shadowFrame % (1 << governor.level) === 0) {
       renderer.shadowMap.needsUpdate = true;
@@ -788,6 +900,9 @@ export function initScene(
     gpuRenderer,
     getPerfProfile: () => perfProfile,
     setPerfProfile,
+    getQualityLevel: () => governor.level,
+    isAdaptiveQuality: () => adaptive,
+    isCameraMoving: () => lastMoving,
     getRenderInfo: () => ({
       width: renderer.domElement.width,
       height: renderer.domElement.height,

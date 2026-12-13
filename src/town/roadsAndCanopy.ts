@@ -46,6 +46,9 @@ export interface RoadsAndCanopyController {
   setXrayMode: (enabled: boolean) => void;
   conformToTerrain: (terrain: TownTerrainController, dirtyBounds?: TerrainBounds[] | null) => void;
   getRoadFromHit: (obj: THREE.Object3D, faceIndex?: number | null) => RoadSegment | null;
+  setCanopyDistanceCullingEnabled: (enabled: boolean) => void;
+  setCanopyDistanceCulled: (culled: boolean | null) => void;
+  isCanopyDistanceCulled: () => boolean;
 }
 
 interface SegmentRibbonMeta {
@@ -829,7 +832,7 @@ export async function buildRoadsAndCanopy(
   if (evergreenCount > 0) canopyGroup.add(everIm);
   if (deciduousCount > 0) canopyGroup.add(decIm);
   sceneCtx.setupCsmObject(canopyGroup);
-  cullCanopy(sceneCtx, [trunkIm, everIm, decIm]);
+  const canopyCull = cullCanopy(sceneCtx, [trunkIm, everIm, decIm]);
 
   function getRoadFromHit(
     obj: THREE.Object3D,
@@ -1152,5 +1155,8 @@ export async function buildRoadsAndCanopy(
     setXrayMode,
     conformToTerrain,
     getRoadFromHit,
+    setCanopyDistanceCullingEnabled: canopyCull.setDistanceCullingEnabled,
+    setCanopyDistanceCulled: canopyCull.setDistanceCulled,
+    isCanopyDistanceCulled: canopyCull.isDistanceCulled,
   };
 }

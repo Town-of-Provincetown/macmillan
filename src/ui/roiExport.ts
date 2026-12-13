@@ -526,10 +526,12 @@ export function createRoiExporter(params: {
     ) => {
       container.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
+        // Traverse full-resolution visible meshes regardless of active LOD layer;
+        // skip render-only LOD batches/proxies marked userData.noExport.
         if (!mesh.isMesh || !isVisibleInTree(mesh)) return;
         if (mesh === pier.ccsBathyMesh) return;
         const ud = mesh.userData as ClickableUserData | undefined;
-        if (ud?.noExport && !opts.forceVertexColors) return;
+        if (ud?.noExport) return;
         pushMeshToBucket(mesh, bucketName, opts);
       });
     };
@@ -541,7 +543,7 @@ export function createRoiExporter(params: {
       });
     }
 
-    // 2. Town Buildings (3,282)
+    // 2. Town Buildings (3,282 — always export authoritative full-res ch.mesh regardless of LOD layer)
     if (isVisibleInTree(townBuildings.group)) {
       for (const ch of townBuildings.chunks) {
         if (!isVisibleInTree(ch.mesh)) continue;

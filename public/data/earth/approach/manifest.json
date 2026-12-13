@@ -1,0 +1,396 @@
+{
+  "version": "1",
+  "generatedAt": "2026-12-13T22:45:01.064Z",
+  "crs": "EPSG:2249",
+  "waterLevelNAVD88": 4.35,
+  "attribution": "Town of Provincetown Digital Twin · MassGIS 2023 Orthophotos · USGS 3DEP · NOAA CUDEM",
+  "levels": [
+    {
+      "id": "town_r0_c0",
+      "tier": "town",
+      "file": "earth/approach/town_r0_c0.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": -20000,
+        "xMax": -4000,
+        "zMin": -14000,
+        "zMax": -2000
+      },
+      "cornersLonLat": [
+        [
+          -70.25719030597544,
+          42.090213707404054
+        ],
+        [
+          -70.1982492715652,
+          42.08955881204257
+        ],
+        [
+          -70.19892361679766,
+          42.05663230344581
+        ],
+        [
+          -70.25783412685703,
+          42.0572868625127
+        ]
+      ],
+      "featherEdges": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "minZoom": 9,
+      "fadeStartZoom": 9.2,
+      "fadeEndZoom": 10.2,
+      "maxZoom": 12.5,
+      "bytes": 100272,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "town_r0_c1",
+      "tier": "town",
+      "file": "earth/approach/town_r0_c1.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": -4000,
+        "xMax": 12000,
+        "zMin": -14000,
+        "zMax": -2000
+      },
+      "cornersLonLat": [
+        [
+          -70.1982492715652,
+          42.08955881204257
+        ],
+        [
+          -70.1393094804103,
+          42.088873579951525
+        ],
+        [
+          -70.14001434806278,
+          42.05594742322465
+        ],
+        [
+          -70.19892361679766,
+          42.05663230344581
+        ]
+      ],
+      "featherEdges": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "minZoom": 9,
+      "fadeStartZoom": 9.2,
+      "fadeEndZoom": 10.2,
+      "maxZoom": 12.5,
+      "bytes": 132352,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "town_r1_c0",
+      "tier": "town",
+      "file": "earth/approach/town_r1_c0.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": -20000,
+        "xMax": -4000,
+        "zMin": -2000,
+        "zMax": 10000
+      },
+      "cornersLonLat": [
+        [
+          -70.25783412685703,
+          42.0572868625127
+        ],
+        [
+          -70.19892361679766,
+          42.05663230344581
+        ],
+        [
+          -70.19959726378454,
+          42.02370564862841
+        ],
+        [
+          -70.25847728108555,
+          42.02435987153369
+        ]
+      ],
+      "featherEdges": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "minZoom": 9,
+      "fadeStartZoom": 9.2,
+      "fadeEndZoom": 10.2,
+      "maxZoom": 12.5,
+      "bytes": 61150,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "town_r1_c1",
+      "tier": "town",
+      "file": "earth/approach/town_r1_c1.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": -4000,
+        "xMax": 12000,
+        "zMin": -2000,
+        "zMax": 10000
+      },
+      "cornersLonLat": [
+        [
+          -70.19892361679766,
+          42.05663230344581
+        ],
+        [
+          -70.14001434806278,
+          42.05594742322465
+        ],
+        [
+          -70.14071848588121,
+          42.02302112013802
+        ],
+        [
+          -70.19959726378454,
+          42.02370564862841
+        ]
+      ],
+      "featherEdges": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "minZoom": 9,
+      "fadeStartZoom": 9.2,
+      "fadeEndZoom": 10.2,
+      "maxZoom": 12.5,
+      "bytes": 59568,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "waterfront_r0_c0",
+      "tier": "waterfront",
+      "file": "earth/approach/waterfront_r0_c0.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": -4500,
+        "xMax": 0,
+        "zMin": -3375,
+        "zMax": 0
+      },
+      "cornersLonLat": [
+        [
+          -70.20068742770147,
+          42.06042605534698
+        ],
+        [
+          -70.18411807380134,
+          42.06023675278256
+        ],
+        [
+          -70.18430977503388,
+          42.05097617443471
+        ],
+        [
+          -70.20087671581724,
+          42.0511654496526
+        ]
+      ],
+      "featherEdges": [
+        true,
+        false,
+        false,
+        true
+      ],
+      "minZoom": 10.5,
+      "fadeStartZoom": 10.7,
+      "fadeEndZoom": 11.7,
+      "maxZoom": 14,
+      "bytes": 177682,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "waterfront_r0_c1",
+      "tier": "waterfront",
+      "file": "earth/approach/waterfront_r0_c1.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": 0,
+        "xMax": 4500,
+        "zMin": -3375,
+        "zMax": 0
+      },
+      "cornersLonLat": [
+        [
+          -70.18411807380134,
+          42.06023675278256
+        ],
+        [
+          -70.16754881922024,
+          42.06004505164497
+        ],
+        [
+          -70.16774293352611,
+          42.05078450099005
+        ],
+        [
+          -70.18430977503388,
+          42.05097617443471
+        ]
+      ],
+      "featherEdges": [
+        true,
+        true,
+        false,
+        false
+      ],
+      "minZoom": 10.5,
+      "fadeStartZoom": 10.7,
+      "fadeEndZoom": 11.7,
+      "maxZoom": 14,
+      "bytes": 99070,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "waterfront_r1_c0",
+      "tier": "waterfront",
+      "file": "earth/approach/waterfront_r1_c0.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": -4500,
+        "xMax": 0,
+        "zMin": 0,
+        "zMax": 3375
+      },
+      "cornersLonLat": [
+        [
+          -70.20087671581724,
+          42.0511654496526
+        ],
+        [
+          -70.18430977503388,
+          42.05097617443471
+        ],
+        [
+          -70.18450142042387,
+          42.041715584660736
+        ],
+        [
+          -70.2010659487931,
+          42.04190483253517
+        ]
+      ],
+      "featherEdges": [
+        false,
+        false,
+        true,
+        true
+      ],
+      "minZoom": 10.5,
+      "fadeStartZoom": 10.7,
+      "fadeEndZoom": 11.7,
+      "maxZoom": 14,
+      "bytes": 155140,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "waterfront_r1_c1",
+      "tier": "waterfront",
+      "file": "earth/approach/waterfront_r1_c1.webp",
+      "width": 1024,
+      "height": 768,
+      "townBounds": {
+        "xMin": 0,
+        "xMax": 4500,
+        "zMin": 0,
+        "zMax": 3375
+      },
+      "cornersLonLat": [
+        [
+          -70.18430977503388,
+          42.05097617443471
+        ],
+        [
+          -70.16774293352611,
+          42.05078450099005
+        ],
+        [
+          -70.16793699128687,
+          42.04152393890597
+        ],
+        [
+          -70.18450142042387,
+          42.041715584660736
+        ]
+      ],
+      "featherEdges": [
+        false,
+        true,
+        true,
+        false
+      ],
+      "minZoom": 10.5,
+      "fadeStartZoom": 10.7,
+      "fadeEndZoom": 11.7,
+      "maxZoom": 14,
+      "bytes": 23930,
+      "decodedBytes": 3145728
+    },
+    {
+      "id": "pier_r0_c0",
+      "tier": "pier",
+      "file": "earth/approach/pier_r0_c0.webp",
+      "width": 1024,
+      "height": 1024,
+      "townBounds": {
+        "xMin": -900,
+        "xMax": 1500,
+        "zMin": -800,
+        "zMax": 1600
+      },
+      "cornersLonLat": [
+        [
+          -70.18757783443289,
+          42.053209323735054
+        ],
+        [
+          -70.17874185755475,
+          42.05310764867122
+        ],
+        [
+          -70.17887872575548,
+          42.046522349999826
+        ],
+        [
+          -70.18771378761086,
+          42.04662401461851
+        ]
+      ],
+      "featherEdges": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "minZoom": 12,
+      "fadeStartZoom": 12.2,
+      "fadeEndZoom": 13.2,
+      "maxZoom": 16,
+      "bytes": 85142,
+      "decodedBytes": 4194304
+    }
+  ]
+}

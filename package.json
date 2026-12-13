@@ -11,6 +11,8 @@
     "verify:relay": "node scripts/verify_relay_and_pilot.mjs",
     "benchmark": "python scripts/benchmark.py",
     "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",
+    "build:approach": "node scripts/build_approach_imagery.mjs",
+    "verify:approach": "node scripts/verify_approach_imagery.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

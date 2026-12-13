@@ -77,3 +77,88 @@ The [request timeline and browser marks](bench/cloud-startup.json) are from a si
 | Optional tools ready | 27.536 s | 153.597 s |
 
 **The cloud run missed the five-second target.** The first submission happened earlier, while optional tools took much longer. Software rasterization competed with analysis and other work on the same host. The runs differ in render resolution and workload. They cannot establish a hardware speedup. Resource Timing recorded 2,020,804 bytes completed before first submission and 9,668,485 bytes across 119 resources by the report, excluding HTML navigation. The scorecard mark is initial computation time since navigation, not a slider measurement. Route, sustained FPS and memory statistics require the separate benchmark run.
+
+## Globe-to-town continuous zoom (#49–#53)
+
+**Physical 4 GB ChromeOS hardware validation remains pending.** All `#49`–`#53` measurements below were captured on **`macOS arm64`**, **Chrome `158.0.8127.108`**, **`ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)`** (`software: false`), `1366 × 768` touch viewport, `DPR 1`, Auto quality, `10 Mbps` / `50 ms` CDP throttling, and external `https://` tile servers blocked (`--abort-external`) so local transfer and frame costs are isolated. Desktop Apple Silicon Metal emulation does not represent a physical 4 GB Chromebook GPU or CPU thermal budget; physical device validation must still be run over `--cdp` on target ChromeOS hardware before public release.
+
+### Baseline (`#49`) vs Tuned (`#51/#52/#53`)
+
+- Baseline artifact: [`docs/bench/world-baseline.json`](bench/world-baseline.json) (`lodMode: "full"`, before `#50`/`#51`/`#52`/`#53`).
+- Tuned artifact: [`docs/bench/world-tuned.json`](bench/world-tuned.json) (`lodMode: "progressive"`, `#51/#52/#53`).
+
+| Metric (5 cold runs @ 10 Mbps / 50 ms) | `#49` Baseline (`world-baseline.json`) | `#51/#52/#53` Tuned (`world-tuned.json`) | Delta |
+| --- | ---: | ---: | ---: |
+| First interactive globe (median) | 2,665.2 ms | 907.8 ms | -65.9% |
+| First controllable local 3D (median) | 7,231.6 ms | 3,419.9 ms | -52.7% |
+| Settled view (median) | 8,686.9 ms | 4,610.8 ms | -46.9% |
+| Intentional fly/transition animation (median) | 3,314.0 ms | 2,084.9 ms | -37.1% |
+| Loading & transition stall excess (median) | 1,222.0 ms | 640.9 ms | -47.6% |
+| Initial globe transfer (median) | 2,307,468 B (2.20 MiB) | 786,306 B (0.75 MiB) | -65.9% |
+| Total route transfer (median) | 3,678,019 B (3.51 MiB) | 1,480,182 B (1.41 MiB) | -59.8% |
+| Local imagery transfer (median) | 1,145,319 B (1.09 MiB) | 840,732 B (0.80 MiB) | -26.6% |
+| Max landmark handoff drift (median) | 2.092 CSS px | 1.143 CSS px | -45.4% |
+| Overall median FPS / p95 interval | 59.5 FPS / 33.9 ms | 59.9 FPS / 37.7 ms | — |
+| `local_zoom` median FPS / p95 interval | 30.5 FPS / 59.8 ms | 55.2 FPS / 40.5 ms | +81% FPS / -32.3% p95 |
+| `local_zoom` median draw calls / triangles | 587 / 1,178,730 | 536 / 843,904 | -51 calls / -28.4% tris |
+| `reverse` median draw calls / triangles | 743 / 1,440,276 | 463 / 1,365,942 | -280 calls / -5.2% tris |
+| WebGL context resets | 0 | 0 | 0 |
+
+Warm cached run (`world-tuned.json`): `firstInteractiveGlobe = 910.9 ms`, `firstControllableLocal = 3,415.5 ms`, `settledView = 4,611.9 ms`, `59.9 FPS` median, `36.8 ms` p95 interval, `0` resets. (Local `vite preview` serves `no-cache` headers on localhost, so warm transfer totals reflect revalidation/local fetch timing rather than CDN immutable caching.)
+
+### Sustained multi-cycle validation (6 globe-to-town-to-globe cycles)
+
+Running 6 consecutive globe → MacMillan Pier → zoom/pan → distant globe cycles (`22.52 s` continuous session, `terrain.releaseFarTiles()` active at `radius > 25,000 ft`):
+
+- **Early vs late frames**: `early` (`265` frames) `60.2 FPS`, `49.8 ms` p95 interval, `147.4 ms` longest stall, `616` calls, `837,888` tris; `late` (`265` frames) `59.9 FPS`, `35.4 ms` p95 interval, `72.9 ms` longest stall, `611` calls, `837,888` tris.
+- **GPU resource retention across cycles 1 → 6**:
+  - At distant globe (`radius > 25,000 ft`): `lod2Loaded = 0` on every cycle (`retainedElevTiles = 28`, preserving CPU `elevFt` height grids for `sampleElevationNAVD88`, flood calculations, and avoiding redundant `conformToTerrain` re-runs), `retainedDeltaGlobe`: `texturesCount: 0` (`34 → 34`), `geometriesCount: 0`, `estimatedGpuTextureBytes: 0`, `estimatedGpuBufferBytes: 0`, `jsHeapBytes: -26,674,194`.
+  - In local 3D view: `retainedDeltaLocal`: `texturesCount: +3` (`39 → 42`), `geometriesCount: +5`, `estimatedGpuTextureBytes: 0`, `estimatedGpuBufferBytes: 0`, `jsHeapBytes: +2,739,893`.
+- **WebGL resets**: `0`.
+- **Offline / missing-tile edge cases** (`--offline`): blocking `earth/approach/*` (404) and external tile servers keeps the globe interactive and transitions cleanly to 3D with zero uncaught errors; a 404 on a streaming `lod2` terrain tile stays non-fatal and recovers (`lod0Loaded: 1, lod1Loaded: 12, lod2Loaded: 15`).
+
+### Measured vs estimated memory separation
+
+`window.__WORLD_BENCH__.report().memory` strictly separates browser-measured counters from geometry/texture estimates:
+
+- **Measured counters**: `jsHeapBytes` (`performance.memory.usedJSHeapSize`, `214,433,410 B` cold median on Chrome 158; reported `null` and listed in `unavailable` on non-Chromium browsers), `texturesCount` (`renderer.info.memory.textures`, `46` cold median), `geometriesCount` (`renderer.info.memory.geometries`, `719` cold median), and ResourceTiming `transferSize` split into `documentBytes`, `appBytes`, `localImageryBytes`, and `externalBytes`.
+- **Estimated counters**: `estimatedGpuTextureBytes` (`93,725,843 B` cold median: `Σ width * height * 4 * (mipmaps ? 1.333 : 1)` across Three.js textures, CSM shadow render targets, and active MapLibre approach/region canvases) and `estimatedGpuBufferBytes` (`92,487,700 B` cold median: `Σ attribute/index/instance buffer byteLength`).
+- **Explicitly unavailable**: Hardware WebGL VRAM allocation and driver-internal surface pool sizes are not exposed by WebGL2; `unavailable` lists any runtime counter absent on the host (`[]` in Chrome 158 when 3D scene is attached; includes `"jsHeapBytes"` when `performance.memory` is absent).
+
+### `#48` Recommendation on `#52` Progressive 3D Detail
+
+**Recommendation: Adopt `?lod=progressive` as the default for globe-to-town exploration**, keeping `?lod=full` as the deterministic A/B baseline flag.
+
+Verified via `node --experimental-strip-types scripts/verify_lod.mjs --browser` (Chrome `158.0.8127.108`, `1366 × 768`, `DPR 1`):
+
+| Altitude | `?lod=full` (calls / tris) | `?lod=progressive` (calls / tris) | Savings |
+| --- | ---: | ---: | ---: |
+| `13,000 ft` | 748 / 1,883,250 | 471 / 1,591,038 | -277 calls / -292,212 tris (-15.5%) |
+| `10,000 ft` | 737 / 1,717,218 | 460 / 1,488,976 | -277 calls / -228,242 tris (-13.3%) |
+| `6,000 ft` | 726 / 1,380,372 | 452 / 1,365,332 | -274 calls / -15,040 tris (-1.1%) |
+| `2,500 ft` | 690 / 1,093,394 | 690 / 1,093,394 | 0 / 0 (full detail restored) |
+
+- **Invariance**: Authoritative meshes stay on pick layer `1` and remain full-res for exports (`userData.noExport = true` on proxies). Verified identical building picking (`308006_866051` / `"1 Commercial St"`), pier picking (`thead` / `pierSupport`), tide float heights (`ferryBargeY = 14.45`), Ryder Street flood counts (`352→255`, `1,051→859`, `1,080→1,080` and `$878,131,780 → $618,294,780`), and ROI GLB/OBJ exports (`center` GLB `6,057,124 B` / `73,049` tris; `pier` GLB `6,374,564 B` / `87,159` tris) at `13,000 ft` and `2,500 ft`.
+
+### Direct-to-pier `#25` / `#26` separation & repeat commands
+
+Direct-to-pier routes (`?benchmark=1&mode=desktop|board`) remain separate from `?worldBenchmark=1`: on the tuned build (`scripts/benchmark.py --smoke`, `macOS arm64` Apple M4 Max Metal, `1366 × 768`, `DPR 1`), direct-to-pier reached `controllablePier` in `1,282.4 ms`, `optionalReady` in `5,576.3 ms`, `scorecard` slider updates in `4.2–14.8 ms`, and `5,650,035 B` total transfer.
+
+```sh
+# Fast unit/contract suites (Node 22.18+ / 26)
+npm run verify:coords
+npm run verify:relay
+npm run verify:view
+node --experimental-strip-types scripts/verify_arrival.mjs
+npm run verify:approach
+node --experimental-strip-types scripts/verify_lod.mjs
+node scripts/verify_performance.mjs
+
+# Browser verification & benchmarks (against `npm run preview` on port 4173)
+python scripts/verify_world.py --url http://127.0.0.1:4173/ --executable "$CHROME"
+python scripts/verify_meeting.py http://127.0.0.1:4173/ --chromium "$CHROME"
+python scripts/verify_public.py --url http://127.0.0.1:4173/ --executable "$CHROME"
+node --experimental-strip-types scripts/verify_lod.mjs --browser
+python scripts/benchmark.py --smoke --url http://127.0.0.1:4173/ --executable "$CHROME" --out /tmp/pier-smoke.json
+python scripts/benchmark_world.py --url http://127.0.0.1:4173/ --executable "$CHROME" --runs 5 --lod progressive --sustained-cycles 6 --offline --abort-external --no-swiftshader --out docs/bench/world-tuned.json
+```

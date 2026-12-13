@@ -19,6 +19,13 @@ export function startup() {
   let queuedButton: HTMLElement | undefined;
   let tide: number | undefined;
   let scene: SceneContext | undefined;
+  let suppressed = false;
+  function applySuppression() {
+    tray.hidden = suppressed;
+    tray.style.display = suppressed ? "none" : "";
+    if (suppressed) tray.setAttribute("aria-hidden", "true");
+    else tray.removeAttribute("aria-hidden");
+  }
   const query = new URLSearchParams(location.search);
   if (["asset","view","relay","benchmark","mode"].some(k => query.has(k))) demand();
   try {
@@ -65,6 +72,11 @@ export function startup() {
   }
   return {
     load,
+    setSuppressed(next: boolean) {
+      if (suppressed === next) return;
+      suppressed = next;
+      applySuppression();
+    },
     async wait(ctx: SceneContext, loadTown = false) {
       if (loadTown) demand();
       scene = ctx;

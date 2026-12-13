@@ -30,7 +30,8 @@ async function getManifest(): Promise<Pack> {
   const pack: Pack = await r.json();
   if (!pack.files.some(file => file.path === "index.html") ||
       !pack.files.every(file => /^(index\.html|(assets|data)\/[\w./-]+)$/.test(file.path) &&
-        !file.path.includes("..") && /^[a-f0-9]{64}$/.test(file.sha256))) {
+        !file.path.includes("..") && /^[a-f0-9]{64}$/.test(file.sha256) &&
+        Number.isFinite(file.bytes) && file.bytes >= 0)) {
     throw Error("Invalid meeting manifest.");
   }
   return pack;
@@ -61,8 +62,9 @@ async function prepare(pack: Pack, cancel: AbortController, progress: (bytes: nu
           Array.from(hash, n => n.toString(16).padStart(2, "0")).join("") !== file.sha256) {
         throw Error("File changed during download. Check for updates.");
       }
+      const fallbackType = file.path.endsWith(".webp") ? "image/webp" : "application/octet-stream";
       await cache.put(url, new Response(body, { headers: {
-        "Content-Type": r.headers.get("Content-Type") || "application/octet-stream",
+        "Content-Type": r.headers.get("Content-Type") || fallbackType,
       } }));
       progress(loaded += file.bytes);
     }
@@ -93,7 +95,7 @@ export function addPackControls(parent: HTMLElement) {
   const details = document.createElement("details");
   details.id = "meeting-pack";
   details.innerHTML = `<summary>Offline meeting copy</summary>
-    <p>Globe, Ryder dune, flood exercise, 2D map, harbor replays and shoreline history. Other 3D projects and probability layers require a connection.</p>
+    <p>Globe, approach imagery, Ryder dune, flood exercise, 2D map, harbor replays and shoreline history. Other 3D projects and probability layers require a connection.</p>
     <p class="saved"></p><p role="status"></p>
     <button class="install" disabled>Prepare</button> <button class="remove" disabled>Remove</button>`;
   parent.append(details);

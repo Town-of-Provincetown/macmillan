@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { NAVD88_IN_MLW } from "../core/coords";
-import type { SceneContext } from "../core/scene";
+import { TILT_THRESHOLD_PHI, type SceneContext } from "../core/scene";
 
 export type TerrainLodId = "lod0" | "lod1" | "lod2";
 
@@ -109,11 +109,14 @@ export interface TownTerrainController {
   getRaycastTargets: () => THREE.Object3D[];
   isTerrainMesh: (obj: THREE.Object3D) => boolean;
   update: (cameraPos: THREE.Vector3, targetPos: THREE.Vector3) => void;
+  releaseFarTiles: () => number;
+  setTransitionActive?: (active: boolean) => void;
   getStats: () => {
     lod0Loaded: number;
     lod1Loaded: number;
     lod2Loaded: number;
     visibleTiles: number;
+    retainedElevTiles?: number;
   };
 }
 
@@ -323,7 +326,7 @@ export async function initTownTerrain(
     isSoftwareRenderer?: boolean;
   }
 ): Promise<TownTerrainController> {
-  const baseUrl = `${import.meta.env.BASE_URL}data/terrain/`;
+  const baseUrl = `${import.meta.env?.BASE_URL ?? "/"}data/terrain/`;
   const manifestRes = await fetch(`${baseUrl}manifest.json`);
   if (!manifestRes.ok) {
     throw new Error(`Failed to fetch terrain manifest.json (${manifestRes.status})`);
@@ -364,6 +367,7 @@ export async function initTownTerrain(
 
   const prevVisibleByTileId = new Map<string, boolean>();
   const newlyLoadedIds = new Set<string>();
+  const conformedTileIds = new Set<string>();
   const surfaceChangeListeners = new Set<(dirtyBounds: TerrainBounds[] | null) => void>();
   let pendingDirtyBounds: TerrainBounds[] = [];
   let dirtyFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -435,8 +439,13 @@ export async function initTownTerrain(
     return undefined;
   }
 
-  function fetchHeightmap(relPath: string, nx: number, nz: number): Promise<Float32Array> {
-    return fetch(`${baseUrl}${relPath}`)
+  function fetchHeightmap(
+    relPath: string,
+    nx: number,
+    nz: number,
+    signal?: AbortSignal
+  ): Promise<Float32Array> {
+    return fetch(`${baseUrl}${relPath}`, signal ? { signal } : undefined)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status} loading ${relPath}`);
         return res.arrayBuffer();
@@ -453,20 +462,68 @@ export async function initTownTerrain(
       });
   }
 
-  function loadTexture(relPath: string): Promise<THREE.Texture> {
+  function applyTexDefaults(tex: THREE.Texture): THREE.Texture {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = true;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = maxAniso;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  async function loadTexture(relPath: string, signal?: AbortSignal): Promise<THREE.Texture> {
+    const url = `${baseUrl}${relPath}`;
+    if (
+      signal &&
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function" &&
+      typeof fetch === "function"
+    ) {
+      const res = await fetch(url, { signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status} loading ${relPath}`);
+      if (typeof res.blob === "function") {
+        const blob = await res.blob();
+        if (signal.aborted) {
+          throw new DOMException("Aborted", "AbortError");
+        }
+        const objUrl = URL.createObjectURL(blob);
+        return new Promise((resolve, reject) => {
+          texLoader.load(
+            objUrl,
+            (tex) => {
+              URL.revokeObjectURL(objUrl);
+              if (signal.aborted) {
+                tex.dispose();
+                reject(new DOMException("Aborted", "AbortError"));
+                return;
+              }
+              resolve(applyTexDefaults(tex));
+            },
+            undefined,
+            (err) => {
+              URL.revokeObjectURL(objUrl);
+              reject(err);
+            }
+          );
+        });
+      }
+    }
+    if (signal?.aborted) {
+      return Promise.reject(new DOMException("Aborted", "AbortError"));
+    }
     return new Promise((resolve, reject) => {
       texLoader.load(
-        `${baseUrl}${relPath}`,
+        url,
         (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.flipY = true;
-          tex.wrapS = THREE.ClampToEdgeWrapping;
-          tex.wrapT = THREE.ClampToEdgeWrapping;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          tex.magFilter = THREE.LinearFilter;
-          tex.anisotropy = maxAniso;
-          tex.needsUpdate = true;
-          resolve(tex);
+          if (signal?.aborted) {
+            tex.dispose();
+            reject(new DOMException("Aborted", "AbortError"));
+            return;
+          }
+          resolve(applyTexDefaults(tex));
         },
         undefined,
         (err) => reject(err)
@@ -667,19 +724,28 @@ export async function initTownTerrain(
       oldGeo.disposeBoundsTree?.();
       oldGeo.dispose();
     } else {
-      const mat = new THREE.MeshStandardMaterial({
-        map: tile.orthoTex,
-        roughness: 0.92,
-        metalness: 0.02,
-        transparent: xrayModeActive,
-        opacity: xrayModeActive ? 0.44 : 1.0,
-        depthWrite: !xrayModeActive,
-        polygonOffset: tile.lod !== "lod2",
-        polygonOffsetFactor: tile.lod === "lod0" ? 2 : tile.lod === "lod1" ? 1 : 0,
-        polygonOffsetUnits: tile.lod === "lod0" ? 2 : tile.lod === "lod1" ? 1 : 0,
-      });
-      sceneCtx.setupCsmMaterial(mat);
-      tile.orthoMat = mat;
+      let mat = tile.orthoMat;
+      if (mat) {
+        mat.map = tile.orthoTex;
+        mat.transparent = xrayModeActive;
+        mat.opacity = xrayModeActive ? 0.44 : 1.0;
+        mat.depthWrite = !xrayModeActive;
+        mat.needsUpdate = true;
+      } else {
+        mat = new THREE.MeshStandardMaterial({
+          map: tile.orthoTex,
+          roughness: 0.92,
+          metalness: 0.02,
+          transparent: xrayModeActive,
+          opacity: xrayModeActive ? 0.44 : 1.0,
+          depthWrite: !xrayModeActive,
+          polygonOffset: tile.lod !== "lod2",
+          polygonOffsetFactor: tile.lod === "lod0" ? 2 : tile.lod === "lod1" ? 1 : 0,
+          polygonOffsetUnits: tile.lod === "lod0" ? 2 : tile.lod === "lod1" ? 1 : 0,
+        });
+        sceneCtx.setupCsmMaterial(mat);
+        tile.orthoMat = mat;
+      }
 
       const mesh = new THREE.Mesh(geo, bathyModeActive ? bathyMat : mat);
       mesh.name = `terrain-${tile.id}`;
@@ -696,7 +762,10 @@ export async function initTownTerrain(
     }
   }
 
-  function syncVisibilityAndMasks(cameraPos: THREE.Vector3): void {
+  function syncVisibilityAndMasks(
+    cameraPos: THREE.Vector3,
+    skipSurfaceNotify = false
+  ): void {
     const lod2ShowDist = options.isSoftwareRenderer ? 12000 : 18500;
     const lod2HideDist = options.isSoftwareRenderer ? 15000 : 22500;
 
@@ -757,8 +826,13 @@ export async function initTownTerrain(
       for (const t of tilesByLod[lod]) {
         const prevVis = prevVisibleByTileId.get(t.id) ?? false;
         const isNew = newlyLoadedIds.has(t.id);
-        if (t.visible !== prevVis || (t.visible && isNew)) {
+        const alreadyConformed = conformedTileIds.has(t.id);
+        if (
+          !skipSurfaceNotify &&
+          ((t.visible && isNew) || (t.visible !== prevVis && !alreadyConformed))
+        ) {
           changedBounds.push(t.meta.bounds);
+          if (t.visible) conformedTileIds.add(t.id);
         }
         prevVisibleByTileId.set(t.id, t.visible);
       }
@@ -768,54 +842,91 @@ export async function initTownTerrain(
   }
 
   const failedTiles = new Set<TerrainTileState>();
-  const retry = document.createElement("button");
-  retry.className = "mini-btn";
-  retry.hidden = true;
-  retry.textContent = "Terrain incomplete · Retry";
-  document.getElementById("explore-tools")?.append(retry);
-  retry.onclick = () => {
+  const inflightAborts = new Map<string, AbortController>();
+  const retry =
+    typeof document !== "undefined" && typeof document.createElement === "function"
+      ? document.createElement("button")
+      : null;
+  if (retry) {
+    retry.className = "mini-btn";
     retry.hidden = true;
-    for (const tile of failedTiles) {
-      if (tile.lod === "lod0") void loadTile(tile).then(() => { needsVisibilitySync = true; });
-    }
-    failedTiles.clear();
-    pumpStreamQueue();
-  };
+    retry.textContent = "Terrain incomplete · Retry";
+    document.getElementById("explore-tools")?.append(retry);
+    retry.onclick = () => {
+      retry.hidden = true;
+      for (const tile of failedTiles) {
+        if (tile.lod === "lod0") void loadTile(tile).then(() => { needsVisibilitySync = true; });
+      }
+      failedTiles.clear();
+      pumpStreamQueue();
+    };
+  }
 
   async function loadTile(tile: TerrainTileState): Promise<void> {
     if (tile.loaded || tile.loading) return;
     tile.loading = true;
+    const ac = new AbortController();
+    inflightAborts.set(tile.id, ac);
+    const hadElev = tile.elevFt !== null;
     try {
       const [elevFt, orthoTex] = await Promise.all([
-        fetchHeightmap(tile.meta.heightmap, tile.lodMeta.nx, tile.lodMeta.nz),
-        loadTexture(tile.meta.texture),
+        hadElev
+          ? Promise.resolve(tile.elevFt!)
+          : fetchHeightmap(tile.meta.heightmap, tile.lodMeta.nx, tile.lodMeta.nz, ac.signal),
+        loadTexture(tile.meta.texture, ac.signal),
       ]);
-      tile.elevFt = elevFt;
-      tile.topNormals = computeGridTopNormals(
-        elevFt,
-        tile.lodMeta.nx,
-        tile.lodMeta.nz,
-        tile.lodMeta.dx,
-        tile.lodMeta.dz
-      );
-      tile.topBathyColors = computeTileBathyColors(elevFt);
+      if (ac.signal.aborted) {
+        orthoTex.dispose();
+        return;
+      }
+      if (!hadElev) {
+        tile.elevFt = elevFt;
+        tile.topNormals = computeGridTopNormals(
+          elevFt,
+          tile.lodMeta.nx,
+          tile.lodMeta.nz,
+          tile.lodMeta.dx,
+          tile.lodMeta.dz
+        );
+        tile.topBathyColors = computeTileBathyColors(elevFt);
+        newlyLoadedIds.add(tile.id);
+      } else {
+        if (!tile.topNormals) {
+          tile.topNormals = computeGridTopNormals(
+            elevFt,
+            tile.lodMeta.nx,
+            tile.lodMeta.nz,
+            tile.lodMeta.dx,
+            tile.lodMeta.dz
+          );
+        }
+        if (!tile.topBathyColors) {
+          tile.topBathyColors = computeTileBathyColors(elevFt);
+        }
+      }
       tile.orthoTex = orthoTex;
       tile.loaded = true;
       tile.visible = true;
-      newlyLoadedIds.add(tile.id);
 
       rebuildTileGeometry(tile, []);
-      options.onTileLoaded?.({
-        lod: tile.lod,
-        meta: tile.meta,
-        lodMeta: tile.lodMeta,
-        elevFt,
-      });
+      if (!hadElev) {
+        options.onTileLoaded?.({
+          lod: tile.lod,
+          meta: tile.meta,
+          lodMeta: tile.lodMeta,
+          elevFt,
+        });
+      }
     } catch (err) {
-      failedTiles.add(tile);
-      retry.hidden = false;
-      console.warn(`Terrain tile ${tile.id} failed to load:`, err);
+      if (!ac.signal.aborted && !(err instanceof DOMException && err.name === "AbortError")) {
+        failedTiles.add(tile);
+        if (retry) retry.hidden = false;
+        console.warn(`Terrain tile ${tile.id} failed to load:`, err);
+      }
     } finally {
+      if (inflightAborts.get(tile.id) === ac) {
+        inflightAborts.delete(tile.id);
+      }
       tile.loading = false;
     }
   }
@@ -824,33 +935,137 @@ export async function initTownTerrain(
   await Promise.all(tilesByLod.lod0.map((t) => loadTile(t)));
   syncVisibilityAndMasks(sceneCtx.camera.position);
 
-  // Stream LOD2 + LOD1 tiles smoothly in background, prioritized by distance to camera target
-  const MAX_CONCURRENT = 4;
+  // Stream LOD2 + LOD1 tiles smoothly in background, prioritized by visibility and distance
+  const BASE_MAX_CONCURRENT = 4;
+  const TRANSITION_MAX_CONCURRENT = 2;
   let activeFetches = 0;
+  let transitionOverride: boolean | null = null;
   let lastTargetX = sceneCtx.controls.tTarget.x;
   let lastTargetZ = sceneCtx.controls.tTarget.z;
+  const lastCamPos = sceneCtx.camera.position.clone();
+  let lastStreamRadius = sceneCtx.controls.radius ?? lastCamPos.length();
   let needsVisibilitySync = false;
 
   let fullStream = false;
   let nextView: TerrainTileState | undefined;
+
+  function isTransitionActive(): boolean {
+    if (transitionOverride !== null) return transitionOverride;
+    if (!fullStream) return true;
+    const worldEl =
+      typeof document !== "undefined" && typeof document.getElementById === "function"
+        ? document.getElementById("world-map")
+        : null;
+    if (worldEl && worldEl.style?.visibility !== "hidden") {
+      const op = parseFloat(worldEl.style?.opacity || "1");
+      if (op > 0.01 && op < 0.999) return true;
+      if (document.body?.classList?.contains("world-globe-ui")) return true;
+    }
+    const ctrl = sceneCtx.controls;
+    if (ctrl && ctrl.phi < TILT_THRESHOLD_PHI && ctrl.radius > 5000 && ctrl.radius <= 16000) {
+      return true;
+    }
+    return false;
+  }
+
+  function releaseFarTiles(): number {
+    // Abort any in-flight LOD2 loads when returning to distant globe
+    for (const t of tilesByLod.lod2) {
+      const ac = inflightAborts.get(t.id);
+      if (ac) ac.abort();
+    }
+    let released = 0;
+    for (const t of tilesByLod.lod2) {
+      if (!t.loaded && !t.mesh && !t.orthoTex) continue;
+      if (t.orthoTex) {
+        t.orthoTex.dispose();
+        t.orthoTex = null;
+      }
+      if (t.orthoMat) {
+        t.orthoMat.map = null;
+        t.orthoMat.needsUpdate = true;
+      }
+      if (t.mesh) {
+        t.mesh.geometry.disposeBoundsTree?.();
+        t.mesh.geometry.dispose();
+        terrainGroup.remove(t.mesh);
+        terrainMeshes.delete(t.mesh);
+        t.mesh = null;
+      }
+      t.loaded = false;
+      t.visible = false;
+      t.lastMaskSignature = "";
+      prevVisibleByTileId.set(t.id, false);
+      // Retain t.elevFt (and topNormals/topBathyColors) so CPU elevation & flood queries stay intact.
+      released++;
+    }
+    if (released > 0) {
+      syncVisibilityAndMasks(lastCamPos, true);
+    }
+    return released;
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("ptown-far-globe", () => {
+      releaseFarTiles();
+    });
+  }
+
   function pumpStreamQueue(): void {
-    if (activeFetches >= MAX_CONCURRENT) return;
+    const maxConcurrent = isTransitionActive()
+      ? TRANSITION_MAX_CONCURRENT
+      : BASE_MAX_CONCURRENT;
+    const camRadius =
+      sceneCtx.controls?.radius ??
+      Math.hypot(lastCamPos.x - lastTargetX, lastCamPos.y, lastCamPos.z - lastTargetZ);
+    const zoomingOut = (sceneCtx.controls?.tRadius ?? camRadius) > camRadius + 50;
+    const lod2HideDist = options.isSoftwareRenderer ? 15000 : 22500;
+    const lod2LoadCutoff = lod2HideDist * (zoomingOut ? 1.0 : 1.2);
+
+    // Cancel stale in-flight LOD2 loads outside active view on reversal or far zoom-out
+    for (const t of tilesByLod.lod2) {
+      const ac = inflightAborts.get(t.id);
+      if (!ac) continue;
+      const d = Math.sqrt(distSqToBounds(lastTargetX, lastTargetZ, t.meta.bounds));
+      const camDist = Math.sqrt(distSqToBounds(lastCamPos.x, lastCamPos.z, t.meta.bounds));
+      const effD = Math.hypot(camDist, Math.max(0, lastCamPos.y - 100));
+      if (
+        camRadius > 25000 ||
+        (zoomingOut && effD > lod2HideDist) ||
+        (!fullStream && d > 1200 && nextView !== t)
+      ) {
+        ac.abort();
+      }
+    }
+
+    if (activeFetches >= maxConcurrent) return;
     const pending: Array<{ tile: TerrainTileState; score: number }> = [];
     for (const lod of ["lod2", "lod1"] as TerrainLodId[]) {
       for (const t of tilesByLod[lod]) {
         if (!t.loaded && !t.loading && !failedTiles.has(t)) {
           const d = Math.sqrt(distSqToBounds(lastTargetX, lastTargetZ, t.meta.bounds));
           if (!fullStream && d > 1200 && nextView !== t) continue;
-          // Slightly prefer LOD2 near target so harbor & pier waterfront pop in sharp immediately
-          const lodBias = lod === "lod2" ? 0 : 900;
-          pending.push({ tile: t, score: nextView === t ? -1 : d + lodBias });
+          const camDist = Math.sqrt(distSqToBounds(lastCamPos.x, lastCamPos.z, t.meta.bounds));
+          const effD = Math.hypot(camDist, Math.max(0, lastCamPos.y - 100));
+          if (lod === "lod2" && (camRadius > 25000 || effD > lod2LoadCutoff)) {
+            continue;
+          }
+          // Prioritize visible tiles at target (d === 0) + active/next-likely level
+          const preferLod1 = zoomingOut || effD > lod2HideDist;
+          const lodBias =
+            lod === "lod2" ? (preferLod1 ? 1200 : 0) : preferLod1 ? 0 : 900;
+          const visBonus = d === 0 ? -500 : 0;
+          pending.push({
+            tile: t,
+            score: nextView === t ? -1000 : d + lodBias + visBonus,
+          });
         }
       }
     }
     if (!pending.length) return;
     pending.sort((a, b) => a.score - b.score);
 
-    while (activeFetches < MAX_CONCURRENT && pending.length > 0) {
+    while (activeFetches < maxConcurrent && pending.length > 0) {
       const next = pending.shift()!;
       activeFetches++;
       void loadTile(next.tile).then(() => {
@@ -866,7 +1081,7 @@ export async function initTownTerrain(
   function sampleElevationNAVD88(x: number, z: number): number | null {
     for (const lod of ["lod2", "lod1", "lod0"] as TerrainLodId[]) {
       const t = findTileAt(lod, x, z);
-      if (!t || !t.loaded || !t.elevFt) continue;
+      if (!t || !t.elevFt) continue;
       return sampleGridBilinear(
         t.elevFt,
         t.lodMeta.nx,
@@ -901,7 +1116,7 @@ export async function initTownTerrain(
     }
     for (const lod of ["lod2", "lod1", "lod0"] as TerrainLodId[]) {
       const t = findTileAt(lod, x, z);
-      if (t && t.loaded && t.elevFt) {
+      if (t && t.elevFt) {
         return (
           sampleGridTriangulated(
             t.elevFt,
@@ -981,6 +1196,11 @@ export async function initTownTerrain(
   function update(cameraPos: THREE.Vector3, targetPos: THREE.Vector3): void {
     lastTargetX = targetPos.x;
     lastTargetZ = targetPos.z;
+    lastCamPos.copy(cameraPos);
+    const radius = cameraPos.distanceTo(targetPos);
+    if (radius > 25000) {
+      releaseFarTiles();
+    }
     const moved =
       Number.isNaN(lastCamX) ||
       Math.abs(cameraPos.x - lastCamX) > 250 ||
@@ -992,18 +1212,24 @@ export async function initTownTerrain(
       lastCamX = cameraPos.x;
       lastCamY = cameraPos.y;
       lastCamZ = cameraPos.z;
+      lastStreamRadius = radius;
       syncVisibilityAndMasks(cameraPos);
+      pumpStreamQueue();
+    } else if (Math.abs(radius - lastStreamRadius) > 500) {
+      lastStreamRadius = radius;
       pumpStreamQueue();
     }
   }
 
   function getStats() {
     let visibleTiles = 0;
+    let retainedElevTiles = 0;
     const countLoaded = (lod: TerrainLodId) => {
       let n = 0;
       for (const t of tilesByLod[lod]) {
         if (t.loaded) n++;
         if (t.visible) visibleTiles++;
+        if (t.elevFt) retainedElevTiles++;
       }
       return n;
     };
@@ -1012,6 +1238,7 @@ export async function initTownTerrain(
       lod1Loaded: countLoaded("lod1"),
       lod2Loaded: countLoaded("lod2"),
       visibleTiles,
+      retainedElevTiles,
     };
   }
 
@@ -1036,6 +1263,11 @@ export async function initTownTerrain(
     getRaycastTargets,
     isTerrainMesh,
     update,
+    releaseFarTiles,
+    setTransitionActive(active: boolean) {
+      transitionOverride = active;
+      pumpStreamQueue();
+    },
     getStats,
   };
 }

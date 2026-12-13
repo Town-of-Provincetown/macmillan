@@ -56,6 +56,9 @@ export interface CoastalStructuresController {
   group: THREE.Group;
   structures: CoastalStructureRecord[];
   clickableObjects: THREE.Object3D[];
+  pileMeshes: THREE.InstancedMesh[];
+  setPilesCulled: (culled: boolean) => void;
+  arePilesCulled: () => boolean;
 }
 
 function createRiprapTexture(): THREE.CanvasTexture {
@@ -315,6 +318,7 @@ export async function buildCoastalStructures(
   parentGroup.add(group);
 
   const clickableObjects: THREE.Object3D[] = [];
+  const pileMeshes: THREE.InstancedMesh[] = [];
   const registerClick = (obj: THREE.Object3D, rec: CoastalStructureRecord) => {
     const ud = obj.userData as ClickableUserData;
     ud.inspKey = "coastalStructure";
@@ -564,6 +568,7 @@ export async function buildCoastalStructures(
         pileMesh.name = `structure-${st.id}-piles`;
         registerClick(pileMesh, st);
         group.add(pileMesh);
+        pileMeshes.push(pileMesh);
       }
 
       labels.addLabelWorld(
@@ -628,8 +633,10 @@ export async function buildCoastalStructures(
       }
       const flyerPileMesh = createPileInstancedMesh(flyerPiles, 0.48, 0x4b3b2c);
       if (flyerPileMesh) {
+        flyerPileMesh.name = `structure-${st.id}-piles`;
         registerClick(flyerPileMesh, st);
         group.add(flyerPileMesh);
+        pileMeshes.push(flyerPileMesh);
       }
 
       group.add(shopBody, shopRoof, ramp, pierDeck);
@@ -647,10 +654,23 @@ export async function buildCoastalStructures(
 
   sceneCtx.setupCsmObject(group);
   sceneCtx.computeBvhForObject(group);
+  sceneCtx.raycaster?.layers?.enable(1);
+
+  let pilesCulled = false;
+  function setPilesCulled(culled: boolean): void {
+    if (pilesCulled === culled) return;
+    pilesCulled = culled;
+    for (const pm of pileMeshes) {
+      pm.layers.set(culled ? 1 : 0);
+    }
+  }
 
   return {
     group,
     structures,
     clickableObjects,
+    pileMeshes,
+    setPilesCulled,
+    arePilesCulled: () => pilesCulled,
   };
 }
