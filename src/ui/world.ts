@@ -67,6 +67,8 @@ export const PIER_LON_LAT: [number, number] = townXZToLonLat(
   PIER_CENTER_XZ.z
 );
 export const PIER_ARRIVAL_RADIUS_FT = 1300;
+const INTRO_HOLD_MS = 1200;
+const INTRO_FLIGHT_MS = 7500;
 
 const HOME_CENTER: [number, number] = [-58, 32];
 const BASE_DATA_URL = new URL(
@@ -613,12 +615,28 @@ export async function mountWorld(
   let owner: "globe" | "local" = "globe";
   let regionTextureBytes = 0;
   let farGlobeNotified = false;
+  let introTimer: number | undefined;
+  let introCancelled = Boolean(
+    from ||
+      wb ||
+      reducedMotion.matches ||
+      new URLSearchParams(location.search).get("intro") === "0"
+  );
+
+  function cancelIntroZoom(): void {
+    introCancelled = true;
+    if (introTimer !== undefined) {
+      window.clearTimeout(introTimer);
+      introTimer = undefined;
+    }
+  }
 
   const activePointers = new Set<number>();
   const planetEl = root.querySelector<HTMLElement>("#planet")!;
   planetEl.addEventListener(
     "pointerdown",
     (e) => {
+      cancelIntroZoom();
       activePointers.add(e.pointerId);
       if (flying) stopFlightInternal(true);
     },
@@ -641,6 +659,7 @@ export async function mountWorld(
   planetEl.addEventListener(
     "wheel",
     () => {
+      cancelIntroZoom();
       if (flying) stopFlightInternal(true);
     },
     { signal: events.signal, capture: true, passive: true }
@@ -648,6 +667,17 @@ export async function mountWorld(
   root.addEventListener(
     "keydown",
     (e) => {
+      if (
+        e.key.startsWith("Arrow") ||
+        e.key === "+" ||
+        e.key === "=" ||
+        e.key === "-" ||
+        e.key === "Escape" ||
+        e.key === "Enter" ||
+        e.key === " "
+      ) {
+        cancelIntroZoom();
+      }
       if (
         flying &&
         (e.key.startsWith("Arrow") ||
@@ -672,6 +702,7 @@ export async function mountWorld(
   );
 
   function stopFlightInternal(notifyCancel: boolean): void {
+    cancelIntroZoom();
     const wasFlying = flying;
     flying = false;
     map?.stop();
@@ -701,6 +732,7 @@ export async function mountWorld(
   }
 
   button("earth-pier").onclick = () => {
+    cancelIntroZoom();
     pierRequested = true;
     wb?.markInputStart();
     triggerApproachTown();
@@ -708,7 +740,7 @@ export async function mountWorld(
     startPierFlight();
   };
 
-  let startPierFlight = () => {};
+  let startPierFlight = (_durationOverride?: number) => {};
 
   try {
     const { Map: GlobeMap, LngLat } = await import("maplibre-gl");
@@ -825,7 +857,7 @@ export async function mountWorld(
       );
     };
 
-    startPierFlight = () => {
+    startPierFlight = (durationOverride?: number) => {
       triggerApproachTown();
       callbacks.onPierShortcut?.(reducedMotion.matches);
       const scale = radiusAtZero(PIER_LON_LAT[1]);
@@ -833,7 +865,7 @@ export async function mountWorld(
         globe.getMaxZoom(),
         Math.log2(scale / PIER_ARRIVAL_RADIUS_FT)
       );
-      flyToPoint(targetZoom);
+      flyToPoint(targetZoom, durationOverride);
     };
 
     const centerTownOverview = () => {
@@ -873,6 +905,29 @@ export async function mountWorld(
       networkStatus();
       update();
       wb?.markFirstInteractiveGlobe();
+      if (
+        !introCancelled &&
+        !flying &&
+        !pierRequested &&
+        owner === "globe" &&
+        introTimer === undefined
+      ) {
+        introTimer = window.setTimeout(() => {
+          introTimer = undefined;
+          if (
+            destroyed ||
+            introCancelled ||
+            flying ||
+            pierRequested ||
+            owner !== "globe" ||
+            reducedMotion.matches
+          ) {
+            return;
+          }
+          introCancelled = true;
+          startPierFlight(INTRO_FLIGHT_MS);
+        }, INTRO_HOLD_MS);
+      }
     });
 
     globe.on("render", () => {
@@ -913,6 +968,7 @@ export async function mountWorld(
     });
 
     button("earth-home").onclick = () => {
+      cancelIntroZoom();
       stopFlightInternal(true);
       (globe.scrollZoom as unknown as { reset?: () => void }).reset?.();
       const wasMercator = globe.getZoom() > 11;
@@ -931,16 +987,19 @@ export async function mountWorld(
 
     const zoomDuration = () => (reducedMotion.matches ? 0 : 220);
     button("earth-in").onclick = () => {
+      cancelIntroZoom();
       stopFlightInternal(true);
       globe.zoomIn({ duration: zoomDuration() });
     };
     button("earth-out").onclick = () => {
+      cancelIntroZoom();
       stopFlightInternal(true);
       globe.zoomOut({ duration: zoomDuration() });
     };
 
     light.onclick = () => {
       if (currentLabelOpacity <= 0.02) return;
+      cancelIntroZoom();
       wb?.markInputStart();
       centerTownOverview();
     };
@@ -986,6 +1045,7 @@ export async function mountWorld(
       },
       syncFromLocal(pose: SharedGeoPose) {
         if (!map || destroyed) return;
+        cancelIntroZoom();
         const clampedZoom = Math.max(
           map.getMinZoom(),
           Math.min(map.getMaxZoom(), Math.log2(radiusAtZero(pose.lat) / Math.max(35, pose.groundRadiusFt)))
@@ -1026,6 +1086,7 @@ export async function mountWorld(
       flyHome(immediate = false) {
         const g = map;
         if (!g || destroyed) return;
+        cancelIntroZoom();
         stopFlightInternal(false);
         (g.scrollZoom as unknown as { reset?: () => void }).reset?.();
         const target = homeCamera();
@@ -1055,6 +1116,7 @@ export async function mountWorld(
       destroy() {
         if (destroyed) return;
         destroyed = true;
+        cancelIntroZoom();
         events.abort();
         approachMgr.disposeAll();
         document.body.classList.remove("world-globe-ui");
