@@ -1,14 +1,10 @@
 name: Deploy Provincetown Digital Twin to GitHub Pages
 
 on:
-  push:
-    branches: ["prod"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -16,10 +12,14 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/gh-pages'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: refs/heads/prod
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -37,7 +37,10 @@ jobs:
       - name: Check public data and simulation regressions
         run: npm run verify:release
       - name: Build
-        run: npm run build
+        run: |
+          npm run build
+          git rev-parse HEAD > dist/revision.txt
+          echo "Built prod commit $(cat dist/revision.txt)" >> "$GITHUB_STEP_SUMMARY"
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
@@ -46,6 +49,10 @@ jobs:
           path: "./dist"
 
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
