@@ -14,7 +14,9 @@
 | [Harbor activity and shoreline](harbor-history.md) | Tide predictions, station weather and dated vectors passed replay checks. No verified historical storm time series or approved historical aerial pair. |
 | Build and data | Production Vite build, TypeScript, coordinate, terrain, building/road, flood, marine, infrastructure and local relay/pilot checks passed. No production fault was sent. |
 
-### Integrated browser check
+### Historical integrated browser check before globe entry
+
+The original guided arrival was retired in 2712532. Use the globe route in the current guide for new checks.
 
 Chromium opened the 3D production build at the Pages subpath with a clean profile. The test selected the pier chapter, returned to Explore, searched for Ryder Street, switched to Simulate and applied the Ryder proposal. It reproduced 352 → 255 structures at +9.50 ft NAVD88, 1,051 → 859 at +13.50 ft and 1,080 → 1,080 at +14.00 ft. At +9.50 ft the app reported $878,131,780 → $618,294,780. A simulated ice machine alarm appeared and was reset locally.
 
@@ -34,6 +36,7 @@ Run the integrated clean-profile check with Python Playwright against a locally 
 
 ```sh
 npm run typecheck
+npm run verify:benchmark
 npm run build
 npm run preview
 # From another terminal

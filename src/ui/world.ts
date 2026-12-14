@@ -901,6 +901,11 @@ export async function mountWorld(
     });
 
     globe.on("load", () => {
+      // MapLibre has rendered its first visually complete map at load.
+      const query = new URLSearchParams(location.search);
+      if (query.get("benchmark") === "1" && query.get("entry") === "globe") {
+        performance.mark("pier:firstMap");
+      }
       ready = true;
       networkStatus();
       update();

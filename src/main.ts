@@ -71,9 +71,11 @@ async function bootstrap(): Promise<void> {
   if (new URLSearchParams(location.search).get("map") === "2d") return showMap();
   const worldBench = startWorldBenchmark();
   const query = new URLSearchParams(location.search);
-  const direct = ["asset", "view", "relay", "mode", "benchmark"].some((key) =>
-    query.has(key)
-  );
+  const benchmark = query.get("benchmark") === "1";
+  const globeBenchmark = benchmark && query.get("entry") === "globe";
+  // The benchmark profile sets the layout without skipping the public intro.
+  const direct = ["asset", "view", "relay"].some(key => query.has(key)) ||
+    (!globeBenchmark && (query.has("mode") || query.has("benchmark")));
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const wrap = document.getElementById("canvas-wrap");
@@ -465,7 +467,6 @@ async function bootstrap(): Promise<void> {
       let updateAnalysis: ((dt: number, time: number) => void) | undefined;
       let beforeRender: (() => void) | undefined;
       let lastFrameMs = -Infinity;
-      const benchmark = new URLSearchParams(location.search).get("benchmark") === "1";
 
       // Compile shaders off-screen before enabling blend if entering from globe
       if (!direct) {

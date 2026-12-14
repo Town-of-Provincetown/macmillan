@@ -3,7 +3,10 @@ import type { WebGLRenderer } from "three";
 export const percentile = (values: number[], fraction: number) =>
   values.length ? [...values].sort((a,b) => a-b)[Math.ceil(values.length*fraction)-1] : null;
 
-export function startBenchmark(renderer: WebGLRenderer, gpu: string, software: boolean) {
+export function startBenchmark(
+  renderer: WebGLRenderer, gpu: string, software: boolean,
+  controls: {radius: number; tRadius: number},
+) {
   if (new URLSearchParams(location.search).get("benchmark") !== "1") return;
   const marks: Record<string, number> = { navigation: 0 };
   const longTasks: number[] = [];
@@ -13,11 +16,27 @@ export function startBenchmark(renderer: WebGLRenderer, gpu: string, software: b
     }).observe({type: "longtask", buffered: true});
   }
   let previous = 0;
-  let release = 0;
   const delays: number[] = [];
-  document.addEventListener("input", e => {
-    if ((e.target as Element)?.id === "tide-slider") release = performance.now();
+  type TideSample = {release?: number; settled: boolean; queued: boolean};
+  let tide: TideSample | undefined;
+  function afterPaint(sample: TideSample) {
+    const release = sample.release;
+    if (sample !== tide || release === undefined || !sample.settled || sample.queued) return;
+    sample.queued = true;
+    // The second callback follows a paint opportunity for the final DOM update.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (sample !== tide) return;
+      delays.push(performance.now() - release);
+      tide = undefined;
+    }));
+  }
+  document.addEventListener("change", e => {
+    if ((e.target as Element)?.id !== "tide-slider" || !tide) return;
+    tide.release ??= performance.now();
+    afterPaint(tide);
   }, true);
+  let probe: {radius: number; target: number} | undefined;
+  const localActive = () => !document.hidden && !document.body.classList.contains("world-globe-ui");
   let leg = "startup";
   const frames: {leg:string; dt:number; calls:number; triangles:number; textures:number; heap?:number}[] = [];
   function summary(rows: typeof frames) {
@@ -36,6 +55,27 @@ export function startBenchmark(renderer: WebGLRenderer, gpu: string, software: b
   renderer.domElement.addEventListener("webglcontextlost", () => resets++);
   document.addEventListener("visibilitychange", () => previous = 0);
   const bench = {
+    scorecardCount: () => delays.length,
+    // Poll from the runner. Exercise the same zoom handler as a visitor only
+    // after the local canvas is rendered and actually accepts pointer input.
+    probe() {
+      if (marks.controllablePier !== undefined) return true;
+      if (probe || marks.firstLocalFrame === undefined || !localActive()) return false;
+      const canvas = renderer.domElement;
+      const rect = canvas.getBoundingClientRect();
+      const clientX = rect.left + rect.width / 2, clientY = rect.top + rect.height / 2;
+      if (document.elementFromPoint(clientX, clientY) !== canvas) return false;
+      const {radius, tRadius} = controls;
+      const start = performance.now();
+      canvas.dispatchEvent(new WheelEvent("wheel", {
+        clientX, clientY, deltaY: -100, bubbles: true, cancelable: true,
+      }));
+      if (controls.tRadius !== tRadius) {
+        marks.cameraInput = start;
+        probe = {radius, target: controls.tRadius};
+      }
+      return false;
+    },
     begin(camera: string) { leg = camera; },
     report() {
       const route = frames.filter(f=>f.leg!=="startup");
@@ -56,15 +96,27 @@ export function startBenchmark(renderer: WebGLRenderer, gpu: string, software: b
   Object.assign(window, {__PIER_BENCH__:bench});
   return {
     ready() { marks.optionalReady = performance.now(); },
-    scorecard() {
-      marks.scorecard = performance.now();
-      if (release) { delays.push(marks.scorecard-release); release = 0; }
+    scorecard() { marks.scorecard = performance.now(); },
+    // Flood recomputation can notify listeners before its final asynchronous
+    // update. Associate the completed update with this specific slider input.
+    tideInput() {
+      const sample: TideSample = {settled: false, queued: false};
+      tide = sample;
+      return () => {
+        sample.settled = true;
+        afterPaint(sample);
+      };
     },
     frame() {
       const now = performance.now();
-      // Pointer handlers are installed by initScene before the first render.
-      marks.firstMap ??= now;
-      marks.controllablePier ??= now;
+      if (!localActive()) return;
+      marks.firstMap ??= performance.getEntriesByName("pier:firstMap")[0]?.startTime ?? now;
+      marks.firstLocalFrame ??= now;
+      if (probe && controls.tRadius === probe.target &&
+          Math.abs(controls.radius - probe.target) < Math.abs(probe.radius - probe.target)) {
+        marks.controllablePier = now;
+        probe = undefined;
+      }
       const {calls,triangles} = renderer.info.render;
       const heap = (performance as Performance & {memory?: {usedJSHeapSize:number}}).memory?.usedJSHeapSize;
       if (previous) frames.push({leg,dt:now-previous,calls,triangles,textures:renderer.info.memory.textures,heap});

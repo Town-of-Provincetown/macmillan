@@ -631,7 +631,9 @@ export function wireUIAndInteractions(params: {
     }
   }
 
-  function applyTideNAVD88(valNAVD88: number, labelName: string | null = null): void {
+  function applyTideNAVD88(
+    valNAVD88: number, labelName: string | null = null, onSettled?: () => void
+  ): void {
     if (state.floodMode !== "connected") {
       state.floodMode = "connected";
       renderFloodModeUI();
@@ -653,6 +655,7 @@ export function wireUIAndInteractions(params: {
         impactScorecard.update(sc, state.datum);
         renderRainfallUI();
         inspector.refresh({ datum: state.datum, waterLevelNAVD88: state.waterLevelNAVD88 });
+        onSettled?.();
       });
   }
 
@@ -859,7 +862,9 @@ export function wireUIAndInteractions(params: {
       .querySelectorAll(".tide-presets .mini-btn")
       .forEach((b) => b.classList.remove("active"));
     const sliderVal = parseFloat(tideSlider.value);
-    applyTideNAVD88(Number(toNavd88(sliderVal, state.datum).toFixed(2)), "Custom Tide");
+    applyTideNAVD88(
+      Number(toNavd88(sliderVal, state.datum).toFixed(2)), "Custom Tide", sceneCtx.trackTideInput?.()
+    );
   });
 
   document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach((btn) => {

@@ -11,6 +11,26 @@ software rendering cost. It does not establish a five-load median, actual
 display latency or a ChromeOS comparison. Hardware, OS and power profile
 for the lowest supported Chromebook and the meeting display remain unknown.
 
+## Measuring interaction for #26
+
+Use **direct** to open the local scene or **globe** to let the public introduction play until the local canvas accepts input. Globe timing includes the opening pause and flight up to local control. Leave reduced motion off for this run. The probe takes control at handoff, before any remaining glide completes. Keep the two distributions separate. The older cloud, shortcut and first-render numbers below use different endpoints.
+
+- `firstMap` is the first complete MapLibre map at load or the first local render for direct entry. `firstLocalFrame` excludes local frames rendered behind the globe.
+- `cameraInput` records a synthetic wheel event at the center of the exposed canvas that changed the zoom target. `controllablePier` requires a later rendered frame moving toward that target. These measure application response, excluding physical input and display hardware latency.
+- `optionalReady` records analysis availability independently. The last cold run waits for it before starting the camera sequence. The other runs can finish earlier.
+- `scorecard` records the latest scorecard callback. Use `scorecardMs` for the six release samples per loop. Each starts at the slider change event and waits for that input’s final update plus two animation callbacks to allow a paint. This approximates display timing.
+
+### Desktop reference for #26
+
+[Raw reports](bench/interaction-26.json) use the production build of 58b9672 plus the instrumentation in this revision. Headless Chrome 158.0.8127.108 on macOS used Apple M4 Max Metal, DPR 1, 10 Mbps and 50 ms latency. Both 1366 × 768 profiles used five cold starts, then one route lasting about 15 seconds on the final load.
+
+| Entry | Median controllable pier | Median FPS | p95 frame interval | Slowest of six releases |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 1.302 s | 59.9 | 17.8 ms | 24.6 ms |
+| Globe | 8.068 s | 59.9 | 17.3 ms | 24.6 ms |
+
+Globe entry exceeded the five-second target. Its first map appeared in 1.36–1.52 seconds, then the introductory flight continued until local control became available. Keep this interval visible when evaluating #27. A single 3840 × 2160 Board smoke run confirmed layout selection and six releases. No resets were observed. Physical ChromeOS, the meeting display and 20-minute results remain pending.
+
 ## Repeat on the same device
 
 1. Install dependencies with `npm ci`, `python -m pip install playwright`
@@ -28,19 +48,24 @@ for the lowest supported Chromebook and the meeting display remain unknown.
    in timing measurements.
 
 ```sh
-node scripts/verify_performance.mjs  # Node 22.18+
+npm run verify:benchmark  # Node 22.18+
+node scripts/verify_performance.mjs
 npm run benchmark -- --smoke --out smoke.json
-npm run benchmark -- --build "$(git rev-parse HEAD)" --device "model, OS, power" --out laptop.json
+npm run benchmark -- --entry direct --build "$(git rev-parse HEAD)" --device "model, OS, power" --out laptop.json
+npm run benchmark -- --entry globe --build "$(git rev-parse HEAD)" --device "model, OS, power" --out globe.json
 npm run benchmark -- --board --build "$(git rev-parse HEAD)" --device "model, OS, power" --out board.json
-npm run benchmark -- --minutes 20 --runs 1 --out sustained.json
+npm run benchmark -- --board --entry globe --build "$(git rev-parse HEAD)" --device "model, OS, power" --out board-globe.json
+npm run benchmark -- --minutes 20 --runs 1 --build "$(git rev-parse HEAD)" --device "model, OS, power" --out sustained.json
 ```
+
+Repeat the sustained run with `--board` and a distinct output file. Add the device CDP and URL options above for each hardware run. The runner requests a touch-enabled 1366 × 768 or 3840 × 2160 viewport. Check the recorded dimensions and actual display profile. A desktop Board profile is an emulation. Runs with fewer than five starts leave `coldPass` unset (JSON null).
 
 The default is five fresh contexts with browser caching disabled, bidirectional
 10 Mbps throughput and 50 ms CDP latency. The last context drives Overview,
 T-Head, East Marina, Waterfront, Whole Town, Waterfront and six tide changes.
 The JSON includes startup times from navigation in ms, per-leg frame counts,
 median FPS, p95 intervals, median Three.js render calls and triangles,
-texture count, long tasks and each synthetic slider input to scorecard update.
+texture count, long tasks and each simulated release through the paint opportunity.
 Resource rows give same-origin path, start, duration and transferred bytes,
 excluding the main document. Early and late measurements use the first and
 last fifth of sampled frames. Heap is browser-reported JS heap when available,
@@ -142,7 +167,7 @@ Verified via `node --experimental-strip-types scripts/verify_lod.mjs --browser` 
 
 ### Direct-to-pier `#25` / `#26` separation & repeat commands
 
-Direct-to-pier routes (`?benchmark=1&mode=desktop|board`) remain separate from `?worldBenchmark=1`: on the tuned build (`scripts/benchmark.py --smoke`, `macOS arm64` Apple M4 Max Metal, `1366 × 768`, `DPR 1`), direct-to-pier reached `controllablePier` in `1,282.4 ms`, `optionalReady` in `5,576.3 ms`, `scorecard` slider updates in `4.2–14.8 ms`, and `5,650,035 B` total transfer.
+Historical first-render smoke before #26. Direct-to-pier routes (`?benchmark=1&mode=desktop|board`) remain separate from `?worldBenchmark=1`: on the tuned build (`scripts/benchmark.py --smoke`, `macOS arm64` Apple M4 Max Metal, `1366 × 768`, `DPR 1`), direct-to-pier reached `controllablePier` in `1,282.4 ms`, `optionalReady` in `5,576.3 ms`, `scorecard` slider updates in `4.2–14.8 ms`, and `5,650,035 B` total transfer.
 
 ```sh
 # Fast unit/contract suites (Node 22.18+ / 26)

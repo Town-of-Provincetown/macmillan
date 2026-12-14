@@ -99,6 +99,7 @@ export interface SceneContext {
   beforeDraw(callback: (pressure: number) => void): void;
   markReady(): void;
   markScorecard(): void;
+  trackTideInput?: () => () => void;
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -878,13 +879,14 @@ export function initScene(
       renderer.shadowMap.needsUpdate = true;
     }
   };
-  const benchmark = startBenchmark(renderer, gpuRenderer, isSoftwareRenderer);
+  const benchmark = startBenchmark(renderer, gpuRenderer, isSoftwareRenderer, controls);
   if (benchmark) scene.onAfterRender = benchmark.frame;
 
   return {
     beforeDraw: callback => drawHooks.push(callback),
     markReady: () => benchmark?.ready(),
     markScorecard: () => benchmark?.scorecard(),
+    trackTideInput: benchmark?.tideInput,
     renderer,
     scene,
     camera,

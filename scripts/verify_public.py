@@ -33,7 +33,11 @@ with sync_playwright() as p:
       observer.observe(document.body, {subtree:true,childList:true});
     })""")
     page.on("console",lambda msg: print(msg.text,flush=True) if msg.text.startswith("Startup") else None)
+    page.goto(args.url + "?mode=desktop", wait_until="commit")
+    page.wait_for_function("!!window.__PTOWN_APP__")
+    assert page.evaluate("typeof window.__PIER_BENCH__ === 'undefined'"), "Benchmark must be opt-in"
     page.goto(args.url+"?benchmark=1&mode=desktop",wait_until="commit")
+    page.wait_for_function("() => window.__PIER_BENCH__?.probe() || document.querySelector('.meeting-error')")
     page.wait_for_function("window.__PTOWN_APP__ || document.querySelector('.meeting-error')", polling=300)
     assert page.evaluate("!!window.__PTOWN_APP__"), "3D unavailable"
     metrics = page.evaluate("__PIER_BENCH__.report()")
