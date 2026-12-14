@@ -86,5 +86,7 @@ python3 pilot/qr/generate_qr_sheet.py --verify
 ```
 
 ### Deployment
-- **Frontend (GitHub Pages):** Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) automatically typechecks (`npx tsc --noEmit`), builds (`npm run build`), and deploys `./dist` to GitHub Pages on push to `prod`.
+- **Frontend (GitHub Pages)** Every push to `prod` runs [Publish prod](.github/workflows/publish-prod.yml). It starts the [Pages workflow](.github/workflows/deploy-pages.yml) on the environment-approved `gh-pages` branch and waits for its result. That workflow checks out the latest `prod`, typechecks, runs the release checks, builds and publishes `dist`. Rapid pushes may share one deployment of the latest revision. Check [revision.txt](https://town-of-provincetown.github.io/macmillan/revision.txt) for the published commit.
+  - Normal site updates only need a push to `prod`. Keep `gh-pages` available. When changing the deployment workflow itself, update its copy on `gh-pages` too.
+  - To retry a failed release, rerun the publish job or run the Pages workflow manually with `gh-pages` selected. Both build the latest `prod`.
 - **Telemetry Relay (Railway):** Root [`Dockerfile`](Dockerfile) and [`.dockerignore`](.dockerignore) build the Phase 4D telemetry relay container (`relay/server.mjs`, persistent `/app/relay/data` volume, `/api/health` healthcheck) deployed on Railway at `https://macmillan-production.up.railway.app`. See [`relay/README.md`](relay/README.md) for full configuration and Cloudflare Worker / LAN deployment options.
