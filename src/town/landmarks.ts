@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import type { ClickableUserData, LandmarkRecord } from "../core/types";
 import type { LabelManager } from "../ui/labels";
 
@@ -334,7 +335,7 @@ export async function buildLandmarks(
   sceneCtx: SceneContext,
   labels: LabelManager
 ): Promise<LandmarksController> {
-  const url = `${import.meta.env.BASE_URL}data/buildings/landmarks.json`;
+  const url = resolveCatalogPath("property.landmarks", import.meta.env.BASE_URL, "data/buildings/landmarks.json");
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Failed to fetch landmarks.json (${res.status})`);

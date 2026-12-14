@@ -4,6 +4,7 @@ import type { Datum, SearchIndexEntry } from "../core/types";
 import type { TownBuildingsController } from "../town/buildings";
 import type { LandmarksController } from "../town/landmarks";
 import type { InspectorController } from "./inspector";
+import { resolveCatalogPath } from "../core/catalog";
 
 export interface DynamicSearchItem {
   entry: SearchIndexEntry;
@@ -80,7 +81,8 @@ export async function createSearchBar(params: {
 }): Promise<SearchController> {
   const { sceneCtx, townBuildings, landmarks, inspector, getInspectorCtx } = params;
 
-  const url = `${import.meta.env.BASE_URL}data/buildings/search_index.json`;
+  const buildingsManifest = resolveCatalogPath("property.buildings", import.meta.env.BASE_URL, "data/buildings/manifest.json");
+  const url = buildingsManifest.replace(/manifest\.json$/, "search_index.json");
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Failed to fetch search_index.json (${res.status})`);

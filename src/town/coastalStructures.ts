@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { convertElevation } from "../core/coords";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import { makeCanvasTex } from "../core/textures";
 import type { ClickableUserData } from "../core/types";
 import type { InspectorController } from "../ui/inspector";
@@ -304,7 +305,7 @@ export async function buildCoastalStructures(
   inspector: InspectorController,
   labels: LabelManager
 ): Promise<CoastalStructuresController> {
-  const url = `${import.meta.env.BASE_URL}data/terrain/coastal_structures.json`;
+  const url = resolveCatalogPath("coast.structures", import.meta.env.BASE_URL, "data/terrain/coastal_structures.json");
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Failed to fetch coastal_structures.json (${res.status})`);

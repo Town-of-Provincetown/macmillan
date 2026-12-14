@@ -6,6 +6,7 @@ import { buildingThreshold, summarizeExposure } from "../sim/exposure";
 import type { MapSession } from "./meeting";
 import { mountShoreline } from "./shoreline";
 import { initProfile } from "./profile";
+import { resolveCatalogPath } from "../core/catalog";
 
 type Point = [number, number];
 type Infra = { features: { properties: { asset_id: string; name: string; system: string };
@@ -19,12 +20,24 @@ async function file(path: string) {
 async function json<T>(path: string): Promise<T> { return (await file(path)).json(); }
 
 async function loadMap() {
+  const baseUrl = import.meta.env.BASE_URL;
+  const resolveRel = (id: string, fallback: string) => {
+    const full = resolveCatalogPath(id, baseUrl, fallback);
+    return full.startsWith(baseUrl + "data/") ? full.slice((baseUrl + "data/").length) : fallback.replace(/^data\//, "");
+  };
+  const pierPath = resolveRel("infrastructure.pier", "data/pier/macmillan_pier.json");
+  const roadsPath = resolveRel("infrastructure.roads", "data/roads/roads.json");
+  const exposurePath = resolveRel("flood.exposure", "data/flood/asset_exposure.json");
+  const floodPath = resolveRel("flood.reach", "data/flood/manifest.json");
+  const buildingsPath = resolveRel("property.buildings", "data/buildings/manifest.json");
+  const searchPath = buildingsPath.replace(/manifest\.json$/, "search_index.json");
+  const pierDir = pierPath.replace(/macmillan_pier\.json$/, "");
   const [pier, roads, exposure, manifest, entries, districts, assets] = await Promise.all([
-    json<PierData>("pier/macmillan_pier.json"), json<{segments: RoadSegment[]}>("roads/roads.json"),
-    json<AssetExposureData>("flood/asset_exposure.json"), json<FloodManifest>("flood/manifest.json"),
-    json<SearchIndexEntry[]>("buildings/search_index.json"),
-    json<{neighborhoods: {file:string}[]}>("buildings/manifest.json"),
-    Promise.all(["points", "lines"].map(kind => json<Infra>("pier/infra_" + kind + ".geojson"))),
+    json<PierData>(pierPath), json<{segments: RoadSegment[]}>(roadsPath),
+    json<AssetExposureData>(exposurePath), json<FloodManifest>(floodPath),
+    json<SearchIndexEntry[]>(searchPath),
+    json<{neighborhoods: {file:string}[]}>(buildingsPath),
+    Promise.all(["points", "lines"].map(kind => json<Infra>(pierDir + "infra_" + kind + ".geojson"))),
   ]);
   const [districtsData, base] = await Promise.all([
     Promise.all(districts.neighborhoods.map(d => json<{buildings: BuildingRecord[]}>("buildings/" + d.file))),

@@ -1,5 +1,9 @@
 import type { Map as Globe, StyleSpecification } from "maplibre-gl";
 import approachImagery from "./approachImagery.json";
+import {
+  resolveCatalogPath,
+  resolveServiceUrl,
+} from "../core/catalog";
 import { lonLatToTownXZ, townXZToLonLat } from "../core/coords";
 import { normalizeGroundRadiusFt } from "../core/scene";
 import { getWorldBenchmark } from "../core/worldBenchmark";
@@ -72,11 +76,13 @@ const INTRO_FLIGHT_MS = 7500;
 
 const HOME_CENTER: [number, number] = [-58, 32];
 const BASE_DATA_URL = new URL(
-  import.meta.env.BASE_URL + "data/",
+  resolveCatalogPath("imagery.aerial", import.meta.env.BASE_URL, "data/earth/").replace(/earth\/?$/, ""),
   document.baseURI
 ).href;
-const NASA_TILES =
-  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8";
+const NASA_TILES = resolveServiceUrl(
+  "imagery.satellite",
+  "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8"
+);
 const SENTINEL_TILES =
   "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g";
 const MAX_APPROACH_CONCURRENT = 2;

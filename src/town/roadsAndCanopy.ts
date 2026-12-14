@@ -2,6 +2,7 @@ import { cullCanopy } from "./cullCanopy";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import type { ClickableUserData, RoadSegment } from "../core/types";
 import type { LabelManager } from "../ui/labels";
 import type { TerrainBounds, TownTerrainController } from "./terrain";
@@ -602,10 +603,13 @@ export async function buildRoadsAndCanopy(
   labels: LabelManager
 ): Promise<RoadsAndCanopyController> {
   const base = import.meta.env.BASE_URL;
+  const roadsUrl = resolveCatalogPath("infrastructure.roads", base, "data/roads/roads.json");
+  const canopyManifestUrl = resolveCatalogPath("environment.canopy", base, "data/canopy/manifest.json");
+  const canopyBase = canopyManifestUrl.replace(/manifest\.json$/, "");
   const [roadsRes, canopyManifestRes, treesBinRes] = await Promise.all([
-    fetch(`${base}data/roads/roads.json`),
-    fetch(`${base}data/canopy/manifest.json`),
-    fetch(`${base}data/canopy/trees.bin`),
+    fetch(roadsUrl),
+    fetch(canopyManifestUrl),
+    fetch(`${canopyBase}trees.bin`),
   ]);
 
   if (!roadsRes.ok) throw new Error(`Failed to fetch roads.json (${roadsRes.status})`);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { NAVD88_IN_MLW } from "../core/coords";
 import { TILT_THRESHOLD_PHI, type SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 
 export type TerrainLodId = "lod0" | "lod1" | "lod2";
 
@@ -326,7 +327,7 @@ export async function initTownTerrain(
     isSoftwareRenderer?: boolean;
   }
 ): Promise<TownTerrainController> {
-  const baseUrl = `${import.meta.env?.BASE_URL ?? "/"}data/terrain/`;
+  const baseUrl = resolveCatalogPath("terrain.topobathy", import.meta.env?.BASE_URL ?? "/", "data/terrain/");
   const manifestRes = await fetch(`${baseUrl}manifest.json`);
   if (!manifestRes.ok) {
     throw new Error(`Failed to fetch terrain manifest.json (${manifestRes.status})`);

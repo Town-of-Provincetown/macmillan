@@ -6,6 +6,14 @@ import type {
   InfraFeedStatus,
   OperationalStatus,
 } from "../core/types";
+import { CATALOG_RELEASE_VERSION, isMetadataOnlyRecord } from "../core/catalog";
+
+// Operational asset registry and live status remain in the relay system of record.
+export const RELAY_CATALOG_CONTRACT = {
+  releaseVersion: CATALOG_RELEASE_VERSION,
+  registryMetadataOnly: isMetadataOnlyRecord("infrastructure.asset-registry"),
+  statusMetadataOnly: isMetadataOnlyRecord("operations.asset-status"),
+} as const;
 
 export interface RelayClientConfig {
   baseUrl: string;

@@ -7,6 +7,7 @@ import type {
   ScenarioId,
 } from "../core/types";
 import type { LabelManager } from "../ui/labels";
+import { resolveCatalogPath } from "../core/catalog";
 
 export interface ScenarioReachPair {
   town: Int16Array;
@@ -220,7 +221,7 @@ function buildBarrierPrismGeometry(
 // The selected view and the scene share one cache per flood manifest.
 // A failed speculative request can be retried during view restoration.
 export function createScenarioLoader(manifest: FloodManifest, linked: ScenarioId[]) {
-  const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
+  const baseUrl = resolveCatalogPath("flood.scenarios", import.meta.env.BASE_URL, "data/flood/manifest.json").replace(/manifest\.json$/, "");
   const cache = new Map<ScenarioId | "all", Promise<ScenarioReachPair>>();
   function loadScenarioPair(key: ScenarioId | "all"): Promise<ScenarioReachPair> {
     const cached = cache.get(key);

@@ -17,6 +17,7 @@
     "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",
     "build:approach": "node scripts/build_approach_imagery.mjs",
     "verify:approach": "node scripts/verify_approach_imagery.mjs",
+    "verify:catalog": "node --experimental-strip-types scripts/verify_catalog_pin.mjs",
     "verify:release": "${PYTHON:-python3} scripts/verify_release_flows.py",
     "typecheck": "tsc --noEmit"
   },

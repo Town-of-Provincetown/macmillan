@@ -15,6 +15,7 @@ import {
   type GeoJsonCrsKind,
 } from "../core/geojson";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import type {
   ClickableUserData,
   InfraAssetType,
@@ -944,8 +945,9 @@ function buildLineAssetGroup(
 }
 
 async function fetchPierInfra() {
+  const pierBase = resolveCatalogPath("infrastructure.pier", import.meta.env.BASE_URL, "data/pier/macmillan_pier.json").replace(/macmillan_pier\.json$/, "");
   const read = async (file: string) => {
-    const response = await fetch(`${import.meta.env.BASE_URL}data/pier/${file}`);
+    const response = await fetch(`${pierBase}${file}`);
     if (!response.ok) throw new Error(`Failed to fetch ${file} (${response.status})`);
     return response.text();
   };
