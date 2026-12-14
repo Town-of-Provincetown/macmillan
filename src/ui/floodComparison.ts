@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { formatElev } from "../core/coords";
 import type { BuildingRecord, ScenarioId } from "../core/types";
-import { buildingThreshold } from "../sim/exposure";
+import { buildingThreshold, exposureLabel, parcelIndex } from "../sim/exposure";
 import { PlaybackClock } from "../sim/playbackClock";
 import { exercise, exerciseAt } from "../sim/stormExercise";
 import type { AppController } from "./controls";
@@ -9,6 +9,7 @@ import type { AppController } from "./controls";
 export function installFloodComparison(app: AppController) {
   const { floodEngine: flood, env, state, townBuildings, inspector } = app;
   const panel = document.createElement("section");
+  panel.id = "flood-comparison";
   panel.className = "section";
   panel.style.cssText = "font-size:12px;line-height:1.45;overflow-wrap:anywhere";
   panel.innerHTML = `
@@ -17,12 +18,22 @@ export function installFloodComparison(app: AppController) {
       <button class="mini-btn" id="compare-base">Baseline</button>
       <button class="mini-btn" id="compare-ryder">Ryder</button>
       <button class="mini-btn" id="compare-all">All four</button>
-      <button class="mini-btn" id="compare-level">+9.50 ft NAVD88</button>
+      <button class="mini-btn" id="compare-dry">No rain</button>
+    </div>
+    <label>Individual proposal
+      <select id="compare-single" style="width:100%;min-height:40px"><option value="">Choose one…</option></select>
+    </label>
+    <div>Connected surge · ft NAVD88</div>
+    <div class="preset-row-4" style="grid-template-columns:repeat(3,1fr)">
+      <button class="mini-btn" id="compare-level" data-level="9.5">+9.50</button>
+      <button class="mini-btn" data-level="13.5">+13.50</button>
+      <button class="mini-btn" data-level="14">+14.00</button>
     </div>
     <p id="compare-counts"></p>
     <div id="compare-legend">Amber/red · exposed in both cases. Mint · baseline only. Raised lines · proposals.</div>
     <div class="section-title">Trace a property</div>
-    <div id="compare-property"></div>
+    <div id="compare-property" role="status"></div>
+    <button class="mini-btn" id="compare-threshold" disabled>Set water to selected threshold</button>
     <label id="parcel-label" hidden>Choose a structure on this parcel
       <select style="width:100%" id="parcel-building"></select>
     </label>
@@ -51,12 +62,10 @@ export function installFloodComparison(app: AppController) {
   const get = <T extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<T>("#" + id)!;
   const select = get<HTMLSelectElement>("parcel-building");
   const assets = new Map(flood.exposure.buildings.map(b => [b.id, b]));
-  const parcels = new Map<string, string[]>();
-  for (const b of assets.values()) {
-    if (!b.locId) continue;
-    if (!parcels.has(b.locId)) parcels.set(b.locId, []);
-    parcels.get(b.locId)!.push(b.id);
-  }
+  const parcels = parcelIndex(flood.exposure);
+  const single = get<HTMLSelectElement>("compare-single");
+  for (const spec of flood.manifest.scenarios) single.add(new Option(spec.name, spec.id));
+  const atThreshold = get<HTMLButtonElement>("compare-threshold");
 
   const path = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
     color: 0x27ecff, depthTest: false, depthWrite: false, transparent: true,
@@ -87,6 +96,7 @@ export function installFloodComparison(app: AppController) {
   function property() {
     const info = get("compare-property");
     path.visible = false;
+    if (!selected || !assets.has(selected.id) || state.floodMode !== "connected") atThreshold.disabled = true;
     if (!selected) {
       info.textContent = "Search for an address or select a building.";
       return;
@@ -101,6 +111,11 @@ export function installFloodComparison(app: AppController) {
       return;
     }
     const threshold = buildingThreshold(b, state.activeScenarios);
+    const telemetry = flood.getBuildingTelemetry(selected);
+    const status = telemetry ? exposureLabel(telemetry.mitigatedFlooded, telemetry.baselineFlooded,
+      threshold <= state.waterLevelNAVD88) : "";
+    atThreshold.disabled = threshold < -15 || threshold > 35;
+    atThreshold.onclick = () => setLevel(threshold);
     const points = flood.traceBuilding(selected);
     if (points.length > 1) {
       if (points !== lastPath) {
@@ -111,16 +126,19 @@ export function installFloodComparison(app: AppController) {
       path.position.y = state.waterLevelNAVD88 + 1;
       path.visible = true;
     }
-    info.textContent = `${label}. Ground ${ground}. Surge threshold ${formatElev(b.minReach, state.datum)} → ${formatElev(threshold, state.datum)}. ` +
+    const message = `${label}. ${status}. Ground ${ground}. Surge threshold ${formatElev(b.minReach, state.datum)} → ${formatElev(threshold, state.datum)}. ` +
       (path.visible ? "Cyan · illustrative coastal connection." : state.waterLevelNAVD88 < threshold ?
         "Below coastal threshold." : "No confirmed path to display.");
+    if (info.textContent !== message) info.textContent = message;
   }
 
   function unpin() {
+    app.solarAnalysis.pause();
     if (env.isLivePinned()) env.setLivePinned(false);
     state.livePinned = false;
   }
   const compare = (ids: ScenarioId[]) => {
+    pause();
     unpin();
     app.impactScorecard.setCollapsed(false);
     void app.applyScenarios(ids);
@@ -128,10 +146,16 @@ export function installFloodComparison(app: AppController) {
   get("compare-base").onclick = () => compare([]);
   get("compare-ryder").onclick = () => compare(["ryder_dune"]);
   get("compare-all").onclick = () => compare(flood.manifest.scenarios.map(s => s.id));
-  get("compare-level").onclick = () => {
+  single.onchange = () => compare(single.value ? [single.value as ScenarioId] : []);
+  get("compare-dry").onclick = () => { void app.applyRainfall(0); };
+  function setLevel(level: number) {
+    pause();
     unpin();
-    app.applyTideNAVD88(9.5, "Connected surge");
-  };
+    app.applyTideNAVD88(level, "Connected surge");
+  }
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-level]")) {
+    button.onclick = () => setLevel(Number(button.dataset.level));
+  }
 
   const clock = new PlaybackClock((exercise.samples.length - 1) * exercise.intervalSec, 360);
   const slider = get<HTMLInputElement>("exercise-index");
@@ -192,6 +216,7 @@ export function installFloodComparison(app: AppController) {
     }, 100);
   };
   window.addEventListener("harbor-replay-start", leave);
+  window.addEventListener("storm-replay-pause", pause);
   document.getElementById("btn-live")?.addEventListener("click", leave);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 
@@ -200,11 +225,23 @@ export function installFloodComparison(app: AppController) {
     const connected = sc.floodMode === "connected";
     if (index >= 0 && (!connected || exercise.samples[index] !== sc.waterLevelNAVD88)) leave();
     get("compare-legend").hidden = !connected || sc.activeScenarios.length === 0;
+    single.value = sc.activeScenarios.length === 1 ? sc.activeScenarios[0] : "";
+    single.disabled = !connected;
+    for (const [id, pressed] of [
+      ["compare-base", !sc.activeScenarios.length],
+      ["compare-ryder", single.value === "ryder_dune"],
+      ["compare-all", sc.activeScenarios.length === 4],
+    ] as const) {
+      const button = get<HTMLButtonElement>(id);
+      button.disabled = !connected;
+      button.setAttribute("aria-pressed", String(connected && pressed));
+      button.classList.toggle("active", connected && pressed);
+    }
     const names = sc.activeScenarios.map(id => flood.scenarios.getSpecById(id)?.name).join(", ");
     const scenario = sc.activeScenarios.length === 4 ? "All four" : sc.activeScenarios.length > 1 ? "Approximation · " + names : names;
     const money = (amount: number) => "$" + amount.toLocaleString("en-US");
     get("compare-counts").textContent = connected ?
-      `Baseline → ${scenario || "baseline"} · ${sc.rainfallInHr} in/hr rain. ` +
+      `Townwide at ${sc.waterLevelNAVD88.toFixed(2)} ft NAVD88 · baseline → ${scenario || "baseline"} · ${sc.rainfallInHr} in/hr rain. ` +
       `${sc.baselineFloodedBuildings} → ${sc.floodedBuildings} structures, ${sc.baselineFloodedRoadSegs} → ${sc.floodedRoadSegs} road segments. ` +
       `Assessed value of affected parcels · ${money(sc.baselineExposedValUsd)} → ${money(sc.exposedValUsd)}. ` +
       `${sc.baselineUnmatchedBuildings} → ${sc.unmatchedBuildings} unmatched structures. Screening only.`

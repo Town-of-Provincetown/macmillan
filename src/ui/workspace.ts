@@ -28,6 +28,33 @@ export function installWorkspace({boardMode}: Context) {
     boardMode.syncDrawerButtonState();
   }
   modes.forEach(b => b.onclick = () => selectWorkspace(b.dataset.workspace as Workspace));
+  // Keyboard activation enters the selected category without crossing unrelated controls.
+  const tabs = el("drawer-tabs");
+  modes.forEach(b => b.addEventListener("click", event => {
+    if (!event.detail && workspace !== "explore") {
+      tabs.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+    }
+  }));
+  tabs.addEventListener("keydown", event => {
+    const buttons = Array.from(tabs.querySelectorAll<HTMLButtonElement>("button:not([hidden])"));
+    const current = buttons.indexOf(event.target as HTMLButtonElement);
+    if (current < 0) return;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft": next = (current + buttons.length - 1) % buttons.length; break;
+      case "ArrowRight": next = (current + 1) % buttons.length; break;
+      case "Home": next = 0; break;
+      case "End": next = buttons.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    buttons[next].click();
+    buttons[next].focus();
+  });
+  button("btn-collapse").addEventListener("click", () => {
+    document.querySelector<HTMLElement>('#public-modes [aria-pressed="true"]')?.focus();
+  });
   selectWorkspace("explore");
   // The Board dock and existing engineering controls can also open the drawer.
   new MutationObserver(() => {

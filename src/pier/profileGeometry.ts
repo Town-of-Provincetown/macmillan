@@ -77,3 +77,36 @@ export function bentFrame(data: PierData, num: number) {
     cap: 12.3 - NAVD88_IN_MLW, piles: t.pilesZ.map(p => z - p),
   };
 }
+
+// Conceptual Foth overlay envelopes in pier-local feet. Their extents locate
+// changes for comparison only. They are not proposed engineering elevations.
+export function proposalVolumes(data: PierData) {
+  const [x, z] = data.controlPoints.E;
+  return [
+    { x, z: z + 95, y: 10.5, w: 14, d: 190, h: 6, label: "+190' Wave Attenuator" },
+    { x: 225, z: 948, y: 10.5, w: 290, d: 12, h: 3.5, label: "North Fishing Floats" },
+    { x: 215, z: 1108, y: 10.5, w: 265, d: 12, h: 3.5, label: "South Fishing Floats" },
+    { x: 250, z: 1252, y: 26, w: 50, d: 20, h: 18, label: "Catch-Storage & Ice Bldg" },
+  ];
+}
+
+// Intersect the schematic's straight sample line with each footprint. Do not
+// project buildings behind the clipping plane into a measured cross-section.
+export function proposalFootprints(data: PierData, frame: ReturnType<typeof bentFrame>, longitudinal: boolean, span: number) {
+  const angle = frame.h - (longitudinal ? Math.PI / 2 : 0);
+  return proposalVolumes(data).flatMap(({x, z, w, d, label}) => {
+    let start = -span, end = span;
+    for (const [offset, half, step] of [
+      [x - frame.x, w / 2, Math.cos(angle)], [z - frame.z, d / 2, -Math.sin(angle)],
+    ]) {
+      if (Math.abs(step) < 1e-9) {
+        if (Math.abs(offset) > half) return [];
+        continue;
+      }
+      const a = (offset - half) / step, b = (offset + half) / step;
+      start = Math.max(start, Math.min(a, b));
+      end = Math.min(end, Math.max(a, b));
+    }
+    return start < end ? [{start, end, label}] : [];
+  });
+}

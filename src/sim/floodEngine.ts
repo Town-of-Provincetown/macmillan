@@ -1158,14 +1158,16 @@ export async function createFloodEngine(params: {
     if (!asset) return [];
     const level = buildingThreshold(asset, currentActiveScenarios);
     if (level > currentWaterLevel) return [];
-    const key = b.id + "/" + appliedSeq;
+    // A cell rounded up to the next grid increment may be dry on retreat.
+    const limit = Math.min(level + scaleI16 / 2, currentWaterLevel);
+    const key = b.id + "/" + appliedSeq + "/" + Math.floor(limit / scaleI16 + 1e-6);
     if (pathKey !== key) {
       const core = b.cx >= coreSpec.xMin && b.cx < coreSpec.xMax && b.cz >= coreSpec.zMin && b.cz < coreSpec.zMax;
       // Round upward by at most half a grid increment only when the active
       // level supports it. Omit uncertain paths at quantization boundaries.
       path = coastalPath(core ? coreSpec : townSpec, core ? demCore : demTown,
-        core ? activeReachCore : activeReachTown, scaleI16, b.cx, b.cz, Math.min(level + scaleI16 / 2, currentWaterLevel));
-      pathKey = path.length || currentWaterLevel >= level + scaleI16 / 2 ? key : "";
+        core ? activeReachCore : activeReachTown, scaleI16, b.cx, b.cz, limit);
+      pathKey = key;
     }
     return path;
   }

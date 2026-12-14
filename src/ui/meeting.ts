@@ -42,7 +42,7 @@ export async function showMap(session?: MapSession) {
 }
 
 export function watchGraphics(scene: SceneContext, app: () => AppController | undefined,
-  search: () => SearchController | undefined) {
+  search: () => SearchController | undefined, demandAnalysis: () => void) {
   let active = false;
   const canvas = scene.renderer.domElement;
   const button = document.createElement("button");
@@ -61,11 +61,17 @@ export function watchGraphics(scene: SceneContext, app: () => AppController | un
   function enter() {
     if (active) return;
     active = true;
+    window.dispatchEvent(new Event("storm-replay-pause"));
+    // A loss before the globe handoff pauses animation, including the usual
+    // demand signal. Start loading now so the recovery button can become ready.
+    demandAnalysis();
     const ready = current();
     const { controls } = scene;
     const { target, radius, theta, phi } = controls;
     const state = ready?.state;
     const initial: PublicView = {
+      section: ready?.pierSection?.snapshot(),
+      replay: ready?.harborReplay?.pauseForMap(),
       target: [target.x, target.y, target.z], orbit: [radius, theta % (2*Math.PI), phi],
       feature: ready ? ready.inspector.selectedId() ?? search()?.selectedId() : undefined, tide: state?.waterLevelNAVD88 ?? 4.35,
       rain: state?.rainfallInHr, scenarios: state?.activeScenarios ?? [],
@@ -75,8 +81,18 @@ export function watchGraphics(scene: SceneContext, app: () => AppController | un
       initial,
       async recover(view) {
         if (scene.renderer.getContext().isContextLost()) {
-          scene.renderer.forceContextRestore();
-          throw Error("Graphics still unavailable. Retry once Chrome restores the context.");
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(() => {
+              canvas.removeEventListener("webglcontextrestored", restored);
+              reject(Error("Graphics still unavailable. Retry once Chrome restores the context."));
+            }, 3500);
+            function restored() {
+              clearTimeout(timer);
+              resolve();
+            }
+            canvas.addEventListener("webglcontextrestored", restored, { once: true });
+            scene.renderer.forceContextRestore();
+          });
         }
         const restored = current();
         if (!restored) throw Error("3D is still loading. Retry in a moment.");
@@ -92,6 +108,11 @@ export function watchGraphics(scene: SceneContext, app: () => AppController | un
         if (view.feature && view.feature !== initial.feature) restored.search.selectById(view.feature);
         controls.tTarget.set(...view.target);
         if (view.orbit) [controls.tRadius, controls.tTheta, controls.tPhi] = view.orbit;
+        if (view.section || initial.section) {
+          restored.pierSection?.restore(view.section);
+          if (view.section) document.querySelector<HTMLButtonElement>('#public-modes [data-workspace="inspect"]')?.click();
+        }
+        restored.harborReplay?.resumeFromMap();
         active = false;
       },
     });

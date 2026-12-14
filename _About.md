@@ -2,13 +2,13 @@
 
 Interactive, survey-accurate 3D digital twin and WebGL coastal engineering, flood-resilience, marine operations, town planning, and pier infrastructure alerting platform for the **Town of Provincetown** and **MacMillan Pier** (Provincetown, MA).
 
-**Last Updated:** December 12, 2026
+**Last Updated:** December 13, 2026
 
 ---
 
 ## Public experience
 
-The [meeting route](docs/guide.md) covers the ferry arrival, project comparison, public links, offline copy, structural inspection and harbor history. See the [release record](docs/release.md) for pending physical-device checks.
+The [meeting route](docs/guide.md) covers the globe-to-pier transition, project comparison, public links, offline copy, structural inspection and harbor history. See the [release record](docs/release.md) for pending physical-device checks.
 
 ## Architecture & Key Files
 

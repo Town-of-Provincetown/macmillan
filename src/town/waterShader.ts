@@ -394,20 +394,24 @@ void main() {
   vec3 V = toCam / max(viewDist, 0.0001);
 
   // High-frequency normal ripple detail (attenuated with distance and harbor shelter)
-  float shelter = sampleWaveShelterFrag(vWorldPos.xz);
-  float detailFade = 1.0 - smoothstep(450.0, 2600.0, viewDist);
-  float rippleScale = (0.035 + min(0.11, uWindSpeed * 0.0055)) * detailFade * smoothstep(0.05, 1.2, depth) * mix(0.22, 1.0, shelter);
-  vec2 wDir = normalize(uWindDir);
-  vec2 wPerp = vec2(-wDir.y, wDir.x);
-  vec2 r1Dir = wDir * 0.19 + wPerp * 0.11;
-  vec2 r2Dir = wDir * 0.12 - wPerp * 0.24;
-  float r1 = dot(vWorldPos.xz, r1Dir) - uTime * 2.4;
-  float r2 = dot(vWorldPos.xz, r2Dir) + uTime * 1.8;
-  vec3 rippleN = vec3(
-    -r1Dir.x * cos(r1) - r2Dir.x * cos(r2),
-    0.0,
-    -r1Dir.y * cos(r1) - r2Dir.y * cos(r2)
-  ) * (rippleScale * 3.2);
+  vec3 rippleN = vec3(0.0);
+  float shelter = 1.0;
+  if (uDecor > 0.0) {
+    shelter = sampleWaveShelterFrag(vWorldPos.xz);
+    float detailFade = 1.0 - smoothstep(450.0, 2600.0, viewDist);
+    float rippleScale = (0.035 + min(0.11, uWindSpeed * 0.0055)) * detailFade * smoothstep(0.05, 1.2, depth) * mix(0.22, 1.0, shelter);
+    vec2 wDir = normalize(uWindDir);
+    vec2 wPerp = vec2(-wDir.y, wDir.x);
+    vec2 r1Dir = wDir * 0.19 + wPerp * 0.11;
+    vec2 r2Dir = wDir * 0.12 - wPerp * 0.24;
+    float r1 = dot(vWorldPos.xz, r1Dir) - uTime * 2.4;
+    float r2 = dot(vWorldPos.xz, r2Dir) + uTime * 1.8;
+    rippleN = vec3(
+      -r1Dir.x * cos(r1) - r2Dir.x * cos(r2),
+      0.0,
+      -r1Dir.y * cos(r1) - r2Dir.y * cos(r2)
+    ) * (rippleScale * 3.2 * uDecor);
+  }
 
   vec3 N = normalize(vWaveNormal + rippleN);
   if (V.y < 0.0) {
@@ -442,12 +446,12 @@ void main() {
   // Stretch the glitter path at grazing angles without obscuring depth overlays.
   float lowSun = uDecor * (1.0 - smoothstep(0.02, 0.38, L.y));
   float specBroad = pow(ndh, mix(26.0, 45.0, lowSun)) * mix(0.11, 0.36, lowSun);
-  color += uSunColor * (specTight + specBroad) * clamp(uSunIntensity * 0.38, 0.0, 1.4) * sunVis;
+  color += uDecor * uSunColor * (specTight + specBroad) * clamp(uSunIntensity * 0.38, 0.0, 1.4) * sunVis;
 
   // Animated shoreline surf / foam band (0.02 < depth < 1.8 ft)
   float surfZone = (1.0 - smoothstep(0.06, 1.85, depth)) * smoothstep(0.01, 0.14, depth);
   float surfWave = 0.5 + 0.5 * sin(depth * 9.0 - uTime * 2.4 + vWavePhase * 2.4);
-  float surfFoam = surfZone * smoothstep(0.32, 0.88, surfWave + 0.25 * surfZone) * mix(0.35, 1.0, shelter);
+  float surfFoam = uDecor * surfZone * smoothstep(0.32, 0.88, surfWave + 0.25 * surfZone) * mix(0.35, 1.0, shelter);
   vec3 foamColor = mix(vec3(0.18, 0.22, 0.26), vec3(0.86, 0.92, 0.96), uDayFactor);
   color = mix(color, foamColor, clamp(surfFoam * mix(0.8, 0.28, smoothstep(1000.0, 6500.0, viewDist)), 0.0, 0.82));
 
@@ -640,6 +644,9 @@ export async function createWaterSurface(
     uHasLod2: { value: 1.0 },
   };
 
+  sceneCtx.beforeDraw(() => {
+    uniforms.uDecor.value = sceneCtx.scene.userData.harborDetail;
+  });
   const material = new THREE.ShaderMaterial({
     uniforms,
     clipping: true,
@@ -713,9 +720,6 @@ export async function createWaterSurface(
       uniforms.uWindDir.value.set(wx, wz);
       uniforms.uWindSpeed.value = windKt;
       uniforms.uTime.value = timeSec;
-      uniforms.uDecor.value = sceneCtx.getPerfProfile() === "high" &&
-        !sceneCtx.scene.userData.analysis && !sceneCtx.layers.isVisible("waveExposure") &&
-        !sceneCtx.layers.isVisible("ukcOverlay") ? 1 : 0;
     },
     ingestTerrainTile,
     setFloodMaskTexture(tex: THREE.Texture | null) {

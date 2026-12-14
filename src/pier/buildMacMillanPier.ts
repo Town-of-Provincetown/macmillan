@@ -1,5 +1,5 @@
 import { installPierDetail, type PierDetailState } from "./detail";
-import { decodeSoundings } from "./profileGeometry";
+import { decodeSoundings, proposalVolumes } from "./profileGeometry";
 import { parseLodMode, type LodMode } from "../town/progressiveLod";
 import * as THREE from "three";
 import {
@@ -679,7 +679,10 @@ export function buildMacMillanPier(
 
     const segs: number[] = [];
     for (let s = 0; s < 1221.93; s += 20) segs.push(s);
-    segs.push(1221.93);
+    // Preserve surveyed transitions even when a 20 ft tessellation interval
+    // straddles two zones (notably the pairs of closely spaced bents).
+    segs.push(558, 684, 931, 1221.93);
+    segs.sort((a, b) => a - b);
 
     const zoneAt = (s: number) => {
       if (s >= 558 && s <= 684)
@@ -1800,7 +1803,6 @@ export function buildMacMillanPier(
   // -------------------------------------------------------------------------
   function ensureProposal() {
     if (layerGroups.modernization.children.length) return;
-    const cp = pierData.controlPoints;
     const matGhost = new THREE.MeshStandardMaterial({
       color: 0x06b6d4,
       emissive: 0x0891b2,
@@ -1829,10 +1831,9 @@ export function buildMacMillanPier(
       if (lbl) labels.addPierLabel(lbl, x, y + h + 4, z, "proposed");
     };
 
-    addGhostBox(cp.E[0], 10.5, cp.E[1] + 95, 14, 6, 190, "PROP: +190' Wave Attenuator");
-    addGhostBox(225, 10.5, 948, 290, 3.5, 12, "PROP: North Fishing Floats");
-    addGhostBox(215, 10.5, 1108, 265, 3.5, 12, "PROP: South Fishing Floats");
-    addGhostBox(250, 26, 1252, 50, 18, 20, "PROP: Catch-Storage & Ice Bldg");
+    for (const {x, y, z, w, h, d, label} of proposalVolumes(pierData)) {
+      addGhostBox(x, y, z, w, h, d, "PROP: " + label);
+    }
   }
 
   // Structural 3D Callout Labels (transformed into Town World Space via addPierLabel)

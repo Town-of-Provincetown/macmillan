@@ -4,6 +4,8 @@
 
 ## From the world to the pier
 
+If the globe cannot load, [open the pier directly](https://town-of-provincetown.github.io/macmillan/?mode=desktop), then select **Load town & analysis**. Use the [2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) for a keyboard presentation if 3D is slow. If the network drops, reopen the prepared bookmark in the same Chrome profile. Keep station updates off and use the saved Ryder example.
+
 Choose **MacMillan Pier** to fly from Earth into a north-up overhead view of the pier. Drag, scroll, or press a key to take control at any time during the flight. If your device uses reduced motion, the overhead pier view opens directly.
 
 To explore at your own pace, drag to spin Earth and scroll, pinch, or use **+** and **−** to zoom. Select **Provincetown** to center the town at town-overview scale; the label fades out cleanly as town detail becomes visible and returns when zooming back out. Continue zooming in to cross-fade smoothly into the north-up overhead 3D view. Drag to pan, scroll or pinch to zoom around the cursor, and choose **3D** when you want to tilt into an angled 3D view (or **2D** to return overhead). Zoom back out to cross-fade smoothly to the globe.
@@ -44,6 +46,10 @@ Choose **Views → Offline meeting copy → Prepare**. Wait for **Ready** and re
 - **Views → Long Point · shoreline history** compares solid and dashed high-water lines at a fixed scale. Fade one with the arrow keys. Survey indicators differ. Avoid inferring erosion rates. Close and retry if the lines are unavailable. See [harbor sources](harbor-history.md).
 - For a low-motion presentation, use the 2D map, search, exact water levels and the numeric section readout. Use Tab, Enter and arrow keys. For exports, engineering tools and Board preferences, see the [control map](public-tour.md).
 
+## Present a view
+
+After loading the town, choose **Tools → Views → Present**. The large buttons offer Pier and Waterfront viewpoints, plan and angled views, zoom, and optional full screen. Press **Escape** or choose **Exit presentation** to return to the previous layout at your current camera position. Board preferences and operational connections stay in place. For stationary changes, enable reduced motion before opening the site or use the 2D map.
+
 ## Shared views
 
-Version 1 carries town coordinates in feet, orbit, public search ID, built-in layer switches, display mode, datum, water, rain, scenario, sky and optional section, exercise, replay or survey state. Target and radius round to 0.01 ft. Live environmental inputs become a time-stamped snapshot. Board preferences, imported files, relay URLs, staff credentials and fault commands are excluded. Asset QR links take precedence. A missing feature or incompatible link shows a notice. Public datasets may change between builds.
+Version 1 carries town coordinates in feet, orbit, public search ID, built-in layer switches, display mode, datum, water, rain, scenario, sky and optional section, exercise, replay or survey state. Target and radius round to 0.01 ft. Live environmental inputs become a time-stamped snapshot. Board preferences, imported files, relay URLs, staff credentials and fault commands are excluded. Asset QR links take precedence. A missing feature or incompatible link shows a notice. New links include a fingerprint of the public survey and data manifests. A notice warns when the current data differs. Confirm any changed values before presenting.

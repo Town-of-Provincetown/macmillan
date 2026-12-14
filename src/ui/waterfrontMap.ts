@@ -1,8 +1,9 @@
+import { conditions, replayDates, validDay } from "../sim/daySamples";
 import { openWorld } from "./world";
 import { convertElevation, formatElev, lonLatToTownXZ, pierLocalXZToTown, pierPoint, toNavd88 } from "../core/coords";
 import type { AssetExposureData, BuildingRecord, Datum, FloodManifest, PierData, RoadSegment, SearchIndexEntry } from "../core/types";
-import { readView, viewUrl, type PublicView } from "../core/viewState";
-import { buildingThreshold, summarizeExposure } from "../sim/exposure";
+import { readView, viewDatasetChanged, viewUrl, type PublicView } from "../core/viewState";
+import { buildingThreshold, exposureLabel, parcelIndex, summarizeExposure } from "../sim/exposure";
 import type { MapSession } from "./meeting";
 import { mountShoreline } from "./shoreline";
 import { initProfile } from "./profile";
@@ -80,6 +81,7 @@ export async function openMap(session?: MapSession) {
     <input type="search" aria-label="Find an address or asset" placeholder="Find an address or asset">
     <div class="hits"></div>
     <output id="map-selection">Select a building or search by address.</output>
+    <select id="map-structure" aria-label="Structure on this parcel" hidden></select>
     <div class="strip"><button aria-label="Zoom in" id="zoom-in">＋</button><button aria-label="Zoom out" id="zoom-out">−</button>
     <small>North ↑ · Drag or use arrow keys</small></div>
     <label>Simulated water · ft <select id="map-datum" aria-label="Vertical datum"><option>NAVD88</option><option>MLW</option><option>MLLW</option></select>
@@ -90,7 +92,7 @@ export async function openMap(session?: MapSession) {
     <select id="map-project" aria-label="Proposed barrier"><option value="">No project</option></select>
     <output id="map-results"></output>
     <small>Orange = exposed · ✓ = exposure removed · dashed = proposal. Screening estimates only. Shoreline approximated at 0 ft NAVD88.</small>
-    <div id="map-section"></div><div id="map-shore"></div>
+    <output id="map-replay"></output><div id="map-section"></div><div id="map-shore"></div>
     <button id="map-share">Copy public view</button><input class="link" readonly aria-label="Public view" hidden>
     <small>3D orbit and engineering tools require WebGL 2. Map elevations are terrain estimates, not surveyed floors. Flood cells are 31.25 ft in the core and 62.5 ft beyond.</small>
   </aside><canvas tabindex="0" aria-label="North-up waterfront. Pan with arrows and zoom with plus or minus."></canvas>`;
@@ -111,15 +113,37 @@ export async function openMap(session?: MapSession) {
   const url = new URL(location.href);
   const initial = session?.initial ?? readView();
   const view: PublicView = {
+    // Preserve supported 3D settings when a link is opened on a 2D-only device.
+    mode: initial?.mode, sky: initial?.sky, visibility: initial?.visibility,
+    captured: initial?.captured, section: initial?.section,
     target: initial ? [...initial.target] : [100,10,170], tide: initial?.tide ?? 4.35,
     scenarios: initial?.scenarios ?? [], rain: initial?.rain ?? 0, datum: initial?.datum ?? "NAVD88",
     feature: initial?.feature, flood: initial?.flood ?? "connected",
     orbit: initial?.orbit ? [...initial.orbit] : [1550,0,0.1],
   };
+  const replay = initial?.replay as {day?: string; second?: number} | undefined;
+  if (replay && typeof replay.day === "string" && replayDates.includes(replay.day) &&
+      typeof replay.second === "number" && replay.second >= 0 && replay.second <= 86400) {
+    const {day, second} = replay;
+    view.replay = {day, second};
+    const output = get("#map-replay");
+    output.textContent = "Loading paused harbor day…";
+    void fetch(import.meta.env.BASE_URL+"data/replay/"+day+".json", {signal:listeners.signal})
+      .then(response => response.json()).then(data => {
+        if (!validDay(data, day)) throw Error();
+        output.textContent = "Paused replay · KPVC wind and sky · " + conditions(data, second).description +
+          ". Flood simulation uses the separate water level above.";
+      }).catch(() => { output.textContent = "Replay unavailable. Refresh the meeting copy."; });
+  }
   const asset = url.searchParams.get("asset");
   if (asset && !initial && /^[\w.-]{1,90}$/.test(asset)) view.feature = "infra:" + asset;
   let observer: ResizeObserver | undefined;
-  get("#recover").onclick = async () => {
+  const recover = get<HTMLButtonElement>("#recover");
+  let sectionSnapshot = (): unknown => initial?.section;
+  recover.onclick = async () => {
+    view.section = sectionSnapshot();
+    recover.disabled = true;
+    status.textContent = "Checking 3D availability…";
     try {
       if (session) await session.recover(view);
       else {
@@ -135,15 +159,22 @@ export async function openMap(session?: MapSession) {
       document.getElementById("explore-tools")!.append(pack);
       modal.close();
       modal.remove();
-    } catch (error) { status.textContent = String(error); }
+    } catch (error) {
+      recover.disabled = false;
+      status.textContent = String(error);
+      recover.focus();
+    }
   };
   const {pier,roads,exposure,manifest,entries,buildings,base} = await loadMap();
   if (!modal.isConnected) return;
-  status.textContent = !initial && url.searchParams.has("view") ? "Invalid shared view. Showing the pier." : "";
+  status.textContent = initial && viewDatasetChanged(initial)
+    ? "The public dataset has changed since this link was created. Results use the current data."
+    : !initial && url.searchParams.has("view") ? "Invalid shared view. Showing the pier." : "";
   const canvas = get<HTMLCanvasElement>("canvas");
   const ctx = canvas.getContext("2d")!;
   shoreline.restore((initial?.replay as { shore?: unknown } | undefined)?.shore);
   const profile = initProfile(get("#map-section"),pier,view.tide,view.datum!);
+  sectionSnapshot = profile.snapshot;
   if (initial?.section) {
     profile.restore(initial.section);
   }
@@ -215,7 +246,14 @@ export async function openMap(session?: MapSession) {
       ctx.stroke();
     }
   }
+  const structure = get<HTMLSelectElement>("#map-structure");
+  const parcels = parcelIndex(exposure);
+  structure.onchange = () => {
+    const entry = index.get(structure.value);
+    if (entry) select(entry);
+  };
   function inspect() {
+    structure.hidden = true;
     const entry = index.get(view.feature ?? "");
     if (!entry) {
       if (view.feature) get("#map-selection").textContent = "Selection unavailable in this dataset.";
@@ -223,11 +261,23 @@ export async function openMap(session?: MapSession) {
     }
     const b = exposure.buildings.find(b => b.id === entry[0]);
     const fmt = (value:number) => formatElev(value,view.datum!);
-    const count = b?.locId ? exposure.buildings.filter(e => e.locId === b.locId).length : 0;
+    const ids = b?.locId ? parcels.get(b.locId) ?? [] : [];
+    const count = ids.length;
+    if (count > 1 && b) {
+      if (structure.value !== b.id) {
+        structure.replaceChildren(...ids.map(id => new Option(id, id)));
+        structure.value = b.id;
+      }
+      structure.hidden = false;
+    }
+    const exposed = summary.flooded.has(entry[0]);
+    const status = b && view.flood === "connected" ?
+      exposureLabel(exposed, exposed || summary.changed.has(b.id), buildingThreshold(b,view.scenarios) <= view.tide) :
+      exposed ? "Exposed" : "Not flagged";
     const threshold = b && view.flood === "connected" ?
       `\nModeled coastal threshold · ${fmt(b.minReach)} → ${fmt(buildingThreshold(b,view.scenarios))}` : "";
     get("#map-selection").textContent = entry[1] + "\n" + entry[2] + (b ?
-      `\n${b.id} · ${count ? count + " on parcel" : "No parcel match"}\nGround ${fmt(b.groundNavd88Ft)} · ${summary.flooded.has(b.id)?"Exposed":"Not flagged"}${threshold}` : "");
+      `\n${b.id} · ${count ? count + " on parcel" : "No parcel match"}\nGround ${fmt(b.groundNavd88Ft)} · ${status}${threshold}` : "");
   }
   function update() {
     level.value = convertElevation(view.tide,view.datum!).toFixed(2);
@@ -264,6 +314,7 @@ export async function openMap(session?: MapSession) {
       else {
         view.target = [local.x,0,local.z];
         view.feature = undefined;
+        structure.hidden = true;
         view.orbit![0] = local.radius;
         get("#map-selection").textContent = "Select a building or search by address.";
         draw();

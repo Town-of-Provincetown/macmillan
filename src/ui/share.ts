@@ -1,4 +1,5 @@
-import { layers, readView, viewUrl, type PublicView } from "../core/viewState";
+import { installPresentation } from "./presentation";
+import { layers, readView, viewUrl, viewDatasetChanged, type PublicView } from "../core/viewState";
 import type { AppController } from "./controls";
 
 interface Extension {
@@ -44,6 +45,7 @@ function notice(text: string) {
 }
 
 export async function installShare(app: AppController, extra: Extensions) {
+  installPresentation(app);
   const host = document.getElementById("explore-tools")!;
   const copy = document.createElement("button");
   copy.id = "share-view";
@@ -81,6 +83,7 @@ export async function installShare(app: AppController, extra: Extensions) {
   if (!params.has("view")) return;
   const view = readView();
   if (!view) return notice("Invalid or unsupported view. Showing the pier");
+  if (viewDatasetChanged(view)) notice("Original dataset unavailable. Showing current public data");
   const {env, sceneCtx} = app;
   try {
     if (view.sky) {
@@ -106,7 +109,14 @@ export async function installShare(app: AppController, extra: Extensions) {
       }
     });
     for (const key of ["comparison","section","replay"] as const) {
-      if (view[key] != null) await extra[key].restore(view[key]);
+      if (view[key] == null) continue;
+      await extra[key].restore(view[key]);
+      if (key === "section") {
+        if (extra.section.snapshot()) document.querySelector<HTMLButtonElement>('#public-modes [data-workspace="inspect"]')?.click();
+        else notice("Shared section unavailable in this survey");
+      }
+      if (key === "replay" && (view.replay as {day?:string}).day && !(extra.replay.snapshot() as {day?:string} | null)?.day)
+        notice("Recorded day unavailable. Showing saved conditions");
     }
     if (view.captured) notice("Frozen conditions from " + view.captured);
   } catch (err) {

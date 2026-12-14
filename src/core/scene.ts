@@ -397,6 +397,7 @@ export function initScene(
     shiftKey: boolean;
   }
 
+  const reduceCameraMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const initPreset = CAM_PRESETS.overview;
   const activePointers = new Map<number, ActivePointer>();
   let gestureHadMultiTouch = false;
@@ -484,7 +485,7 @@ export function initScene(
     },
     updateCamera(dt = 1 / 60) {
       const clampedDt = Math.max(0.001, Math.min(0.1, dt));
-      const k = 1 - Math.exp(-9.05 * clampedDt);
+      const k = reduceCameraMotion.matches ? 1 : 1 - Math.exp(-9.05 * clampedDt);
       this.theta += (this.tTheta - this.theta) * k;
       this.phi += (this.tPhi - this.phi) * k;
       this.radius += (this.tRadius - this.radius) * k;
@@ -786,6 +787,7 @@ export function initScene(
   window.addEventListener("keydown", (e) => {
     const tag = (document.activeElement as HTMLElement | null)?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (document.body.classList.contains("world-globe-ui")) return;
     keys[e.code] = true;
   });
   window.addEventListener("keyup", (e) => {
@@ -873,6 +875,11 @@ export function initScene(
       renderer.setPixelRatio(computeTargetPixelRatio(perfProfile));
       window.dispatchEvent(new Event("pier-quality"));
     }
+    // One uniform switch for the harbor, kept independent of data and alert layers.
+    scene.userData.harborDetail = scene.userData.analysis ||
+      layers.isVisible("waveExposure") || layers.isVisible("ukcOverlay") ||
+      layers.isVisible("townXray") || governor.level >= 2 ? 0 :
+      perfProfile === "high" ? 1 : governor.level || lastMoving ? .35 : .65;
     for (const callback of drawHooks) callback(governor.level);
     renderer.shadowMap.autoUpdate = governor.level === 0;
     if (governor.level && ++shadowFrame % (1 << governor.level) === 0) {

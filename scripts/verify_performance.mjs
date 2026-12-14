@@ -410,4 +410,19 @@ assert(deck.children[1].layers.test(camera.layers));
   }
 }
 
+// A 20-minute synthetic trace checks repeated zooms with a fast mean but a
+// >50 ms tail. This is deterministic governor coverage, not a device benchmark.
+{
+  const q = new QualityGovernor();
+  let t = 1;
+  q.sample(t, false);
+  for (let frame = 1; t < 1_200_000; frame++) {
+    const moving = frame % 100 < 60;
+    q.sample(t += moving && frame % 6 === 0 ? 57 : 16, moving);
+    if (t > 5000) assert.equal(q.level, 3, "Avoid oscillating between repeated gestures");
+  }
+  q.sample(t += 60000, false);
+  assert.equal(q.level, 3, "Ignore hidden-tab gaps");
+}
+
 console.log("Performance instrumentation, profiles, batching, compaction and hysteresis passed.");

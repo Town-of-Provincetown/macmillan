@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { build } from 'esbuild';
-import { Plane, Vector3 } from 'three';
+import { Plane, Vector3, Group, Mesh, BoxGeometry, MeshBasicMaterial, FrontSide, DoubleSide, Raycaster } from 'three';
 
 const { outputFiles } = await build({
   stdin: {
@@ -48,4 +48,32 @@ assert.equal(api.sectionClips(new Vector3(0,0,0)), true);
 assert.equal(api.sectionClips(new Vector3(0,0,1)), false);
 api.setSectionPlane(null);
 assert.equal(api.sectionClips(new Vector3(0,0,0)), false);
+// The cut intersects the ice building at the named T-head stop, never
+// at the approach. Longitudinal and transverse extents differ.
+const t = api.bentFrame(fixture, 65);
+const [crossing] = api.proposalFootprints(fixture, t, false, 50);
+assert.match(crossing.label, /Ice/);
+close(crossing.end - crossing.start, 20);
+const [along] = api.proposalFootprints(fixture, t, true, 50);
+close(along.end - along.start, 50);
+assert.deepEqual(api.proposalFootprints(fixture, api.bentFrame(fixture, 14), false, 50), []);
+
+// Front wall removed, retained wall still selectable. Shared materials
+// recover the original sidedness on exit, including repeated toggles.
+const group = new Group();
+const cap = new Mesh(new BoxGeometry(1,1,1), new MeshBasicMaterial());
+group.add(cap, cap.clone());
+const ray = new Raycaster(new Vector3(0,0,2), new Vector3(0,0,-1));
+const retained = () => ray.intersectObject(cap).filter(hit => !api.sectionClips(hit.point));
+for (let i=0; i<10; i++) {
+  api.setSectionPlane(new Plane(new Vector3(0,0,-1), 0));
+  assert.equal(retained().length, 0);
+  const restore = api.revealSupportInteriors(group);
+  assert.equal(cap.material.side, DoubleSide);
+  close(retained()[0].point.z, -.5);
+  restore();
+  api.setSectionPlane(null);
+  assert.equal(cap.material.side, FrontSide);
+  close(retained()[0].point.z, .5);
+}
 console.log("Section geometry, datums, coverage, clipping and tide checks passed for 70 supports.");

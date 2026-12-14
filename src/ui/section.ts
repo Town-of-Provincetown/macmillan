@@ -3,7 +3,7 @@ import { PIER_ROT_Y, pierLocalToTown, townXZToPierLocal, approxStation } from ".
 import type { SceneContext } from "../core/scene";
 import type { PierData } from "../core/types";
 import { bentFrame } from "../pier/profileGeometry";
-import { setSectionPlane } from "../pier/sectionPlane";
+import { revealSupportInteriors, setSectionPlane } from "../pier/sectionPlane";
 import type { PierInfraController } from "../sim/pierInfra";
 import type { InspectorController } from "./inspector";
 import type { AppController } from "./controls";
@@ -23,7 +23,7 @@ export function initSection(
   inspect.type = equipment.type = "button";
   inspect.textContent = "Inspect zone";
   actions.append(inspect, equipment);
-  let previous: { planes: Plane[]; first?: boolean; proposal: boolean } | undefined;
+  let previous: { planes: Plane[]; first?: boolean; proposal: boolean; restoreSides: () => void } | undefined;
   let proposal = false;
   function setProposal(value: boolean) {
     proposal = value;
@@ -39,6 +39,7 @@ export function initSection(
       if (previous) {
         renderer.clippingPlanes = previous.planes;
         raycaster.firstHitOnly = previous.first;
+        previous.restoreSides();
         setSectionPlane(null);
         setProposal(previous.proposal);
         previous = undefined;
@@ -48,7 +49,8 @@ export function initSection(
     if (!previous) {
       previous = {
         planes: renderer.clippingPlanes, first: raycaster.firstHitOnly,
-        proposal: layers.isVisible("modernization")
+        restoreSides: revealSupportInteriors(layers.getLayer("substructure")),
+        proposal: layers.getLayer("modernization")?.visible ?? false
       };
       // BVH must return deeper intersections when the front face is clipped.
       raycaster.firstHitOnly = false;
@@ -74,7 +76,7 @@ export function initSection(
     let nearest = "";
     let distance = Infinity;
     for (const asset of infra.getAssets()) {
-      if (!asset.sensorId && asset.telemetryMode === "manual") continue;
+      if (asset.telemetryMode === "manual") continue;
       const p = infra.getAssetWorldPosition(asset.assetId);
       if (!p || plane.distanceToPoint(p) < 0) continue;
       const d = target.distanceTo(p);
@@ -119,7 +121,7 @@ export function initSection(
     snapshot: profile.snapshot,
     restore: profile.restore,
     update() {
-      const visible = layers.isVisible("modernization");
+      const visible = layers.getLayer("modernization")?.visible ?? false;
       if (visible) app.pier.ensureProposal();
       if (!previous) return;
       if (visible !== proposal) profile.proposal(visible);

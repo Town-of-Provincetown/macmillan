@@ -380,6 +380,7 @@ export function createBoardModeController(params: {
       .forEach((btn) => {
         const active = btn.dataset.tabBtn === tab;
         btn.classList.toggle("active", active);
+        btn.tabIndex = active ? 0 : -1;
         btn.setAttribute("aria-selected", active ? "true" : "false");
       });
 

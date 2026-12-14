@@ -216,7 +216,7 @@ export function createAlertsHud(params: {
         <span class="ah-feed-pill" id="ah-feed-pill" style="display:none"></span>
         <span class="ah-badge ok" id="ah-badge">(0/0)</span>
       </div>
-      <button type="button" class="icon-btn ah-toggle-btn" id="ah-toggle" title="Collapse / expand pier alerts" aria-expanded="false">▸</button>
+      <button type="button" class="icon-btn ah-toggle-btn" id="ah-toggle" aria-label="Toggle pier alerts" title="Collapse / expand pier alerts" aria-expanded="false">▸</button>
     </div>
     <div class="ah-body" id="ah-body">
       <div class="ah-filters" id="ah-filters" role="group" aria-label="Filter pier assets"></div>
@@ -238,6 +238,7 @@ export function createAlertsHud(params: {
   const listEl = el.querySelector<HTMLElement>("#ah-list")!;
 
   let activeFilter: AlertFilter = "all";
+  let autoExpanded = false;
   let prevCriticalCount = 0;
   let prevUnackedCount = 0;
 
@@ -260,6 +261,7 @@ export function createAlertsHud(params: {
   }
 
   headEl.addEventListener("click", () => {
+    autoExpanded = false;
     const nextCollapsed = !el.classList.contains("collapsed");
     setCollapsed(nextCollapsed);
     if (!nextCollapsed) {
@@ -281,8 +283,8 @@ export function createAlertsHud(params: {
     const summary = alerts.getSummary();
     const feed = alerts.getFeedStatus();
     if (!feed.isLive) {
-      feedPillEl.style.display = "none";
-      feedPillEl.textContent = "";
+      feedPillEl.style.display = "inline-flex";
+      feedPillEl.textContent = "SIM";
       feedPillEl.className = "ah-feed-pill";
       feedPillEl.removeAttribute("title");
     } else {
@@ -307,13 +309,25 @@ export function createAlertsHud(params: {
 
     const criticalCount =
       summary.alarmCount + summary.commLostCount + summary.notWorkingCount;
+    // Keep critical equipment status visible even in collapsed and clean views.
+    document.body.classList.toggle("has-alerts", criticalCount > 0);
+    const session = document.getElementById("session-state");
+    const source = !feed.isLive ? "Simulated equipment" :
+      feed.mode === "connecting" ? "Connecting to equipment" :
+      feed.mode === "live_sse" || feed.mode === "live_poll" ? "Live equipment" :
+      "Equipment feed unavailable";
+    if (session && session.textContent !== source) session.textContent = source;
     const unackedCount = summary.unacknowledgedCount;
 
     if (
       (prevCriticalCount === 0 && criticalCount > 0) ||
       (prevUnackedCount === 0 && unackedCount > 0)
     ) {
+      autoExpanded ||= el.classList.contains("collapsed");
       setCollapsed(false);
+    } else if (autoExpanded && !criticalCount && !unackedCount) {
+      autoExpanded = false;
+      setCollapsed(true);
     }
     prevCriticalCount = criticalCount;
     prevUnackedCount = unackedCount;

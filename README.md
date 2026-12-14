@@ -7,7 +7,7 @@ Interactive, survey-accurate 3D digital twin and WebGL simulation platform cover
 
 ## Explore from Earth
 
-Spin the globe and zoom into Provincetown, or select **MacMillan Pier**. Choose **Tools** to search, switch views or change layers. **Simulate** compares the connected flood model with a proposed dune. **Inspect** opens the pier section and the engineering tools. The [meeting guide](docs/guide.md) covers offline preparation, recovery, sharing and data sources. [Open the 2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) if WebGL is unavailable.
+Spin the globe and zoom into Provincetown, or select **MacMillan Pier**. If globe navigation is unavailable, [open the pier directly](https://town-of-provincetown.github.io/macmillan/?mode=desktop). Choose **Tools** on globe arrival to search, switch views or change layers. **Simulate** compares the connected flood model with a proposed dune. **Inspect** opens the pier section and the engineering tools. The [meeting guide](docs/guide.md) covers offline preparation, recovery, sharing and data sources. [Open the 2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) if WebGL is unavailable.
 
 Flood counts describe modeled exposure. The assessed total counts each affected matched parcel once and cannot predict damage. The storm exercise is synthetic. Check the [release record](docs/release.md) for measurements and pending hardware tests.
 
@@ -86,5 +86,5 @@ python3 pilot/qr/generate_qr_sheet.py --verify
 ```
 
 ### Deployment
-- **Frontend (GitHub Pages):** Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) automatically typechecks (`npx tsc --noEmit`), builds (`npm run build`), and deploys `./dist` to GitHub Pages on push to `main`.
+- **Frontend (GitHub Pages):** Workflow [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) automatically typechecks (`npx tsc --noEmit`), builds (`npm run build`), and deploys `./dist` to GitHub Pages on push to `prod`.
 - **Telemetry Relay (Railway):** Root [`Dockerfile`](Dockerfile) and [`.dockerignore`](.dockerignore) build the Phase 4D telemetry relay container (`relay/server.mjs`, persistent `/app/relay/data` volume, `/api/health` healthcheck) deployed on Railway at `https://macmillan-production.up.railway.app`. See [`relay/README.md`](relay/README.md) for full configuration and Cloudflare Worker / LAN deployment options.

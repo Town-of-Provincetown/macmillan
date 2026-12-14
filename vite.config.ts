@@ -44,7 +44,12 @@ function meetingLayers(dir: string) {
 
 export default defineConfig({
   base: "./",
-  define: { __MHW_MASK__: JSON.stringify([startupMask("town"), startupMask("core")]) },
+  define: {
+    __PUBLIC_DATASET__: JSON.stringify(digest([
+      "buildings/manifest.json", "flood/manifest.json", "pier/macmillan_pier.json",
+      "replay/manifest.json", "terrain/manifest.json"
+    ].map(path => digest(readFileSync(join("public/data", path)))).join("")).slice(0, 12)),
+    __MHW_MASK__: JSON.stringify([startupMask("town"), startupMask("core")]) },
   build: {
     outDir: "dist",
     sourcemap: false,

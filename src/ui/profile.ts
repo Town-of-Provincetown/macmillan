@@ -1,6 +1,6 @@
 import { convertElevation } from "../core/coords";
 import type { Datum, PierData } from "../core/types";
-import { bedAt, bentFrame, readings } from "../pier/profileGeometry";
+import { bedAt, bentFrame, readings, proposalFootprints } from "../pier/profileGeometry";
 import "./profile.css";
 
 export type SectionState = {
@@ -41,7 +41,7 @@ export function initProfile(
       <button type="button">Reset</button>
     </div>
     <svg viewBox="0 0 300 145" role="img" aria-label="Deck, pile caps, piles, waterline and seabed in feet">
-      <g></g>
+      <g></g><g class="footprints" fill="#67e8f9"></g>
       <line stroke="#2dd4ff" x1="40" x2="290" stroke-width="2"/>
       <line stroke="#ffcc65" y1="5" y2="140" stroke-dasharray="4 2"/>
     </svg>
@@ -66,6 +66,7 @@ export function initProfile(
   const graph = root.querySelector("g")!;
   const [waterLine, cursor] = root.querySelectorAll("line");
   const output = root.querySelector("output")!;
+  const overlay = root.querySelector(".footprints")!;
   const changeText = root.querySelector("p")!;
   const state = { ...defaults };
   const frames = [...data.bents, ...data.tBents].map(b => bentFrame(data, b.num));
@@ -113,7 +114,7 @@ export function initProfile(
       ? state.offset < supports[0].at || state.offset > supports.at(-1)!.at ? null :
         supports.reduce((a,b) => Math.abs(a.at-state.offset) <= Math.abs(b.at-state.offset) ? a : b).frame
       : Math.abs(state.offset) <= f.width / 2 ? f : null;
-    root.querySelector("small")!.textContent = `${sample.source}. Model deck and projected piles. Pile tips unknown.`;
+    root.querySelector("small")!.textContent = `${sample.source}. Green bed = CCS, brown = estimate. Model deck and projected piles. Pile tips unknown.`;
     read();
   }
   function draw() {
@@ -166,8 +167,15 @@ export function initProfile(
     const info = data.inspections[f.zone];
     const t = data.tBents[f.num - data.bents.length - 1];
     const ends = t ? ` North / south deck ${t.deckElNorth} / ${t.deckElSouth} ft MLW. Model uses a flat deck.` : "";
+    const footprints = value ? proposalFootprints(data, f, state.longitudinal, span) : [];
+    overlay.innerHTML = footprints.map(({start, end}) =>
+      `<rect x="${Math.min(X(start), X(end))}" y="4" width="${2.5*(end-start)}" height="6"/>`
+    ).join("");
+    const crossing = footprints.length
+      ? "Cyan bar shows approximate footprint · " + footprints.map(p => p.label).join(", ")
+      : "No proposed footprint crosses this profile";
     changeText.textContent = value
-      ? `Foth Phase 1 · proposed${onChange ? " in cyan" : ""}. Replace finger piers with floats, extend attenuator 190 ft and add T-Head ice building. Design sections unknown. Profile shows existing structure.`
+      ? `Foth Phase 1 · proposed${onChange ? " in cyan" : ""}. Replace finger piers with floats, extend attenuator 190 ft and add T-Head ice building. ${crossing}. Design elevations unknown. Profile shows existing structure.`
       : `Zone condition · ${info.rating}. No individual pile assessment. ${info.source}.${ends}`;
     if (notify && root.open) onChange?.(state, true);
   }

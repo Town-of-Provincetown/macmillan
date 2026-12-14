@@ -1,6 +1,30 @@
-# Waterfront alpha release record · December 12, 2026
+# Milestone 1 release candidate · December 13, 2026
 
-**Merge for alpha iteration. Keep both public release decisions pending.** This candidate combines the [waterfront demonstration](guide.md) and the extended route in one build. The cloud environment has no physical ChromeOS device or meeting-room display. A separate first-release hardware benchmark was not taken.
+**Hold public sign-off until the Chromebook and Board pass the physical rehearsal.** The [milestone](https://github.com/Town-of-Provincetown/macmillan/milestone/1) builds on `prod` at `9303953`. The [roadmap](https://github.com/Town-of-Provincetown/macmillan/issues/25) defines the device targets. No same-device baseline or first-release measurement is available in this workspace.
+
+## Candidate evidence
+
+- The integrated production build and TypeScript checks passed. The final offline manifest `89e8b6dd7303` passed SHA-256 validation for all 159 files (12,973,662 bytes). Run `npm run verify:release` with Node 22.18+ and Python with NumPy, Pillow, PyProj, Rasterio and Shapely 2. The suite covers public data, coordinates, graphics, views, sections, flood calculations, replay, the local relay and all 22 asset QR codes. Optional checks against the original cached DEM and OSM landcover were skipped because those source caches were absent.
+- The [3D pier](bench/milestone-1/pier.jpg), [Ryder comparison](bench/milestone-1/ryder.jpg) and [2D recovery](bench/milestone-1/map.jpg) were captured on an integration build at the Pages subpath. Both views returned 352 → 255 structures, 127 → 105 road segments and $878,131,780 → $618,294,780 assessed at +9.50 ft NAVD88. The 3D test also passed +13.50 ft, +14.00 ft and a return to +9.50 ft.
+- [Linux Chromium with SwiftShader](bench/milestone-1/startup.json) reached a controllable pier in **19.92 seconds** and town analysis in **110.01 seconds** on one throttled direct load at 10 Mbps and 50 ms latency under concurrent tests. This single run exceeded the five-second goal. The target uses five cold loads on each physical device.
+- The [meeting test](../scripts/verify_meeting.py) exercised the Pages subpath, cancellation, missing and stale files, low storage, redeployment, reconnection and offline startup. Integration pack `84180753136f` had 159 files, 12,971,440 bytes and 13,022,310 bytes of measured storage use. Resource Timing reported 19,749,164 transferred bytes. The offline globe shortcut took 30.34 seconds, shared 3D 91.11 seconds and 2D 2.23 seconds on the shared software renderer. Refresh the copy for each build.
+- Two forced WebGL losses recovered selection, +9.50 ft NAVD88 and the proposed pier section after moving from bent 47 to 48 in 2D at 1280 × 720 and 1366 × 768. The isolated [section test](../scripts/verify_section_ui.py) measured 2.7 ms p95 for JavaScript and SVG updates. GPU frame timing remains open. Only local equipment fixtures were used.
+- Touch and reduced-motion checks passed at 1280 × 720, 640 × 360 and 390 × 840. Compare [Desktop](bench/milestone-1/desktop-1280.jpg) and [Board](bench/milestone-1/board-1280.jpg), including the smaller [Desktop](bench/milestone-1/desktop-640.jpg) and [Board](bench/milestone-1/board-640.jpg) layouts. The dock and scorecard remained clear of the drawer, and the simulated alarm cleared after reset.
+- Desktop keyboard navigation, simulated critical alerts in Clean View, presentation exit, fresh shared-view restoration and the 390 × 844 touch globe route passed. The globe test measured 0.284, 0.127 and 0.508 CSS pixels of landmark drift. The cloud renderer timed out waiting for a mid-flight overlap during the [#33](https://github.com/Town-of-Provincetown/macmillan/issues/33) reversal. Recheck interruption and the remaining transition cases on hardware. High quality captures require a supported GPU.
+- [Source limits](harbor-history.md) include no approved historical aerial pair or verified storm time series. Use dated shoreline vectors, recorded airport weather, predicted tides, modeled sunlight and the explicitly simulated storm.
+
+## Physical rehearsal and handoff
+
+For [#40](https://github.com/Town-of-Provincetown/macmillan/issues/40) the presenter should follow the [waterfront route](guide.md) in a clean profile and again offline. For [#47](https://github.com/Town-of-Provincetown/macmillan/issues/47) repeat with the cutaway at bent 47, proposal toggle, replay of each season at noon Eastern, a complete 60-second day and the dated shoreline. Alternate these with Earth, Ryder and the crest comparison for 20 minutes. Verify alarms only in a local simulation. Use the [control checklist](public-tour.md) for keyboard, touch, 200% zoom, exports and asset links.
+
+Use one row per device, build, entry path and network state. Attach [benchmark JSON](performance.md), screenshots and unresolved defects to the corresponding issue. Record OS, browser, GPU, power, resolution, DPR, input types and quality. Compare the original baseline, waterfront release and full candidate using the same settings. Report missing heap samples as unavailable.
+
+| Device and build | Entry and network | Median cold ms (5 runs) | Motion FPS and p95 ms | Scorecard ms | Early, peak and late JS heap bytes | Resets and defects |
+| --- | --- | --- | --- | --- | --- | --- |
+| 4 GB Chromebook | Pending | | | | | |
+| Meeting display | Pending | | | | | |
+
+## Previous alpha · December 12, 2026
 
 ## Evidence
 
@@ -41,6 +65,8 @@ npm run build
 npm run preview
 # From another terminal
 python scripts/verify_public.py --executable "$CHROME"
+python scripts/verify_workspace.py --executable "$CHROME"
+python scripts/verify_graphics.py http://localhost:4173/ --chromium "$CHROME" --out dist/evidence/light
 python scripts/verify_meeting.py http://localhost:4173/ --chromium "$CHROME"
 python scripts/verify_world.py --executable "$CHROME"
 node --experimental-strip-types scripts/verify_lod.mjs --browser

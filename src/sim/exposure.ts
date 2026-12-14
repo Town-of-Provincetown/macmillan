@@ -9,6 +9,21 @@ export function buildingThreshold(b: Pick<Asset, "minReach" | "scenarios">, acti
   return threshold;
 }
 
+export function parcelIndex(data: AssetExposureData) {
+  const parcels = new Map<string, string[]>();
+  for (const {id, locId} of data.buildings) {
+    if (!locId) continue;
+    if (!parcels.has(locId)) parcels.set(locId, []);
+    parcels.get(locId)!.push(id);
+  }
+  return parcels;
+}
+
+export function exposureLabel(exposed: boolean, baseline: boolean, coastal: boolean) {
+  if (exposed) return coastal ? "Exposed in both cases" : "Rain ponding only";
+  return baseline ? "Baseline exposure removed" : "Below both thresholds";
+}
+
 // Assessor totals already include all condominium units. Exclude conflicts
 // across the inventory consistently, even if only one structure is exposed.
 const indexes = new WeakMap<AssetExposureData, Map<string, number | null>>();

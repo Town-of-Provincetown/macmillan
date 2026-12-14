@@ -1,7 +1,7 @@
 // Node 22.18+ can run these pure TypeScript modules directly.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { summarizeExposure } from "../src/sim/exposure.ts";
+import { summarizeExposure, parcelIndex, exposureLabel, buildingThreshold } from "../src/sim/exposure.ts";
 import { exercise, exerciseAt } from "../src/sim/stormExercise.ts";
 import { coastalPath } from "../src/sim/coastalPath.ts";
 import { convertElevation, toNavd88 } from "../src/core/coords.ts";
@@ -23,6 +23,19 @@ const buildings = ["west_end","center","east_end","upland","seashore"].flatMap(n
   JSON.parse(readFileSync("public/data/buildings/" + name + ".json","utf8")).buildings);
 const byId = new Map(buildings.map(b => [b.id,b]));
 const manifest = JSON.parse(readFileSync("public/data/flood/manifest.json","utf8"));
+const projects = manifest.scenarios.map(s => s.id);
+for (const [id, buildings, roads, value] of [
+  ["ryder_dune", 255, 105, 618294780],
+  ["west_end_barriers", 276, 99, 663797680],
+  ["long_point_dike", 333, 126, 819421000],
+  ["east_end_corridor", 232, 93, 630659880],
+  ["all", 39, 37, 85384200],
+]) {
+  const active = id === "all" ? projects : [id];
+  const {project, changed} = summarizeExposure(data, 9.5, active);
+  assert.deepEqual([project.buildings, project.roads, project.value, changed.size],
+    [buildings, roads, value, 352 - buildings]);
+}
 const grid = name => {
   const bytes = readFileSync("public/data/flood/" + name + ".bin");
   return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
@@ -38,10 +51,24 @@ const inland = data.buildings.find(b => b.minReach > 20);
 const multi = data.buildings.find(b => b.locId && buildings.some(other =>
   other.id !== b.id && other.locId === b.locId));
 const missing = data.buildings.find(b => !b.locId);
+const parcels = parcelIndex(data);
+assert.ok(parcels.get(multi.locId).includes(multi.id));
+assert.ok(parcels.get(multi.locId).length > 1);
+assert.ok(!parcels.has(missing.locId));
 for (const b of [waterfront, inland, multi, missing]) {
-  assert.ok(!summarizeExposure(data,b.minReach - 0.01,[]).flooded.has(b.id));
-  assert.ok(summarizeExposure(data,b.minReach,[]).flooded.has(b.id));
+  for (const datum of ["MLW", "MLLW", "NAVD88"]) {
+    for (const active of [[], dune]) {
+      const threshold = buildingThreshold(b, active);
+      const display = Number(convertElevation(threshold, datum).toFixed(2));
+      const exposed = input => summarizeExposure(data, Number(toNavd88(input, datum).toFixed(2)), active).flooded.has(b.id);
+      assert.ok(!exposed(display - 0.01));
+      assert.ok(exposed(display));
+    }
+  }
 }
+assert.equal(exposureLabel(true, true, false), "Rain ponding only");
+assert.equal(exposureLabel(false, true, false), "Baseline exposure removed");
+assert.equal(exposureLabel(true, true, true), "Exposed in both cases");
 const fixture = {roads:[], buildings:[]};
 function add(locId,totalVal,reach) {
   fixture.buildings.push({id:String(fixture.buildings.length),locId,totalVal,minReach:2,

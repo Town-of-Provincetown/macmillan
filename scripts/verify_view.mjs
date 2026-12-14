@@ -24,4 +24,19 @@ for (const patch of [{target:[1,2]},{rain:9},{feature:"<img>"},{scenarios:["foo"
 }
 for(const suffix of ["&asset=old","&view=1.test"]) assert.equal(readView(new URL(url+suffix)),null);
 for(const v of ["1.@@","2.e30","", "1."+ "x".repeat(5000)]) assert.equal(readView(new URL("?view="+v,base)),null);
+
+
+const section = {bent:47, offset:-3, longitudinal:true, reverse:false, proposed:true};
+const replay = {day:"2024-07-15", second:71.5, shore:["1933","2018",30]};
+const comparison = {building:"building-1", utc:1700000000000};
+const nested = readView(viewUrl({...state, section:{...section, privateLayer:"private"},
+  replay:{...replay, relay:"private"}, comparison:{...comparison, token:"secret"}},base));
+assert.deepEqual(nested.replay,replay);
+assert.deepEqual(nested.section,section);
+assert.deepEqual(nested.comparison,comparison);
+for (const patch of [{section:{...section,bent:0}}, {replay:{...replay,second:86401}},
+  {replay:42}, {comparison:"x"}, {comparison:{building:["private"]}}, {visibility:"111"}, {scenarios:["ryder_dune","ryder_dune"]}]) {
+  assert.throws(() => viewUrl({...state,...patch},base));
+}
+assert.equal(viewUrl(state,new URL("https://example.org//other.test/")).origin,base.origin);
 console.log("Shared view round trips, exclusions, precedence and invalid inputs passed");

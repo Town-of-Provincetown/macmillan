@@ -129,6 +129,16 @@ tick(16);
 assert.deepEqual(report().scorecardMs, [32, 200, 201], "sample each settled release once");
 assert.equal(bench.scorecardCount(), 3);
 assert.equal(report().scorecardPass, false);
+assert.equal(report().route.peakHeapBytes, null);
+bench.begin("cutaway");
+performance.memory = {usedJSHeapSize: 8192};
+tick(30);
+monitor.frame();
+performance.memory.usedJSHeapSize = 4096;
+tick(30);
+monitor.frame();
+assert.equal(report().route.heap, 4096);
+assert.equal(report().legs.cutaway.peakHeapBytes, 8192);
 // The globe may render long before the local scene can receive input.
 globeMarks.push({startTime: now});
 globeActive = true;

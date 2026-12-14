@@ -49,6 +49,8 @@ export function startBenchmark(
       motionPass: medianFPS !== null && medianFPS >= 30 && p95 !== null && p95 < 50,
       calls: percentile(rows.map(f=>f.calls), .5), triangles: percentile(rows.map(f=>f.triangles), .5),
       textures: rows.at(-1)?.textures, heap: rows.at(-1)?.heap,
+      peakHeapBytes: rows.reduce<number | null>((peak, row) =>
+        row.heap === undefined ? peak : Math.max(peak ?? 0, row.heap), null),
     };
   }
   let resets = 0;

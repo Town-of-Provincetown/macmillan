@@ -84,6 +84,8 @@ const PRESET_DISPLAY_NAMES: Record<string, string> = {
 };
 
 export interface AppController {
+  pierSection?: { snapshot(): unknown; restore(value: unknown): void };
+  harborReplay?: { pauseForMap(): unknown; resumeFromMap(): void };
   state: AppState;
   sceneCtx: SceneContext;
   pier: MacMillanPierBuild;
@@ -446,8 +448,8 @@ export function wireUIAndInteractions(params: {
     }
 
     if (tideSlider) {
-      const minVal = convertElevation(-2.0 - NAVD88_IN_MLW, state.datum);
-      const maxVal = convertElevation(19.0 - NAVD88_IN_MLW, state.datum);
+      const minVal = Math.min(valPrimary, convertElevation(-2.0 - NAVD88_IN_MLW, state.datum));
+      const maxVal = Math.max(valPrimary, convertElevation(19.0 - NAVD88_IN_MLW, state.datum));
       tideSlider.step = "0.01";
       tideSlider.setAttribute("aria-label", `Tide level in feet ${state.datum}`);
       tideSlider.min = minVal.toFixed(2);

@@ -18,22 +18,43 @@ async function savedPack(): Promise<Installed | undefined> {
   return response?.json();
 }
 
+async function digest(bytes: ArrayBuffer) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
+}
+
+async function validManifest(pack: Pack) {
+  const paths = new Set(pack.files.map(file => file.path));
+  return paths.size === pack.files.length && paths.has("index.html") &&
+    paths.has("data/pier/macmillan_pier.json") && paths.has("data/flood/scenarios/ryder_dune_core.bin") &&
+    pack.files.every(file => /^(index\.html|(assets|data)\/[\w./-]+)$/.test(file.path) &&
+      !file.path.includes("..") && /^[a-f0-9]{64}$/.test(file.sha256) &&
+      Number.isSafeInteger(file.bytes) && file.bytes >= 0) &&
+    pack.bytes === pack.files.reduce((sum, file) => sum + file.bytes, 0) &&
+    pack.version === (await digest(new TextEncoder().encode(JSON.stringify(pack.files)).buffer)).slice(0,12);
+}
+
 async function complete(pack: Installed) {
-  if (!await caches.has(pack.name)) return false;
-  const keys = new Set((await (await caches.open(pack.name)).keys()).map(key => key.url));
-  return pack.files.every(file => keys.has(absolute(file.path)));
+  if (!pack.name.startsWith(prefix) || !await caches.has(pack.name) || !await validManifest(pack)) return false;
+  const cache = await caches.open(pack.name);
+  // Verify stored bodies too. A stale entry may have the expected URL.
+  const queue = [...pack.files];
+  async function verify() {
+    while (queue.length) {
+      const file = queue.shift()!;
+      const hit = await cache.match(absolute(file.path));
+      if (!hit || await digest(await hit.arrayBuffer()) !== file.sha256) return false;
+    }
+    return true;
+  }
+  return (await Promise.all(Array.from({length: 5}, verify))).every(Boolean);
 }
 
 async function getManifest(): Promise<Pack> {
   const r = await fetch(absolute("meeting.json"), { cache: "no-store", credentials: "omit" });
   if (!r.ok) throw Error("Connect to check available copies.");
   const pack: Pack = await r.json();
-  if (!pack.files.some(file => file.path === "index.html") ||
-      !pack.files.every(file => /^(index\.html|(assets|data)\/[\w./-]+)$/.test(file.path) &&
-        !file.path.includes("..") && /^[a-f0-9]{64}$/.test(file.sha256) &&
-        Number.isFinite(file.bytes) && file.bytes >= 0)) {
-    throw Error("Invalid meeting manifest.");
-  }
+  if (!await validManifest(pack)) throw Error("Invalid meeting manifest.");
   return pack;
 }
 
@@ -57,9 +78,7 @@ async function prepare(pack: Pack, cancel: AbortController, progress: (bytes: nu
       const r = await fetch(url, { cache: "no-store", credentials: "omit", redirect: "error", signal });
       if (!r.ok) throw Error("Unavailable file " + file.path);
       const body = await r.arrayBuffer();
-      const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", body));
-      if (body.byteLength !== file.bytes ||
-          Array.from(hash, n => n.toString(16).padStart(2, "0")).join("") !== file.sha256) {
+      if (body.byteLength !== file.bytes || await digest(body) !== file.sha256) {
         throw Error("File changed during download. Check for updates.");
       }
       const fallbackType = file.path.endsWith(".webp") ? "image/webp" : "application/octet-stream";
@@ -105,10 +124,13 @@ export function addPackControls(parent: HTMLElement) {
   const remove = details.querySelector<HTMLButtonElement>(".remove")!;
   let pack: Pack | undefined;
   let active: AbortController | undefined;
+  let revision = 0;
   async function check(note?: string) {
     if (active || !details.open) return;
+    const ticket = ++revision;
     pack = undefined;
     install.disabled = remove.disabled = true;
+    saved.textContent = "";
     status.textContent = "Checking storage…";
     if (import.meta.env.DEV || !window.isSecureContext || !navigator.serviceWorker || !window.caches || !navigator.locks) {
       status.textContent = "Use the deployed HTTPS site in Chrome to prepare a copy.";
@@ -116,19 +138,27 @@ export function addPackControls(parent: HTMLElement) {
     }
     try {
       const previous = await savedPack();
+      const registration = await navigator.serviceWorker.getRegistration(scope);
+      const ready = previous && registration?.scope === scope &&
+        registration.active?.scriptURL === absolute("meeting-sw.js") && await complete(previous);
+      if (ticket !== revision) return;
       remove.disabled = !previous;
       saved.textContent = previous
-        ? await complete(previous) && (await navigator.serviceWorker.getRegistration(scope))?.scope === scope
+        ? ready
           ? `Ready · ${previous.version} · ${size(previous.bytes)} · saved ${previous.installed.slice(0,10)} · terrain ${previous.terrain.slice(0,10)} · exposure ${previous.exposure.slice(0,10)}`
           : "Incomplete copy. Prepare again while connected."
         : "No saved copy.";
       install.textContent = previous ? "Refresh" : "Prepare";
-      if (navigator.onLine) pack = await getManifest();
+      const candidate = navigator.onLine ? await getManifest() : undefined;
+      if (ticket !== revision) return;
+      pack = candidate;
+      const update = previous && pack?.version !== previous.version;
       status.textContent = note || (pack
-        ? `Available · ${pack.version} · ${size(pack.bytes)} uncompressed`
+        ? `${update ? "Update available" : "Available"} · ${pack.version} · ${size(pack.bytes)} uncompressed`
         : "Offline");
       install.disabled = !pack;
     } catch {
+      if (ticket !== revision) return;
       status.textContent = note || "Cannot check for updates. Reconnect and reopen this menu.";
     }
   }
@@ -136,6 +166,7 @@ export function addPackControls(parent: HTMLElement) {
   for (const event of ["online", "offline"]) window.addEventListener(event, () => void check());
   async function change(discard: boolean) {
     if (active) { active.abort(); return; }
+    ++revision;
     active = new AbortController();
     const cancel = active;
     const target = pack;

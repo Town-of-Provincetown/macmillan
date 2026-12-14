@@ -98,6 +98,7 @@ async function bootstrap(): Promise<void> {
   let pierApproachActive = false;
   let returningToEarth = false;
   let returnFlyHome = false;
+  let pendingEarthMount = false;
   let localStartPromise: Promise<void> | null = null;
   // A shortcut, drag or wheel can precede creation of the local scene.
   // The automatic opening flight also invokes onPierShortcut, without input.
@@ -173,6 +174,9 @@ async function bootstrap(): Promise<void> {
     returnFlyHome = false;
   };
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelAutoGlides();
+  });
   for (const ev of ["pointerdown", "wheel", "keydown"] as const) {
     document.addEventListener(
       ev,
@@ -224,12 +228,17 @@ async function bootstrap(): Promise<void> {
           pierApproachActive = false;
         },
         onFallbackTo2D() {
+          // The globe and pier have independent WebGL contexts. A hidden
+          // globe loss must leave an already active local inspection intact.
+          world?.destroy();
           world = null;
           owner = "local";
           alpha = 1;
           progressCtrl?.setSuppressed(false);
           if (!sceneCtxRef) {
             void ensureLocalStarted();
+          } else {
+            demandTownFn?.();
           }
         },
       },
@@ -240,7 +249,7 @@ async function bootstrap(): Promise<void> {
   };
 
   async function returnToEarth(flyHomeAfter: boolean): Promise<void> {
-    if (inMap()) return;
+    if (inMap() || pendingEarthMount) return;
     pierShortcutRequested = false;
     pierApproachActive = false;
 
@@ -254,13 +263,22 @@ async function bootstrap(): Promise<void> {
     document.body.classList.add("minimal-twin");
 
     if (!world) {
+      // A direct local link loads MapLibre lazily. Repeated zoom events
+      // must not mount a second controller or replay a cancelled transition.
+      pendingEarthMount = true;
+      returningToEarth = true;
       const mounted = await mountCooperativeWorld({
         x: orbit.target.x,
         z: orbit.target.z,
         radius: Math.max(orbit.radius, 1500),
       });
-      if (!mounted) return;
+      pendingEarthMount = false;
+      if (!mounted) {
+        cancelAutoGlides();
+        return;
+      }
       mounted.setBlendState({ alpha: 1, owner: "local", hidden: true });
+      if (!returningToEarth) return;
     }
     const activeWorld = world;
     if (!activeWorld) return;
@@ -327,7 +345,8 @@ async function bootstrap(): Promise<void> {
       inMap = watchGraphics(
         sceneCtx,
         () => app,
-        () => app?.search
+        () => app?.search,
+        () => { progress.request(); demandTownFn?.(); }
       );
       const orbit = sceneCtx.controls;
 
@@ -405,6 +424,7 @@ async function bootstrap(): Promise<void> {
       };
       document.getElementById("local-tools")!.onclick = () => {
         document.body.classList.remove("minimal-twin");
+        document.querySelector<HTMLElement>('#public-modes [aria-pressed="true"]')?.focus();
         window.dispatchEvent(new Event("resize"));
       };
       document.getElementById("hide-tools")!.onclick = () => {
@@ -412,6 +432,7 @@ async function bootstrap(): Promise<void> {
           .querySelector<HTMLButtonElement>('#public-modes [data-workspace="explore"]')!
           .click();
         document.body.classList.add("minimal-twin");
+        document.getElementById("local-tools")!.focus();
       };
 
       const pierData = await progress.load("Pier", loadPierData);
@@ -495,7 +516,7 @@ async function bootstrap(): Promise<void> {
       const townDemandPromise = new Promise<void>((resolve) => {
         demandTownFn = resolve;
       });
-      if (direct || pierShortcutRequested || alpha > 0) {
+      if (direct || inMap() || pierShortcutRequested || alpha > 0) {
         demandTownFn?.();
       }
 
@@ -532,7 +553,7 @@ async function bootstrap(): Promise<void> {
                   );
                   worldBench.markLastMapFrame();
                 }
-                const wasPierFlight = pierShortcutRequested || world.isFlying();
+                const wasPierFlight = pierShortcutRequested;
                 world.stopFlight();
                 if (wasPierFlight) {
                   pierShortcutRequested = false;
@@ -1031,6 +1052,8 @@ async function bootstrap(): Promise<void> {
       impactScorecard.element.style.removeProperty("display");
       const section = initSection(sceneCtx, pierData, app, pierInfra, inspector);
       const replay = createHarborReplay(app);
+      app.pierSection = section;
+      app.harborReplay = replay;
       const comparison = installFloodComparison(app);
       beforeRender = () => section.update();
       updateAnalysis = (dt, tSec) => {

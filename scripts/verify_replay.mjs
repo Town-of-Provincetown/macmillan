@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {sampleTide} from "../src/sim/daySamples.ts";
+import {conditions, regularDay, validDay, sampleTide} from "../src/sim/daySamples.ts";
 import {PlaybackClock} from "../src/sim/playbackClock.ts";
 const read = name => readFileSync(new URL("../public/data/replay/"+name+".json",import.meta.url),"utf8");
 const manifest = JSON.parse(read("manifest"));
@@ -16,8 +16,35 @@ const local = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourC
 assert.equal(local.format(Date.parse("2024-03-10T07:00Z")),"03:00");
 assert.equal(local.format(Date.parse("2024-11-03T06:00Z")),"01:00");
 
+for (const [date,offset] of [["2024-03-10","05"],["2024-11-03","04"]]) {
+  assert.equal(regularDay({date,startUTC:date+"T"+offset+":00Z"}), false);
+}
+
 for (const entry of manifest.days) {
   const day = JSON.parse(read(entry.date));
+  assert(validDay(day, entry.date));
+  assert(!validDay({...day, tide:day.tide.slice(1)}, entry.date));
+  assert(!validDay({...day, weather:[[0,420,7,"CLR"]]}, entry.date));
+  const missing = {...day, weather:day.weather.filter((_,i)=>i!==1)};
+  assert.equal(conditions(missing,3359).report[2],day.weather[0][2]);
+  assert.equal(conditions(missing,3360).report,undefined);
+  assert.match(conditions(missing,6959).description,/missing/);
+  assert.equal(conditions(missing,6960).report[0],6960);
+  if (day.date === "2024-07-15") {
+    assert.match(conditions(day,64560).description,/direction missing/);
+  }
+  const end = conditions(day,86400);
+  assert.equal(end.time, "00:00:00");
+  assert.equal(end.hour,0);
+  assert.equal(end.level,day.tide.at(-1));
+  assert.notEqual(end.localDate,day.date);
+  clock.seek(43200);
+  const noon = conditions(day,clock.update());
+  clock.seek(79200);
+  assert.equal(conditions(day,clock.update()).time,"22:00:00");
+  clock.seek(43200);
+  assert.deepEqual(conditions(day,clock.update()),noon);
+  assert.equal(noon.time, "12:00:00");
   assert.equal(read(entry.date).length,entry.bytes);
   assert(!("tracks" in day));
   const start = Date.parse(day.startUTC);

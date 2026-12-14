@@ -611,6 +611,7 @@ export async function mountWorld(
   let approachTriggered = false;
   let flying = false;
   let pierRequested = false;
+  let navigationRevision = 0;
   let currentLabelOpacity = 0;
   let owner: "globe" | "local" = "globe";
   let regionTextureBytes = 0;
@@ -624,6 +625,8 @@ export async function mountWorld(
   );
 
   function cancelIntroZoom(): void {
+    navigationRevision++;
+    pierRequested = false;
     introCancelled = true;
     if (introTimer !== undefined) {
       window.clearTimeout(introTimer);
@@ -633,12 +636,20 @@ export async function mountWorld(
 
   const activePointers = new Set<number>();
   const planetEl = root.querySelector<HTMLElement>("#planet")!;
+  // The pier may still be loading after MapLibre fires moveend.
+  // Always drop the queued handoff, without stopping a user's own scroll.
+  function interruptFlight() {
+    if (flying) stopFlightInternal(true);
+    else {
+      cancelIntroZoom();
+      callbacks.onFlightCancel?.();
+    }
+  }
   planetEl.addEventListener(
     "pointerdown",
     (e) => {
-      cancelIntroZoom();
       activePointers.add(e.pointerId);
-      if (flying) stopFlightInternal(true);
+      interruptFlight();
     },
     { signal: events.signal, capture: true }
   );
@@ -646,52 +657,23 @@ export async function mountWorld(
     activePointers.delete(e.pointerId);
   };
   window.addEventListener("pointerup", releasePointer, { signal: events.signal });
-  window.addEventListener("pointercancel", releasePointer, {
-    signal: events.signal,
+  window.addEventListener("pointercancel", releasePointer, { signal: events.signal });
+  window.addEventListener("blur", () => activePointers.clear(), { signal: events.signal });
+  planetEl.addEventListener("wheel", interruptFlight, {
+    signal: events.signal, capture: true, passive: true
   });
-  window.addEventListener(
-    "blur",
-    () => {
-      activePointers.clear();
-    },
-    { signal: events.signal }
-  );
-  planetEl.addEventListener(
-    "wheel",
-    () => {
-      cancelIntroZoom();
-      if (flying) stopFlightInternal(true);
-    },
-    { signal: events.signal, capture: true, passive: true }
-  );
-  root.addEventListener(
-    "keydown",
-    (e) => {
-      if (
-        e.key.startsWith("Arrow") ||
-        e.key === "+" ||
-        e.key === "=" ||
-        e.key === "-" ||
-        e.key === "Escape" ||
-        e.key === "Enter" ||
-        e.key === " "
-      ) {
-        cancelIntroZoom();
-      }
-      if (
-        flying &&
-        (e.key.startsWith("Arrow") ||
-          e.key === "+" ||
-          e.key === "=" ||
-          e.key === "-" ||
-          e.key === "Escape")
-      ) {
-        stopFlightInternal(true);
-      }
-      e.stopPropagation();
-    },
-    { signal: events.signal }
-  );
+  root.addEventListener("keydown", e => {
+    if (e.key.startsWith("Arrow") || ["+", "=", "-", "Escape", "Enter", " "].includes(e.key)) {
+      interruptFlight();
+    }
+  }, { signal: events.signal, capture: true });
+  root.addEventListener("keydown", e => e.stopPropagation(), { signal: events.signal });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    activePointers.clear();
+    if (owner === "globe") stopFlightInternal(true);
+  }, { signal: events.signal });
 
   const approachMgr = createApproachLayerManager(
     () => map,
@@ -703,11 +685,10 @@ export async function mountWorld(
 
   function stopFlightInternal(notifyCancel: boolean): void {
     cancelIntroZoom();
-    const wasFlying = flying;
     flying = false;
     map?.stop();
     wb?.endFlyTo();
-    if (wasFlying && notifyCancel) callbacks.onFlightCancel?.();
+    if (notifyCancel) callbacks.onFlightCancel?.();
   }
 
   function readPose(globe: Globe): SharedGeoPose {
@@ -733,7 +714,7 @@ export async function mountWorld(
 
   button("earth-pier").onclick = () => {
     cancelIntroZoom();
-    pierRequested = true;
+    pierRequested = !styleReady;
     wb?.markInputStart();
     triggerApproachTown();
     if (!styleReady) return;
@@ -831,9 +812,9 @@ export async function mountWorld(
     };
 
     const flyToPoint = (targetZoom: number, durationOverride?: number) => {
+      stopFlightInternal(false);
       const clampedZoom = Math.min(globe.getMaxZoom(), targetZoom);
       if (reducedMotion.matches) {
-        stopFlightInternal(false);
         globe.jumpTo({ center: PIER_LON_LAT, zoom: clampedZoom, bearing: 0 });
         update();
         return;
@@ -965,6 +946,11 @@ export async function mountWorld(
       update();
     });
 
+    globe.getCanvas().addEventListener("webglcontextlost", event => {
+      event.preventDefault();
+      callbacks.onFallbackTo2D?.();
+    }, { once: true, signal: events.signal });
+
     globe.on("error", (e) => {
       if (
         navigator.onLine &&
@@ -984,8 +970,9 @@ export async function mountWorld(
       globe.jumpTo(target);
       update();
       if (wasMercator) {
+        const revision = navigationRevision;
         globe.once("render", () => {
-          if (!destroyed && !flying) {
+          if (!destroyed && !flying && revision === navigationRevision) {
             globe.jumpTo(target);
             update();
           }
@@ -1007,7 +994,7 @@ export async function mountWorld(
 
     light.onclick = () => {
       if (currentLabelOpacity <= 0.02) return;
-      cancelIntroZoom();
+      stopFlightInternal(true);
       wb?.markInputStart();
       centerTownOverview();
     };
@@ -1074,6 +1061,10 @@ export async function mountWorld(
         if (nextOwner !== "globe" && owner === "globe") {
           wb?.onGlobeIdle();
         }
+        if (nextOwner === "globe" && owner !== nextOwner) {
+          root.inert = false;
+          globe.getCanvas().focus({preventScroll:true});
+        }
         owner = nextOwner;
         const clamped = Math.max(0, Math.min(1, alpha));
         root.style.opacity = String(1 - clamped);
@@ -1103,8 +1094,9 @@ export async function mountWorld(
           g.jumpTo(target);
           update();
           if (wasMercator) {
+            const revision = navigationRevision;
             g.once("render", () => {
-              if (!destroyed && !flying && map === g) {
+              if (!destroyed && !flying && map === g && revision === navigationRevision) {
                 g.jumpTo(target);
                 update();
               }
@@ -1187,7 +1179,7 @@ export async function openWorld(
         finish(null);
       }
     },
-    { signal: escEvents.signal }
+    { signal: escEvents.signal, capture: true }
   );
 
   let pierJump = false;

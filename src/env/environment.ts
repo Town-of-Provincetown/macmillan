@@ -1,3 +1,4 @@
+import { observationTime } from "./observations";
 import * as THREE from "three";
 import { NAVD88_IN_MLW, azDegToTownXZ } from "../core/coords";
 import type { SceneContext } from "../core/scene";
@@ -13,11 +14,11 @@ const PVHM3_URL = "https://api.water.noaa.gov/nwps/v1/gauges/PVHM3";
 const OPEN_METEO_URL =
   "https://api.open-meteo.com/v1/forecast?latitude=42.0497&longitude=-70.1822" +
   "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility" +
-  "&temperature_unit=fahrenheit&wind_speed_unit=kn&timezone=America%2FNew_York";
+  "&temperature_unit=fahrenheit&wind_speed_unit=kn&timeformat=unixtime";
 const KPVC_METAR_URL = "https://api.weather.gov/stations/KPVC/observations/latest";
 const OPEN_METEO_MARINE_URL =
   "https://marine-api.open-meteo.com/v1/marine?latitude=42.0497&longitude=-70.1822" +
-  "&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period";
+  "&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period&timeformat=unixtime";
 
 export const WEATHER_LABELS: Record<WeatherKind, string> = {
   clear: "Clear",
@@ -85,21 +86,25 @@ export function getPtownNowParts(): PtownTimeParts {
   };
 }
 
+// Keep a single day cached during the 60-second replay, even on repeated seeks.
+let lastEastern: { noon: number; offsetHrs: number; tzAbbr: string } | undefined;
 function getEasternOffsetHours(
   y: number,
   m: number,
   d: number
 ): { offsetHrs: number; tzAbbr: string } {
-  const probe = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const noon = Date.UTC(y, m - 1, d, 12);
+  if (lastEastern?.noon === noon) return lastEastern;
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/New_York",
     hour: "2-digit",
     hour12: false,
     timeZoneName: "short",
-  }).formatToParts(probe);
+  }).formatToParts(noon);
   const hrNy = parseInt(parts.find((p) => p.type === "hour")?.value || "7", 10);
   const tzAbbr = parts.find((p) => p.type === "timeZoneName")?.value || "EST";
-  return { offsetHrs: hrNy - 12, tzAbbr };
+  lastEastern = { noon, offsetHrs: hrNy - 12, tzAbbr };
+  return lastEastern;
 }
 
 export function dateToDoy(iso: string): number {
@@ -367,6 +372,10 @@ export function createEnvironment(
   // Derive emissive masks from the dark-blue panes of the two 16m facades.
   // No per-window meshes or additional point lights.
   const windows = new Set<THREE.MeshStandardMaterial>();
+  sceneCtx.beforeDraw(() => {
+    const intensity = .72 * currentNightBoost * scene.userData.harborDetail;
+    windows.forEach(mat => { mat.emissiveIntensity = intensity; });
+  });
   pier.pierRoot.traverse(obj => {
     if (!(obj instanceof THREE.Mesh)) return;
     for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) {
@@ -640,7 +649,7 @@ export function createEnvironment(
     // Night high-mast floodlights
     const nightBoost = Math.max(0, Math.min(1, (2 - alt) / 6));
     currentNightBoost = nightBoost;
-    windows.forEach(mat => { mat.emissiveIntensity = .72 * nightBoost; });
+
     pier.nightLights.forEach((l) => {
       l.intensity = nightBoost * 1400;
     });
@@ -716,6 +725,27 @@ export function createEnvironment(
   let liveRefreshTimer: number | null = null;
   let liveClockTimer: number | null = null;
   let liveFetchSeq = 0;
+  const expirations = new Map<HTMLElement, number>();
+
+  let nextExpiry: number | undefined;
+
+  function expireReadouts() {
+    clearTimeout(nextExpiry);
+    for (const [element, deadline] of expirations) {
+      if (Date.now() >= deadline) {
+        element.textContent = "Expired · refresh observations";
+        expirations.delete(element);
+      }
+    }
+    if (expirations.size) {
+      nextExpiry = window.setTimeout(expireReadouts, Math.min(...expirations.values()) - Date.now());
+    }
+  }
+
+  function expiresAfter(element: HTMLElement, stamp: string, minutes: number) {
+    expirations.set(element, Date.parse(stamp) + minutes * 60000);
+    expireReadouts();
+  }
 
   function syncLiveClockOnly(): void {
     const pt = getPtownNowParts();
@@ -732,6 +762,8 @@ export function createEnvironment(
 
   async function refreshLiveConditions(): Promise<void> {
     const seq = ++liveFetchSeq;
+    expirations.clear();
+    clearTimeout(nextExpiry);
     const tideOut = document.getElementById("live-tide-readout");
     const wxOut = document.getElementById("live-wx-readout");
     const kpvcOut = document.getElementById("live-kpvc-readout");
@@ -748,7 +780,7 @@ export function createEnvironment(
       fetchJsonWithTimeout(KPVC_METAR_URL, 8000),
       fetchJsonWithTimeout(OPEN_METEO_MARINE_URL, 10000),
     ]);
-    if (!livePinned || seq !== liveFetchSeq) return;
+    if (!livePinned || seq !== liveFetchSeq || !navigator.onLine) return;
 
     interface GaugeResponse {
       status?: { observed?: { primary?: unknown; validTime?: string } };
@@ -759,6 +791,7 @@ export function createEnvironment(
     }
     interface OpenMeteoResponse {
       current?: {
+        time?: number;
         weather_code: number;
         rain: number;
         snowfall: number;
@@ -788,6 +821,7 @@ export function createEnvironment(
     }
     interface OpenMeteoMarineResponse {
       current?: {
+        time?: number;
         wave_height?: number;
         wave_direction?: number;
         wave_period?: number;
@@ -813,8 +847,7 @@ export function createEnvironment(
           ? Number(mlwEntry.value)
           : -0.328;
 
-      const age = Date.now() - Date.parse(obs.validTime || "");
-      if (!Number.isFinite(age) || age > 3600000 || age < -300000 || !navigator.onLine) {
+      if (!observationTime(obs.validTime, 60)) {
         if (tideOut) tideOut.textContent = "Stale or undated tide · level unchanged";
       } else if (obs.primary != null && Number.isFinite(mllwVal) && mllwVal > -50) {
         // Canonical NAVD88 conversion: mllw + mlwOffset - 4.95 (= mllw - 5.28)
@@ -842,6 +875,7 @@ export function createEnvironment(
         callbacks.onLiveTideNAVD88(valNAVD88, "PVHM3 · " + fmtEasternStamp(obs.validTime!));
         if (tideOut) {
           tideOut.textContent = `${mllwVal >= 0 ? "+" : ""}${mllwVal.toFixed(2)}' MLLW${trendTxt} (${fmtEasternStamp(obs.validTime || "")})`;
+          expiresAfter(tideOut, obs.validTime!, 60);
         }
       } else if (tideOut) {
         tideOut.textContent = "PVHM3 value invalid";
@@ -852,12 +886,9 @@ export function createEnvironment(
 
     let kpvcWindKt: number | null = null;
     let kpvcWindDir: number | null = null;
-    if (
-      kpvcRes.status === "fulfilled" &&
-      (kpvcRes.value as KpvcMetarResponse)?.properties &&
-      Math.abs(Date.now() - Date.parse((kpvcRes.value as KpvcMetarResponse).properties?.timestamp ?? "")) <= 5400000
-    ) {
-      const p = (kpvcRes.value as KpvcMetarResponse).properties!;
+    const p = kpvcRes.status === "fulfilled" ? (kpvcRes.value as KpvcMetarResponse)?.properties : undefined;
+    const kpvcTime = observationTime(p?.timestamp, 90);
+    if (p && kpvcTime) {
       const parts: string[] = [];
       const tempC = p.temperature?.value;
       if (tempC !== null && tempC !== undefined && Number.isFinite(Number(tempC))) {
@@ -894,17 +925,16 @@ export function createEnvironment(
         parts.push(`${Math.round(Number(baroPa) / 100)} mb`);
       }
       if (kpvcOut) {
-        kpvcOut.textContent = parts.length ? parts.join(" · ") : "KPVC active";
+        kpvcOut.textContent = [...parts, fmtEasternStamp(kpvcTime)].join(" · ");
+        expiresAfter(kpvcOut, kpvcTime, 90);
       }
     } else if (kpvcOut) {
       kpvcOut.textContent = "KPVC METAR unavailable";
     }
 
-    if (
-      wxRes.status === "fulfilled" &&
-      (wxRes.value as OpenMeteoResponse)?.current
-    ) {
-      const c = (wxRes.value as OpenMeteoResponse).current!;
+    const c = wxRes.status === "fulfilled" ? (wxRes.value as OpenMeteoResponse)?.current : undefined;
+    const wxTime = observationTime(c?.time, 60);
+    if (c && wxTime) {
       const wxMode = mapWmoToWeather(
         c.weather_code,
         c.rain,
@@ -926,7 +956,8 @@ export function createEnvironment(
         ? `${Math.round(c.temperature_2m)}°F`
         : "";
       if (wxOut) {
-        wxOut.textContent = `${wmoDescription(c.weather_code)} ${tempStr} · ${Math.round(wspd)} kt${gustStr} ${degToCompass(wdir)}`.trim();
+        wxOut.textContent = `${wmoDescription(c.weather_code)} ${tempStr} · ${Math.round(wspd)} kt${gustStr} ${degToCompass(wdir)} · modeled ${fmtEasternStamp(wxTime)}`.trim();
+        expiresAfter(wxOut, wxTime, 60);
       }
     } else {
       if (kpvcWindKt !== null && kpvcWindDir !== null) {
@@ -937,11 +968,9 @@ export function createEnvironment(
       }
     }
 
-    if (
-      marineRes.status === "fulfilled" &&
-      (marineRes.value as OpenMeteoMarineResponse)?.current
-    ) {
-      const m = (marineRes.value as OpenMeteoMarineResponse).current!;
+    const m = marineRes.status === "fulfilled" ? (marineRes.value as OpenMeteoMarineResponse)?.current : undefined;
+    const marineTime = observationTime(m?.time, 60);
+    if (m && marineTime) {
       const wH = Number(m.wave_height);
       const wD = Number(m.wave_direction);
       const wP = Number(m.wave_period);
@@ -963,7 +992,8 @@ export function createEnvironment(
         segs.push(`Swell ${sft.toFixed(1)}'${sper}${sdir}`);
       }
       if (swellOut) {
-        swellOut.textContent = segs.length ? segs.join(" · ") : "Open-Meteo Marine active";
+        swellOut.textContent = segs.length ? [...segs, "modeled " + fmtEasternStamp(marineTime)].join(" · ") : "Offshore swell unavailable";
+        expiresAfter(swellOut, marineTime, 60);
       }
     } else if (swellOut) {
       swellOut.textContent = "Offshore swell unavailable";
@@ -972,6 +1002,9 @@ export function createEnvironment(
 
   function setLivePinned(pin: boolean): void {
     livePinned = !!pin;
+    document.removeEventListener("visibilitychange", expireReadouts);
+    if (livePinned) document.addEventListener("visibilitychange", expireReadouts);
+    else { expirations.clear(); clearTimeout(nextExpiry); }
     const btn = document.getElementById("btn-live");
     const sub = document.getElementById("live-btn-sub");
     const pill = document.getElementById("live-pill");

@@ -2,7 +2,7 @@ name: Deploy Provincetown Digital Twin to GitHub Pages
 
 on:
   push:
-    branches: ["main"]
+    branches: ["prod"]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +29,13 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install GIS test dependencies
+        run: python3 -m pip install numpy pillow pyproj rasterio "shapely>=2"
+      - name: Check public data and simulation regressions
+        run: npm run verify:release
       - name: Build
         run: npm run build
       - name: Setup Pages

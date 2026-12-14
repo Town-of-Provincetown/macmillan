@@ -1,6 +1,6 @@
 # A day in the harbor and Long Point history
 
-Choose **Simulate → Sky & Sea → One day in the harbor**. Both dates open paused. Play compresses 24 hours into 60 seconds. Use the time field, arrow keys or slider to compare predicted tides and recorded weather at the same local time. **Views → Copy view link** saves the instant and camera. **Exit** restores the session.
+Choose **Simulate → Sky & Sea → One day in the harbor**. Both dates open paused. Play compresses 24 hours into 60 seconds. Use the time field, arrow keys or slider to compare predicted tides and recorded weather at the same local time. **Views → Copy view link** saves the instant and camera. **Exit** restores the session. The last slider position shows midnight on the following date. Moving into the 2D map pauses replay and shows the same time, predicted tide and airport report beside the separate flood simulation. Use **Try 3D** to continue. A missing report leaves an explicitly illustrative calm, partly cloudy scene until the next report. A missing tide prediction makes the day unavailable.
 
 **Views → Long Point** opens a fixed north-up comparison. Change either date, or focus the opacity slider and use the arrow keys to fade the solid line. The map has its own copy button and works in 2D. The historical map excludes modern buildings. If a source cannot load, reconnect and select the day again or reopen the map. Prepare the meeting copy ahead of time to include both dates and the shoreline file.
 
