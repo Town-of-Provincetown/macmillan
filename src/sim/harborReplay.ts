@@ -2,6 +2,7 @@ import type { AppController } from "../ui/controls";
 import { mountShoreline } from "../ui/shoreline";
 import { PlaybackClock } from "./playbackClock";
 import { sampleTide, type HarborDay } from "./daySamples";
+import { resolveCatalogPath } from "../core/catalog";
 
 const dates = ["2024-07-15","2024-12-21"];
 const local = (second: number) => new Date(Math.min(second,86399)*1000).toISOString().slice(11,19);
@@ -127,7 +128,8 @@ export function createHarborReplay(app: AppController) {
     date.value = dateKey;
     info.textContent = "Loading day…";
     try {
-      const res = await fetch(import.meta.env.BASE_URL+"data/replay/"+dateKey+".json", {signal:controller.signal});
+      const replayBase = resolveCatalogPath("harbor.replay", import.meta.env.BASE_URL, "data/replay/manifest.json").replace(/manifest\.json$/, "");
+      const res = await fetch(replayBase+dateKey+".json", {signal:controller.signal});
       if (!res.ok) throw Error();
       const data: HarborDay = await res.json();
       if (controller.signal.aborted) return;

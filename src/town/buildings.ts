@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import type {
   BuildingRecord,
   BuildingsManifest,
@@ -877,8 +878,9 @@ function buildNeighborhoodProxyMesh(
 export async function buildTownBuildings(
   sceneCtx: SceneContext
 ): Promise<TownBuildingsController> {
-  const base = `${import.meta.env?.BASE_URL ?? "/"}data/buildings/`;
-  const manifestRes = await fetch(`${base}manifest.json`);
+  const manifestUrl = resolveCatalogPath("property.buildings", import.meta.env?.BASE_URL ?? "/", "data/buildings/manifest.json");
+  const base = manifestUrl.replace(/manifest\.json$/, "");
+  const manifestRes = await fetch(manifestUrl);
   if (!manifestRes.ok) {
     throw new Error(`Failed to fetch buildings/manifest.json (${manifestRes.status})`);
   }

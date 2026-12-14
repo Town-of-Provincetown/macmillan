@@ -5,18 +5,28 @@ import type { PierTextures } from "../core/textures";
 import type { EnvState, WeatherKind } from "../core/types";
 import type { MacMillanPierBuild } from "../pier/buildMacMillanPier";
 import type { WaterSurfaceController } from "../town/waterShader";
+import { isFreshTimestamp, resolveServiceUrl } from "../core/catalog";
 
 export const PIER_LAT = 42.0497;
 export const PIER_LON = -70.1822;
 
-const PVHM3_URL = "https://api.water.noaa.gov/nwps/v1/gauges/PVHM3";
+const PVHM3_STAGEFLOW_URL = resolveServiceUrl(
+  "water.observed",
+  "https://api.water.noaa.gov/nwps/v1/gauges/pvhm3/stageflow"
+);
+const PVHM3_URL = PVHM3_STAGEFLOW_URL.replace(/\/stageflow$/i, "");
 const OPEN_METEO_URL =
-  "https://api.open-meteo.com/v1/forecast?latitude=42.0497&longitude=-70.1822" +
+  resolveServiceUrl("wind.model", "https://api.open-meteo.com/v1/forecast") +
+  "?latitude=42.0497&longitude=-70.1822" +
   "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility" +
   "&temperature_unit=fahrenheit&wind_speed_unit=kn&timezone=America%2FNew_York";
-const KPVC_METAR_URL = "https://api.weather.gov/stations/KPVC/observations/latest";
+const KPVC_METAR_URL = resolveServiceUrl(
+  "wind.observed",
+  "https://api.weather.gov/stations/KPVC/observations/latest"
+);
 const OPEN_METEO_MARINE_URL =
-  "https://marine-api.open-meteo.com/v1/marine?latitude=42.0497&longitude=-70.1822" +
+  resolveServiceUrl("water.waves", "https://marine-api.open-meteo.com/v1/marine") +
+  "?latitude=42.0497&longitude=-70.1822" +
   "&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period";
 
 export const WEATHER_LABELS: Record<WeatherKind, string> = {
@@ -744,7 +754,7 @@ export function createEnvironment(
 
     const [gaugeRes, stageRes, wxRes, kpvcRes, marineRes] = await Promise.allSettled([
       fetchJsonWithTimeout(PVHM3_URL, 10000),
-      fetchJsonWithTimeout(`${PVHM3_URL}/stageflow`, 7000),
+      fetchJsonWithTimeout(PVHM3_STAGEFLOW_URL, 7000),
       fetchJsonWithTimeout(OPEN_METEO_URL, 10000),
       fetchJsonWithTimeout(KPVC_METAR_URL, 8000),
       fetchJsonWithTimeout(OPEN_METEO_MARINE_URL, 10000),
@@ -814,8 +824,8 @@ export function createEnvironment(
           ? Number(mlwEntry.value)
           : -0.328;
 
-      const age = Date.now() - Date.parse(obs.validTime || "");
-      if (!Number.isFinite(age) || age > 3600000 || age < -300000 || !navigator.onLine) {
+      const validMs = Date.parse(obs.validTime || "");
+      if (!isFreshTimestamp("water.observed", validMs) || !navigator.onLine) {
         if (tideOut) tideOut.textContent = "Stale or undated tide · level unchanged";
       } else if (obs.primary != null && Number.isFinite(mllwVal) && mllwVal > -50) {
         // Canonical NAVD88 conversion: mllw + mlwOffset - 4.95 (= mllw - 5.28)
@@ -856,7 +866,10 @@ export function createEnvironment(
     if (
       kpvcRes.status === "fulfilled" &&
       (kpvcRes.value as KpvcMetarResponse)?.properties &&
-      Math.abs(Date.now() - Date.parse((kpvcRes.value as KpvcMetarResponse).properties?.timestamp ?? "")) <= 5400000
+      isFreshTimestamp(
+        "wind.observed",
+        Date.parse((kpvcRes.value as KpvcMetarResponse).properties?.timestamp ?? "")
+      )
     ) {
       const p = (kpvcRes.value as KpvcMetarResponse).properties!;
       const parts: string[] = [];

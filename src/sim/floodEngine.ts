@@ -3,6 +3,7 @@ import { buildingThreshold, summarizeExposure } from "./exposure";
 import * as THREE from "three";
 import { convertElevation, townToStatePlane } from "../core/coords";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import type {
   AssetExposureData,
   BuildingRecord,
@@ -360,13 +361,15 @@ export interface FloodSimulationEngine {
 }
 
 async function fetchFloodData(linked: ScenarioId[]) {
-  const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
+  const manifestUrl = resolveCatalogPath("flood.reach", import.meta.env.BASE_URL, "data/flood/manifest.json");
+  const baseUrl = manifestUrl.replace(/manifest\.json$/, "");
+  const exposureUrl = resolveCatalogPath("flood.exposure", import.meta.env.BASE_URL, "data/flood/asset_exposure.json");
   const [manifest, exposure] = await Promise.all([
-    fetch(`${baseUrl}manifest.json`).then((r) => {
+    fetch(manifestUrl).then((r) => {
       if (!r.ok) throw new Error(`Failed to fetch flood/manifest.json (${r.status})`);
       return r.json() as Promise<FloodManifest>;
     }),
-    fetch(`${baseUrl}asset_exposure.json`).then((r) => {
+    fetch(exposureUrl).then((r) => {
       if (!r.ok) throw new Error(`Failed to fetch asset_exposure.json (${r.status})`);
       return r.json() as Promise<AssetExposureData>;
     }),
@@ -424,7 +427,7 @@ export async function createFloodEngine(params: {
     onScorecardUpdate,
   } = params;
 
-  const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
+  const baseUrl = resolveCatalogPath("flood.reach", import.meta.env.BASE_URL, "data/flood/manifest.json").replace(/manifest\.json$/, "");
 
   const data = linkedFlood ?? fetchFloodData([]);
   linkedFlood = undefined;

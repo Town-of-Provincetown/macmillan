@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { azDegToTownXZ } from "../core/coords";
 import type { SceneContext } from "../core/scene";
 import type { LoadedTileInfo, TerrainBounds, TerrainManifest } from "./terrain";
+import { resolveCatalogPath } from "../core/catalog";
 
 export interface WaterSurfaceController {
   mesh: THREE.Mesh;
@@ -471,7 +472,7 @@ export async function createWaterSurface(
   manifest: TerrainManifest
 ): Promise<WaterSurfaceController> {
   const wd = manifest.waterDepthGrid;
-  const baseUrl = `${import.meta.env.BASE_URL}data/terrain/`;
+  const baseUrl = resolveCatalogPath("terrain.topobathy", import.meta.env.BASE_URL, "data/terrain/");
   const res = await fetch(`${baseUrl}${wd.file}`);
   if (!res.ok) {
     throw new Error(`Failed to fetch ${wd.file} (${res.status})`);

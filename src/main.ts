@@ -42,6 +42,11 @@ import { createLabelManager } from "./ui/labels";
 import { createInspector } from "./ui/inspector";
 import { startWorldBenchmark } from "./core/worldBenchmark";
 import { installProgressiveLod } from "./town/progressiveLod";
+import {
+  CATALOG_CANONICAL_EDITION,
+  CATALOG_RELEASE_VERSION,
+  resolveCatalogPath,
+} from "./core/catalog";
 
 declare const __MHW_MASK__: [number[], number[]];
 
@@ -60,7 +65,11 @@ function wrapDeg180(deg: number): number {
 }
 
 async function loadPierData(): Promise<PierData> {
-  const url = `${import.meta.env.BASE_URL}data/pier/macmillan_pier.json`;
+  const url = resolveCatalogPath(
+    "infrastructure.pier",
+    import.meta.env.BASE_URL,
+    "data/pier/macmillan_pier.json"
+  );
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Failed to load MacMillan Pier fixture (${res.status}) from ${url}`);
@@ -69,6 +78,8 @@ async function loadPierData(): Promise<PierData> {
 }
 
 async function bootstrap(): Promise<void> {
+  document.documentElement.dataset.catalogRelease = CATALOG_RELEASE_VERSION;
+  document.documentElement.dataset.catalogEdition = CATALOG_CANONICAL_EDITION;
   if (new URLSearchParams(location.search).get("map") === "2d") return showMap();
   const worldBench = startWorldBenchmark();
   const query = new URLSearchParams(location.search);

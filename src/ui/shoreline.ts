@@ -1,4 +1,5 @@
 import { viewUrl } from "../core/viewState";
+import { resolveCatalogPath } from "../core/catalog";
 // The same north-up, fixed-scale map is available with or without WebGL.
 // No contemporary buildings, coastline or imagery obscure missing survey runs.
 type Shorelines = Record<string, [number, number][][]>;
@@ -61,7 +62,8 @@ export function mountShoreline(host: HTMLElement) {
     status.textContent = "Loading surveys…";
     try {
       if (!lines) {
-        const response = await fetch(import.meta.env.BASE_URL+"data/replay/shore.json");
+        const shoreUrl = resolveCatalogPath("coast.shoreline", import.meta.env.BASE_URL, "data/replay/shore.json");
+        const response = await fetch(shoreUrl);
         if (!response.ok) throw Error();
         lines = await response.json();
       }

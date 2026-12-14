@@ -7,6 +7,7 @@ import {
   townToStatePlane,
 } from "../core/coords";
 import type { SceneContext } from "../core/scene";
+import { resolveCatalogPath } from "../core/catalog";
 import type {
   ClickableUserData,
   Datum,
@@ -368,17 +369,19 @@ export async function createMarineOps(params: {
     initialWindKt,
   } = params;
 
-  const baseUrl = `${import.meta.env.BASE_URL}data/marine/`;
+  const baseUrl = resolveCatalogPath("marine.harbor-depth", import.meta.env.BASE_URL, "data/marine/manifest.json").replace(/manifest\.json$/, "");
+  const navUrl = resolveCatalogPath("marine.navigation", import.meta.env.BASE_URL, "data/marine/navigation.json");
+  const eelgrassUrl = resolveCatalogPath("coast.eelgrass-state", import.meta.env.BASE_URL, "data/marine/eelgrass.json");
   const [manifest, navigation, eelgrass] = await Promise.all([
     fetch(`${baseUrl}manifest.json`).then((r) => {
       if (!r.ok) throw new Error(`Failed to fetch marine/manifest.json (${r.status})`);
       return r.json() as Promise<MarineManifest>;
     }),
-    fetch(`${baseUrl}navigation.json`).then((r) => {
+    fetch(navUrl).then((r) => {
       if (!r.ok) throw new Error(`Failed to fetch marine/navigation.json (${r.status})`);
       return r.json() as Promise<NavigationData>;
     }),
-    fetch(`${baseUrl}eelgrass.json`).then((r) => {
+    fetch(eelgrassUrl).then((r) => {
       if (!r.ok) throw new Error(`Failed to fetch marine/eelgrass.json (${r.status})`);
       return r.json() as Promise<EelgrassData>;
     }),
