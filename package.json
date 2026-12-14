@@ -10,6 +10,8 @@
     "verify:coords": "node scripts/verify_coords.mjs",
     "verify:relay": "node scripts/verify_relay_and_pilot.mjs",
     "benchmark": "python3 scripts/benchmark.py",
+    "benchmark:views": "python3 scripts/benchmark_views.py",
+    "verify:detail": "node --experimental-strip-types scripts/verify_canopy.mjs && node --experimental-strip-types scripts/verify_pier_batches.mjs && node --experimental-strip-types scripts/verify_lod.mjs",
     "verify:startup": "node --experimental-strip-types scripts/verify_startup.mjs",
     "verify:benchmark": "node --experimental-strip-types scripts/verify_benchmark.mjs",
     "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",

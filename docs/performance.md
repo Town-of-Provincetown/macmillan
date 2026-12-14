@@ -104,13 +104,9 @@ reach every preset, especially if the software renderer falls behind.
 
 ## Rendering choices
 
-The deterministic Overview test approximated crowns with conservative spheres.
-It retained 142 of 7,767 trees, about 284 trunk/crown instances across three
-draws. The alternative using 1,000-foot spatial cells retained 1,005 instances
-across 52 draws. This measures geometry selection, not frame time.
-Camera-only batches merge matching fixed meshes. The substructure drops out
-above 3,800 ft from the pier and returns below 3,000 ft. Section and X-ray
-views keep it. Original meshes remain available for picking and exports.
+The [five-view comparison for #28](bench/28/README.md) records the changes from bc72865. In the Overview geometry test the old uniform 75 ft margin retained 142 of 7,767 crown estimates. The new non-casting test retains 66. Actual shadow casters get a directional allowance. A coarse-only alternative retained 1,005 trunk and crown instances across 52 draws. The renderer uses 1,000 ft cells to reject areas on the CPU, then packs the survivors into at most three canopy draws.
+
+The pier combines fixed pieces within each moving assembly. The largest pile fields use separate 320 ft sections so close views can skip distant sections. Original meshes retain their picking IDs and export coordinates. Supports drop out above 3,800 ft and return below 3,000 ft. Small fittings drop out above 4,800 ft and return below 4,000 ft in progressive mode. Section and X-ray views keep both.
 
 Auto layout uses Board for large coarse touch displays without a fine hover
 device. Set `?mode=board` or `?mode=desktop` to override it. Graphics are

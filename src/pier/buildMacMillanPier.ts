@@ -437,6 +437,8 @@ export function buildMacMillanPier(
 
   const clickableObjects: THREE.Object3D[] = [];
   const furnitureMeshes: THREE.Object3D[] = [];
+  const supportMeshes: THREE.Mesh[] = [];
+  const rigidGroups = [layerGroups.marina, layerGroups.buildings];
   const deckMaterials: THREE.MeshStandardMaterial[] = [];
   const conditionMeshes: ConditionMeshEntry[] = [];
   const tideDynamic: TideDynamicItem[] = [];
@@ -921,6 +923,7 @@ export function buildMacMillanPier(
         const cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 13.6), matCap);
         cap.position.set(px, 13.1, zCenter);
         grp.add(cap);
+        supportMeshes.push(cap);
         [-5, 0, 5].forEach((dz) => {
           fingerPilePositions.push([px, zCenter + dz, -18.0, 14.0]);
         });
@@ -929,11 +932,13 @@ export function buildMacMillanPier(
         });
       }
       layerGroups.fingers.add(grp);
+      rigidGroups.push(grp);
     };
 
     makeFinger(948.0, 270.0, "northFinger");
     makeFinger(1108.0, 208.0, "southFinger");
-    addInstancedCyls(layerGroups.fingers, fingerPilePositions, 0.5, 0x4b3b2c, 0.92, 8);
+    const fingerPiles = addInstancedCyls(layerGroups.fingers, fingerPilePositions, 0.5, 0x4b3b2c, 0.92, 8);
+    if (fingerPiles) supportMeshes.push(fingerPiles);
 
     const hmFloat = new THREE.Mesh(
       new THREE.BoxGeometry(45, 2.6, 10),
@@ -1243,7 +1248,8 @@ export function buildMacMillanPier(
       0.22,
       12
     );
-    addInstancedDomeCaps(layerGroups.marina, marinaCapList, 0xf8fafc, 0.4);
+    const caps = addInstancedDomeCaps(layerGroups.marina, marinaCapList, 0xf8fafc, 0.4);
+    if (caps) furnitureMeshes.push(caps);
 
     // Gangway Gantry Frames
     [
@@ -1320,6 +1326,7 @@ export function buildMacMillanPier(
           false
         );
         layerGroups.watersheet.add(bar);
+        furnitureMeshes.push(bar);
       });
 
       const fLen =
@@ -1650,6 +1657,7 @@ export function buildMacMillanPier(
     registerCondition(pavRoof, 0xeab308);
     pavGrp.add(pavRoof);
     layerGroups.ferry.add(pavGrp);
+    rigidGroups.push(pavGrp, m16Grp);
 
     // 3 Ferry Transit Shade Shelters
     [1035, 1095, 1155].forEach((sz) => {
@@ -2064,6 +2072,8 @@ export function buildMacMillanPier(
     layerGroups.substructure,
     {
       furnitureMeshes,
+      rigidGroups: [...rigidGroups, ...Object.values(floatGroups)],
+      supportMeshes,
       furnitureGroups: [layerGroups.utilities],
       progressiveEnabled: () => pierLodMode === "progressive",
     }

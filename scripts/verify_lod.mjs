@@ -517,12 +517,25 @@ async function runBrowserAB(args) {
   }
 
   const pyScript = `
-import json, sys, time
+import json, struct, sys, time
 from playwright.sync_api import sync_playwright
 
 base_url = sys.argv[1]
 chrome_bin = sys.argv[2]
 altitudes = [13000, 10000, 6000, 2500]
+
+def verify_pier_glb(download):
+    # Read the exported file itself. Matching counts alone cannot catch lost CRS metadata.
+    with download.path().open("rb") as f:
+        magic, version, size, length, chunk = struct.unpack("<4sIII4s", f.read(20))
+        assert (magic, version, chunk) == (b"glTF", 2, b"JSON")
+        assert size == download.path().stat().st_size
+        doc = json.loads(f.read(length))
+    refs = [n["extras"]["georeference"] for n in doc["nodes"]
+            if "georeference" in n.get("extras", {})]
+    assert refs == [dict(crs="EPSG:2249", originStatePlaneFtUS=dict(E0=1013485.78, N0=2846356.57),
+                         verticalDatum="NAVD88", units="US_survey_feet",
+                         axes="+X East, +Y Up (ft NAVD88), -Z North", scope="pier")], refs
 
 def measure_session(p, lod_mode):
     browser = p.chromium.launch(executable_path=chrome_bin, args=["--enable-unsafe-swiftshader"])
@@ -585,6 +598,8 @@ def measure_session(p, lod_mode):
         }""", alt)
         by_alt[str(alt)] = res
 
+    downloads = []
+    page.on("download", downloads.append)
     # Picking, zoom roundtrip, tide float height, Ryder flood, and ROI export invariance
     invariance = page.evaluate("""async () => {
       const app = window.__PTOWN_APP__;
@@ -655,12 +670,68 @@ def measure_session(p, lod_mode):
         supportFarKey = sHits[0]?.object?.userData?.inspKey || null;
       }
 
+      // Sweep around the actual pier anchor. Each reversal inside a hysteresis
+      // band must preserve the previous state, even while orbiting.
+      const selected = pierHitsNear[0].object;
+      if (selected.userData.inspKey !== "thead") throw Error("Expected T-Head deck pick");
+      app.inspector.open(selected.userData, app.state);
+      const panel = document.querySelector("#inspector");
+      const title = document.querySelector("#insp-title").textContent;
+      if (!title.includes("T-Head")) throw Error("Expected T-Head inspector: " + title);
+      const center = app.pier.pierInner.localToWorld(pierTarget.clone().set(100, 10, 750));
+      const sweep = [
+        [2500, false, false], [3790, false, false], [3810, true, false],
+        [3790, true, false], [4790, true, false], [4810, true, true],
+        [4790, true, true], [13000, true, true], [4010, true, true],
+        [3990, true, false], [4010, true, false], [3010, true, false],
+        [2990, false, false], [3010, false, false], [2500, false, false],
+      ];
+      const realistic = selected.material;
+      const originalDraw = selected.onBeforeRender;
+      const originalShadow = selected.onBeforeShadow;
+      let draws = 0, shadows = 0;
+      selected.onBeforeRender = function(...args) { draws++; originalDraw.apply(this, args); };
+      selected.onBeforeShadow = function(...args) { shadows++; originalShadow.apply(this, args); };
+      app.applyMode("condition");
+      for (const [distance, supports, furniture] of sweep) {
+        controls.theta = controls.tTheta = controls.theta + 0.24;
+        draws = 0;
+        renderer.shadowMap.needsUpdate = true;
+        setCam(center.x, center.y, center.z, distance);
+        const metrics = app.getLodMetrics();
+        if (Math.abs(metrics.pierDistanceFt - distance) > 0.1 ||
+            metrics.pierSubstructureCulled !== supports ||
+            metrics.pierFurnitureCulled !== (app.lodMode === "progressive" && furniture))
+          throw Error("Unexpected pier state " + JSON.stringify(metrics));
+        if (!draws || selected.material.color.getHex() !== 0xeab308)
+          throw Error("Missing T-Head condition draw at " + distance);
+        if (!panel.classList.contains("open") || document.querySelector("#insp-title").textContent !== title)
+          throw Error("Lost T-Head inspection at " + distance);
+      }
+      if (!shadows || !selected.receiveShadow) throw Error("T-Head shadow pass missing");
+      selected.onBeforeRender = originalDraw;
+      selected.onBeforeShadow = originalShadow;
+      app.applyMode("realistic");
+      controls.theta = controls.tTheta = 0;
+      setCam(pierTarget.x, pierTarget.y, pierTarget.z, 2500);
+      raycaster.setFromCamera(pierTarget.clone().project(camera), camera);
+      if (raycaster.intersectObjects(app.pier.clickableObjects, false)[0]?.object !== selected ||
+          selected.material !== realistic) throw Error("Changed T-Head identity or material after zoom");
+
       // 3. Tide float height at 13000 ft
+      setCam(pierTarget.x, 0, pierTarget.z, 13000, 0.01);
+      app.applyTideNAVD88(4.5, "Test 4.5");
+      const lowBarge = app.pier.floatGroups.ferry_barge.position.y;
+      const lowMarina = app.pier.floatGroups.north_marina.position.y;
       app.applyTideNAVD88(9.5, "Test 9.5");
       const floatY = {
         ferryBarge: app.pier.floatGroups.ferry_barge.position.y,
         northMarina: app.pier.floatGroups.north_marina.position.y,
       };
+
+      if (Math.abs(floatY.ferryBarge - lowBarge - 5) > 1e-6 ||
+          Math.abs(floatY.northMarina - lowMarina - 5) > 1e-6)
+        throw Error("Floating assemblies failed to follow the five-foot tide change");
 
       // 4. Ryder Street flood scorecard at 13000 ft
       app.setDatum("NAVD88");
@@ -723,6 +794,10 @@ def measure_session(p, lod_mode):
       };
     }""")
 
+    files = [d for d in downloads if d.suggested_filename == "Provincetown_MacMillan_Pier_Hero_ROI.glb"]
+    assert len(files) == 2, [d.suggested_filename for d in downloads]
+    for download in files:
+        verify_pier_glb(download)
     browser.close()
     assert not errors, f"Page errors in {lod_mode}: {errors}"
     return {"byAlt": by_alt, "invariance": invariance}
@@ -834,6 +909,7 @@ print("AB_RESULT_JSON=" + json.dumps({"full": full_res, "progressive": prog_res}
         `roiCenterGLB=${invP.roi.centerGlbFar.byteLength}B/${invP.roi.centerGlbFar.triangleCount}tris, ` +
         `roiPierGLB=${invP.roi.pierGlbFar.byteLength}B/${invP.roi.pierGlbFar.triangleCount}tris`
     );
+    console.log("  PASS: Pier hysteresis, T-Head selection and condition color, shadow pass, float travel and GLB georeference verified.");
     console.log("  PASS: Browser A/B draw/triangle reduction, picking, tide float, Ryder flood scorecard, and ROI GLB/OBJ parity verified!");
   } finally {
     if (serverProc) {
