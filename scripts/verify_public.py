@@ -34,6 +34,7 @@ with sync_playwright() as p:
     })""")
     page.on("console",lambda msg: print(msg.text,flush=True) if msg.text.startswith("Startup") else None)
     page.goto(args.url + "?mode=desktop", wait_until="commit")
+    page.click("#load-town")
     page.wait_for_function("!!window.__PTOWN_APP__")
     assert page.evaluate("typeof window.__PIER_BENCH__ === 'undefined'"), "Benchmark must be opt-in"
     page.goto(args.url+"?benchmark=1&mode=desktop",wait_until="commit")

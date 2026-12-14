@@ -30,6 +30,7 @@ import type { InspectorController } from "../ui/inspector";
 import type { LabelManager } from "../ui/labels";
 import {
   createAdaptationScenarioManager,
+  createScenarioLoader,
   fetchInt16Grid,
   type AdaptationScenarioManager,
 } from "./scenarios";
@@ -358,6 +359,48 @@ export interface FloodSimulationEngine {
   onFloodChange: (cb: (data: ImpactScorecardData) => void) => () => void;
 }
 
+async function fetchFloodData(linked: ScenarioId[]) {
+  const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
+  const [manifest, exposure] = await Promise.all([
+    fetch(`${baseUrl}manifest.json`).then((r) => {
+      if (!r.ok) throw new Error(`Failed to fetch flood/manifest.json (${r.status})`);
+      return r.json() as Promise<FloodManifest>;
+    }),
+    fetch(`${baseUrl}asset_exposure.json`).then((r) => {
+      if (!r.ok) throw new Error(`Failed to fetch asset_exposure.json (${r.status})`);
+      return r.json() as Promise<AssetExposureData>;
+    }),
+  ]);
+
+  const loadScenarioPair = createScenarioLoader(manifest, linked);
+  const [
+    demTown,
+    demCore,
+    reachBaseTown,
+    reachBaseCore,
+    pitsTown,
+    pitsCore,
+  ] = await Promise.all([
+    fetchInt16Grid(`${baseUrl}${manifest.layers.demTown.file}`),
+    fetchInt16Grid(`${baseUrl}${manifest.layers.demCore.file}`),
+    fetchInt16Grid(`${baseUrl}${manifest.layers.reachBaselineTown.file}`),
+    fetchInt16Grid(`${baseUrl}${manifest.layers.reachBaselineCore.file}`),
+    fetchUint8Grid(`${baseUrl}${manifest.layers.compoundPitsTown.file}`),
+    fetchUint8Grid(`${baseUrl}${manifest.layers.compoundPitsCore.file}`),
+  ]);
+
+  return { manifest, exposure, loadScenarioPair, demTown, demCore,
+    reachBaseTown, reachBaseCore, pitsTown, pitsCore };
+}
+
+let linkedFlood: ReturnType<typeof fetchFloodData> | undefined;
+
+export function prefetchFloodData(scenarios: ScenarioId[] = []): void {
+  linkedFlood ??= fetchFloodData(scenarios);
+  // Keep the original rejection for the startup tray's Flood retry.
+  void linkedFlood.catch(() => {});
+}
+
 export async function createFloodEngine(params: {
   sceneCtx: SceneContext;
   terrain: TownTerrainController;
@@ -383,33 +426,10 @@ export async function createFloodEngine(params: {
 
   const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
 
-  const [manifest, exposure] = await Promise.all([
-    fetch(`${baseUrl}manifest.json`).then((r) => {
-      if (!r.ok) throw new Error(`Failed to fetch flood/manifest.json (${r.status})`);
-      return r.json() as Promise<FloodManifest>;
-    }),
-    fetch(`${baseUrl}asset_exposure.json`).then((r) => {
-      if (!r.ok) throw new Error(`Failed to fetch asset_exposure.json (${r.status})`);
-      return r.json() as Promise<AssetExposureData>;
-    }),
-  ]);
-
-  const [
-    demTown,
-    demCore,
-    reachBaseTown,
-    reachBaseCore,
-    pitsTown,
-    pitsCore,
-  ] = await Promise.all([
-    fetchInt16Grid(`${baseUrl}${manifest.layers.demTown.file}`),
-    fetchInt16Grid(`${baseUrl}${manifest.layers.demCore.file}`),
-    fetchInt16Grid(`${baseUrl}${manifest.layers.reachBaselineTown.file}`),
-    fetchInt16Grid(`${baseUrl}${manifest.layers.reachBaselineCore.file}`),
-    fetchUint8Grid(`${baseUrl}${manifest.layers.compoundPitsTown.file}`),
-    fetchUint8Grid(`${baseUrl}${manifest.layers.compoundPitsCore.file}`),
-  ]);
-
+  const data = linkedFlood ?? fetchFloodData([]);
+  linkedFlood = undefined;
+  const { manifest, exposure, loadScenarioPair, demTown, demCore,
+    reachBaseTown, reachBaseCore, pitsTown, pitsCore } = await data;
   const coreSpec = manifest.grids.core;
   const townSpec = manifest.grids.town;
   const scaleI16 = manifest.conventions.int16Binary.scaleFt;
@@ -450,6 +470,7 @@ export async function createFloodEngine(params: {
     sceneCtx,
     manifest,
     baselineReach: { town: reachBaseTown, core: reachBaseCore },
+    loadScenarioPair,
     sampleDemNavd88: sampleDemElevationNAVD88,
     labels,
   });

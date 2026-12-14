@@ -8,6 +8,8 @@ Choose **MacMillan Pier** to fly from Earth into a north-up overhead view of the
 
 To explore at your own pace, drag to spin Earth and scroll, pinch, or use **+** and **−** to zoom. Select **Provincetown** to center the town at town-overview scale; the label fades out cleanly as town detail becomes visible and returns when zooming back out. Continue zooming in to cross-fade smoothly into the north-up overhead 3D view. Drag to pan, scroll or pinch to zoom around the cursor, and choose **3D** when you want to tilt into an angled 3D view (or **2D** to return overhead). Zoom back out to cross-fade smoothly to the globe.
 
+The pier opens before town analysis loads. Drag the map or choose **Load town & analysis** to start loading. During loading, choose a camera from **Views** or open **Simulate** to queue a tide in feet MLW. Your latest settings apply when ready. If a layer fails, choose **Retry** beside its name. You can keep exploring while the counts are unavailable.
+
 **Earth** untilts (if angled) and returns to the whole planet. **Tools** reveals search, views, simulation and inspection controls. Select **×** to hide them. Shared views and asset links open directly at their saved destinations.
 
 The globe uses [NASA Blue Marble](https://www.earthdata.nasa.gov/) and [EOxCloudless](https://cloudless.eox.at/) by [EOX IT Services GmbH](https://eox.at/) via [EOX::Maps](https://maps.eox.at/). The mosaic contains modified Copernicus Sentinel data from 2016 and 2017. The local aerial imagery comes from MassGIS. These images show different dates and resolutions. They are not live observations.

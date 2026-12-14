@@ -364,6 +364,7 @@ def check_world_session(page, base_url: str, viewport_name: str, is_mobile: bool
 
         # 13. #btn-world returns to Earth from ?mode=desktop (direct route) and zooms back in cleanly
         page.goto(base_url + "?mode=desktop")
+        page.click("#load-town")
         page.wait_for_function("() => !!window.__PTOWN_APP__", timeout=60000)
         page.click("#btn-views")
         page.click("#btn-world")

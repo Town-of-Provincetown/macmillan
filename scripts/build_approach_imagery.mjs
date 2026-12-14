@@ -276,6 +276,7 @@ async function main() {
       (async () => {
         const deadline = performance.now() + 90000;
         while (!window.__PTOWN_APP__) {
+          document.getElementById("load-town")?.click();
           if (performance.now() > deadline) throw new Error("Timed out waiting for __PTOWN_APP__");
           await new Promise(r => setTimeout(r, 100));
         }

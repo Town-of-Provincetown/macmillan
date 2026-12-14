@@ -534,6 +534,7 @@ def measure_session(p, lod_mode):
 
     url = f"{base_url}?mode=desktop&lod={lod_mode}"
     page.goto(url, wait_until="commit")
+    page.click("#load-town")
     page.wait_for_function("() => Boolean(window.__PTOWN_APP__)", timeout=180000, polling=200)
 
     #Wait for terrain tiles & initial settle

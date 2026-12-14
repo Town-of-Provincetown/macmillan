@@ -31,6 +31,34 @@ Use **direct** to open the local scene or **globe** to let the public introducti
 
 Globe entry exceeded the five-second target. Its first map appeared in 1.36–1.52 seconds, then the introductory flight continued until local control became available. Keep this interval visible when evaluating #27. A single 3840 × 2160 Board smoke run confirmed layout selection and six releases. No resets were observed. Physical ChromeOS, the meeting display and 20-minute results remain pending.
 
+## On-demand loading for #27
+
+The first scene uses the pier, nearby terrain and two embedded mean high water masks. Orbiting, using controls or choosing **Load town & analysis** requests the full town. The automatic globe flight and a layout choice alone leave these requests idle. Asset, shared-view and relay links request tools immediately. A saved active relay does too. Asset links prioritize both infrastructure files. Shared scenarios prioritize the selected terrain and flood grids. A retry fetches fresh data for the failed layer.
+
+The runner records `introStart` when the opening pause ends, `firstLocalFrame` when control reaches the local scene and `analysisDemand` when the tools start loading. Globe animation and local startup overlap. Subtracting the entire flight from startup would hide concurrent work.
+
+Use `npm run verify:startup` for the event queue and per-layer retry tests. Against a production preview, run `python3 scripts/verify_startup.py --url http://127.0.0.1:4173/ --executable "$CHROME"`. The browser test holds and fails the flood manifest, orbits the scene, queues two presets and tides, retries, restores deep links and fails one infrastructure request. Use the browser LOD check below to verify exports and picking.
+
+### Desktop comparison
+
+[Five cold starts per path for #26](bench/interaction-26.json) and [#27 results and request timelines](bench/startup-27.json) use the same 1366 × 768 desktop setup and network profile. The final build includes #27 on d69ca96. Each final route recorded zero resets during its short loop.
+
+| Entry | #26 median | #27 median | #27 median FPS | p95 frame interval | Slowest scorecard |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 1.302 s | 1.301 s | 59.9 | 17.4 ms | 24.8 ms |
+| Globe | 8.068 s | 8.136 s | 60.2 | 17.8 ms | 19.8 ms |
+
+The globe still misses five seconds. Median time to first map was 1.515 s, followed by a 1.201 s pause and 5.401 s of flight to local handoff. The median wheel-to-render interval was 5.2 ms. The introductory camera timing is unchanged.
+
+The original resource log could fill before the globe finished loading. For the byte comparison, the runner increased the timing buffer and repeated one cold start on d69ca96 for each path. Compare those reference starts with the final load of each five-run group. `bytesCompletedBeforeInput` sums transfer sizes where the rounded start plus duration is at or before `cameraInput`. Counts exclude the HTML document, cross-origin satellite imagery and incomplete requests.
+
+| Same-origin bytes | Before input on #26 | Before input on #27 | Through final #27 route |
+| --- | ---: | ---: | ---: |
+| Direct | 900,992 | 902,794 | 5,651,866 |
+| Globe | 5,681,592 | 2,370,761 | 7,119,833 |
+
+Globe entry transferred 58% fewer bytes before input in these samples. Full analysis now takes about four seconds after the first interaction on this setup. Previously it could finish during the flight. The local scene stays interactive while the tools load. These runs do not establish physical ChromeOS or meeting-room performance.
+
 ## Repeat on the same device
 
 1. Install dependencies with `npm ci`, `python -m pip install playwright`

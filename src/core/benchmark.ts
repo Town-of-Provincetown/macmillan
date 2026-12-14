@@ -78,6 +78,10 @@ export function startBenchmark(
     },
     begin(camera: string) { leg = camera; },
     report() {
+      for (const name of ["introStart", "analysisDemand"]) {
+        const mark = performance.getEntriesByName("pier:" + name, "mark")[0];
+        if (mark) marks[name] = mark.startTime;
+      }
       const route = frames.filter(f=>f.leg!=="startup");
       const fifth = Math.ceil(route.length / 5);
       return {

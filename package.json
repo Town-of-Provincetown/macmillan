@@ -10,6 +10,7 @@
     "verify:coords": "node scripts/verify_coords.mjs",
     "verify:relay": "node scripts/verify_relay_and_pilot.mjs",
     "benchmark": "python3 scripts/benchmark.py",
+    "verify:startup": "node --experimental-strip-types scripts/verify_startup.mjs",
     "verify:benchmark": "node --experimental-strip-types scripts/verify_benchmark.mjs",
     "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",
     "build:approach": "node scripts/build_approach_imagery.mjs",

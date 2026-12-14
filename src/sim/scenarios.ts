@@ -217,15 +217,38 @@ function buildBarrierPrismGeometry(
   return { solidGeo, crestLineGeo };
 }
 
+// The selected view and the scene share one cache per flood manifest.
+// A failed speculative request can be retried during view restoration.
+export function createScenarioLoader(manifest: FloodManifest, linked: ScenarioId[]) {
+  const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
+  const cache = new Map<ScenarioId | "all", Promise<ScenarioReachPair>>();
+  function loadScenarioPair(key: ScenarioId | "all"): Promise<ScenarioReachPair> {
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const spec = key === "all" ? manifest.combinedScenario : manifest.scenarios.find(s => s.id === key)!;
+    const request = Promise.all([
+      fetchInt16Grid(`${baseUrl}${spec.townBin}`),
+      fetchInt16Grid(`${baseUrl}${spec.coreBin}`),
+    ]).then(([town, core]) => ({ town, core }));
+    cache.set(key, request);
+    request.catch(() => cache.delete(key));
+    return request;
+  }
+  const ids = manifest.scenarios.filter(s => linked.includes(s.id));
+  if (ids.length > 1 && ids.length === manifest.scenarios.length) loadScenarioPair("all");
+  else for (const spec of ids) loadScenarioPair(spec.id);
+  return loadScenarioPair;
+}
+
 export function createAdaptationScenarioManager(params: {
   sceneCtx: SceneContext;
   manifest: FloodManifest;
   baselineReach: ScenarioReachPair;
+  loadScenarioPair: ReturnType<typeof createScenarioLoader>;
   sampleDemNavd88: (x: number, z: number) => number;
   labels: LabelManager;
 }): AdaptationScenarioManager {
   const { sceneCtx, manifest, baselineReach, sampleDemNavd88, labels } = params;
-  const baseUrl = `${import.meta.env.BASE_URL}data/flood/`;
 
   const group = new THREE.Group();
   group.name = "adaptation-barriers";
@@ -310,33 +333,9 @@ export function createAdaptationScenarioManager(params: {
     }
   }
 
-  const reachCache = new Map<string, Promise<ScenarioReachPair>>();
+  const { loadScenarioPair } = params;
   const gridCount = manifest.grids.town.nx * manifest.grids.town.nz;
   let activeScenarios: ScenarioId[] = [];
-
-  function loadScenarioPair(key: string): Promise<ScenarioReachPair> {
-    let p = reachCache.get(key);
-    if (!p) {
-      if (key === "all") {
-        p = Promise.all([
-          fetchInt16Grid(`${baseUrl}${manifest.combinedScenario.townBin}`),
-          fetchInt16Grid(`${baseUrl}${manifest.combinedScenario.coreBin}`),
-        ]).then(([town, core]) => ({ town, core }));
-      } else {
-        const spec = specById.get(key as ScenarioId);
-        if (!spec) {
-          return Promise.resolve(baselineReach);
-        }
-        p = Promise.all([
-          fetchInt16Grid(`${baseUrl}${spec.townBin}`),
-          fetchInt16Grid(`${baseUrl}${spec.coreBin}`),
-        ]).then(([town, core]) => ({ town, core }));
-      }
-      reachCache.set(key, p);
-      p.catch(() => reachCache.delete(key));
-    }
-    return p;
-  }
 
   async function setActiveScenarios(activeIds: ScenarioId[]): Promise<ScenarioReachPair> {
     const validIds = activeIds.filter((id) => specById.has(id));

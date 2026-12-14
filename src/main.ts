@@ -31,6 +31,7 @@ import { createEnvironment } from "./env/environment";
 import { buildMacMillanPier } from "./pier/buildMacMillanPier";
 import type { MarineOpsController } from "./sim/marineOps";
 import type { ViewshedAndMassingController } from "./sim/viewshed";
+import { readView } from "./core/viewState";
 import { startup } from "./ui/startup";
 import { setupMeeting, watchGraphics, showMap } from "./ui/meeting";
 import { initTownTerrain, type LoadedTileInfo } from "./town/terrain";
@@ -98,6 +99,9 @@ async function bootstrap(): Promise<void> {
   let returningToEarth = false;
   let returnFlyHome = false;
   let localStartPromise: Promise<void> | null = null;
+  // A shortcut, drag or wheel can precede creation of the local scene.
+  // The automatic opening flight also invokes onPierShortcut, without input.
+  let interactedBeforeMount = false;
   let demandTownFn: (() => void) | null = null;
   let progressCtrl: ReturnType<typeof startup> | null = null;
   let sceneCtxRef: SceneContext | null = null;
@@ -177,6 +181,7 @@ async function bootstrap(): Promise<void> {
           const k = (e as KeyboardEvent).key;
           if (k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
         }
+        if (!progressCtrl) interactedBeforeMount = true;
         if (pierApproachActive || returningToEarth) {
           cancelAutoGlides();
         }
@@ -691,8 +696,20 @@ async function bootstrap(): Promise<void> {
       );
 
       await townDemandPromise;
-      await progress.wait(sceneCtx, true);
+      await progress.wait(sceneCtx, interactedBeforeMount);
+      if (benchmark) performance.mark("pier:analysisDemand");
+      const shared = readView();
+      if (shared) terrain.prefetchView(shared.target[0], shared.target[2]);
       const { load } = progress;
+      // Begin the linked data first. Reuse those requests when the dependent
+      // controllers can be constructed against the loaded town geometry.
+      if (query.has("asset")) {
+        const infra = await load("Infrastructure tools", () => import("./sim/pierInfra"));
+        infra.prefetchPierInfra();
+      } else if (shared) {
+        const flood = await load("Flood tools", () => import("./sim/floodEngine"));
+        flood.prefetchFloodData(shared.scenarios);
+      }
       const [
         { wireUIAndInteractions },
         { createMeasureTool },
@@ -1031,6 +1048,7 @@ async function bootstrap(): Promise<void> {
       if (queued.tide !== undefined) {
         app.applyTideNAVD88(queued.tide, "Custom Tide");
       }
+      queued.camera?.click();
       queued.queuedButton?.click();
       const input =
         document.querySelector<HTMLInputElement>("#town-search-input");

@@ -943,6 +943,24 @@ function buildLineAssetGroup(
   return grp;
 }
 
+async function fetchPierInfra() {
+  const read = async (file: string) => {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/pier/${file}`);
+    if (!response.ok) throw new Error(`Failed to fetch ${file} (${response.status})`);
+    return response.text();
+  };
+  return Promise.all([read("infra_points.geojson"), read("infra_lines.geojson")]);
+}
+
+let linkedInfra: ReturnType<typeof fetchPierInfra> | undefined;
+
+export function prefetchPierInfra(): void {
+  // Observe speculative failures immediately. The controller still receives
+  // the original rejection so the normal layer retry remains available.
+  linkedInfra ??= fetchPierInfra();
+  void linkedInfra.catch(() => {});
+}
+
 export async function createPierInfraController(params: {
   sceneCtx: SceneContext;
   pier: MacMillanPierBuild;
@@ -950,6 +968,17 @@ export async function createPierInfraController(params: {
   inspector: InspectorController;
 }): Promise<PierInfraController> {
   const { sceneCtx, pier, floodEngine, inspector } = params;
+
+  // Consume the prefetch once. Retry starts fresh, before any layer or
+  // inspector hooks are registered, including when a file fails to parse.
+  const data = linkedInfra ?? fetchPierInfra();
+  linkedInfra = undefined;
+  const [pointsText, linesText] = await data;
+  const ids = new Set<string>();
+  const initialAssets = [
+    ...parseGeoJsonToAssets(pointsText, "MacMillan Pier Infrastructure GIS (Points)", ids).assets,
+    ...parseGeoJsonToAssets(linesText, "MacMillan Pier Infrastructure GIS (Lines)", ids).assets,
+  ];
 
   const group = new THREE.Group();
   group.name = "pier-infrastructure";
@@ -1779,67 +1808,7 @@ export async function createPierInfraController(params: {
     };
   });
 
-  // Fetch initial GeoJSON layers in parallel
-  const baseUrl = `${import.meta.env.BASE_URL}data/pier/`;
-  const [pointsText, linesText] = await Promise.all([
-    fetch(`${baseUrl}infra_points.geojson`)
-      .then(async (res) => {
-        if (!res.ok) {
-          console.warn(`Failed to fetch infra_points.geojson (${res.status})`);
-          return null;
-        }
-        return res.text();
-      })
-      .catch((err) => {
-        console.warn("Error fetching infra_points.geojson:", err);
-        return null;
-      }),
-    fetch(`${baseUrl}infra_lines.geojson`)
-      .then(async (res) => {
-        if (!res.ok) {
-          console.warn(`Failed to fetch infra_lines.geojson (${res.status})`);
-          return null;
-        }
-        return res.text();
-      })
-      .catch((err) => {
-        console.warn("Error fetching infra_lines.geojson:", err);
-        return null;
-      }),
-  ]);
-
-  const initialIds = new Set<string>();
-  const initialAssets: PierInfraAsset[] = [];
-
-  if (pointsText) {
-    try {
-      const parsedPts = parseGeoJsonToAssets(
-        pointsText,
-        "MacMillan Pier Infrastructure GIS (Points)",
-        initialIds
-      );
-      initialAssets.push(...parsedPts.assets);
-    } catch (err) {
-      console.warn("Failed to parse infra_points.geojson:", err);
-    }
-  }
-
-  if (linesText) {
-    try {
-      const parsedLines = parseGeoJsonToAssets(
-        linesText,
-        "MacMillan Pier Infrastructure GIS (Lines)",
-        initialIds
-      );
-      initialAssets.push(...parsedLines.assets);
-    } catch (err) {
-      console.warn("Failed to parse infra_lines.geojson:", err);
-    }
-  }
-
-  if (initialAssets.length > 0) {
-    applyParsedAssets(initialAssets, "mixed");
-  }
+  applyParsedAssets(initialAssets, "mixed");
 
   return {
     group,

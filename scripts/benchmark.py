@@ -42,6 +42,8 @@ with sync_playwright() as p:
         # The automatic globe approach is intentionally disabled for reduced
         # motion. Keep this profile consistent even on forwarded device Chrome.
         page = browser.new_page(viewport=viewport, has_touch=True, reduced_motion="no-preference")
+        # Globe imagery can fill the default 250-entry buffer before analysis.
+        page.add_init_script("performance.setResourceTimingBufferSize(4096)")
         page.on("pageerror", lambda error: errors.append(str(error)))
         cdp = page.context.new_cdp_session(page)
         cdp.send("Network.enable")

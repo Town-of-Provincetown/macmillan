@@ -930,6 +930,9 @@ export async function mountWorld(
             return;
           }
           introCancelled = true;
+          if (query.get("benchmark") === "1" && query.get("entry") === "globe") {
+            performance.mark("pier:introStart");
+          }
           startPierFlight(INTRO_FLIGHT_MS);
         }, INTRO_HOLD_MS);
       }
