@@ -640,7 +640,8 @@ export function createEnvironment(
     // Night high-mast floodlights
     const nightBoost = Math.max(0, Math.min(1, (2 - alt) / 6));
     currentNightBoost = nightBoost;
-    windows.forEach(mat => { mat.emissiveIntensity = .72 * nightBoost; });
+    const windowEmissive = scene.userData.analysis ? 0 : 0.72 * nightBoost;
+    windows.forEach(mat => { mat.emissiveIntensity = windowEmissive; });
     pier.nightLights.forEach((l) => {
       l.intensity = nightBoost * 1400;
     });
@@ -1013,6 +1014,8 @@ export function createEnvironment(
 
   function updateFrame(dt: number, tSec: number): void {
     const camPos = camera.position;
+    const windowEmissive = scene.userData.analysis ? 0 : 0.72 * currentNightBoost;
+    windows.forEach(mat => { mat.emissiveIntensity = windowEmissive; });
 
     // Anchor sky dome & sun disc around camera so atmospheric horizon holds across 64,000'
     skyDomeMesh.position.set(camPos.x, 0, camPos.z);

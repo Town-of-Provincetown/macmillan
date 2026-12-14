@@ -1,9 +1,9 @@
 import type { AppController } from "./controls";
+import { installPresentation, type Workspace } from "./presentation";
 
 type Context = Pick<AppController, "boardMode">;
 const el = (id: string) => document.getElementById(id)!;
 const button = (id: string) => el(id) as HTMLButtonElement;
-type Workspace = "explore" | "simulate" | "inspect";
 
 export function installWorkspace({boardMode}: Context) {
   const drawer = el("drawer");
@@ -48,4 +48,10 @@ export function installWorkspace({boardMode}: Context) {
       (boardMode.state.uiMode === "board" ? dockViews : viewsBtn).focus();
     }
   },true);
+
+  installPresentation({
+    boardMode,
+    getWorkspace: () => workspace,
+    setWorkspace: selectWorkspace,
+  });
 }

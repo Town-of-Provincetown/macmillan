@@ -2461,11 +2461,14 @@ body.board-mode .pick-banner {
 body.board-mode .board-nav-dock {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
   position: fixed;
   bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
   z-index: 22;
   background: var(--panel);
   backdrop-filter: blur(12px);
@@ -2475,6 +2478,31 @@ body.board-mode .board-nav-dock {
   padding: 7px 10px;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
   max-width: calc(100vw - 136px);
+}
+
+body.board-mode .drawer:not(.collapsed) ~ .board-nav-dock {
+  max-width: calc(100vw - 548px);
+}
+
+.exit-presentation-btn {
+  display: none;
+}
+
+body.presentation-mode:not(.annotate-mode) .exit-presentation-btn {
+  display: inline-flex;
+  background: #99f6e4;
+  color: #042f2e;
+  border-color: #99f6e4;
+}
+
+body.presentation-mode:not(.annotate-mode) .exit-presentation-btn:hover {
+  background: #ccfbf1;
+  color: #042f2e;
+  border-color: #ffffff;
+}
+
+body.presentation-mode #btn-dock-present {
+  display: none;
 }
 
 body.board-mode .dock-seg {
@@ -2649,6 +2677,9 @@ body.annotate-mode .exit-annotate-btn:hover {
     left: 394px;
     max-width: calc(100vw - 512px);
   }
+  body.board-mode .drawer:not(.collapsed) ~ .board-nav-dock {
+    max-width: calc(100vw - 512px);
+  }
   body.board-mode .board-nav-dock {
     gap: 5px;
     padding: 6px 8px;
@@ -2659,7 +2690,7 @@ body.annotate-mode .exit-annotate-btn:hover {
     font-size: 12.5px;
   }
   body.board-mode .dock-seg .dock-btn {
-    min-height: 40px;
+    min-height: 44px;
     min-width: 56px;
   }
   body.board-mode .dock-icon-btn,
@@ -3772,10 +3803,11 @@ body:not(.board-mode) .drawer-tab-btn {
   min-height: 44px; cursor: pointer; padding: 7px 11px; font: 600 14px system-ui;
 }
 #public-modes button[aria-pressed=true],
+#explore-tools button[aria-pressed=true],
 #btn-views[aria-expanded=true], body:not(.board-mode) .drawer-tab-btn.active {
   background: #99f6e4; color: #042f2e; border-color: #99f6e4;
 }
-#public-modes button:hover, #btn-views:hover { border-color: white; }
+#public-modes button:hover, #btn-views:hover, #explore-tools button:hover { border-color: white; }
 #btn-views { white-space: nowrap; }
 .topbar .search-input, .topbar .quick-jump-btn, #btn-board-mode, .search-clear { min-height: 44px; }
 body .topbar .telemetry { display: none; }
@@ -3808,7 +3840,78 @@ body:not(.board-mode) .board-views-popover.open {
 .views-pop-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; }
 .views-pop-title { color: #99f6e4; margin-bottom: 5px; font-size: 14px; }
 .views-pop-grid .mini-btn { min-height: 44px; font-size: 13px; }
-body.has-alerts.annotate-mode #pier-alerts-hud { display: block !important; }
+body.has-alerts.annotate-mode #pier-alerts-hud {
+  display: flex !important;
+  top: 16px !important;
+  left: 16px !important;
+  max-width: min(368px, calc(100vw - 32px)) !important;
+  max-height: calc(100dvh - 104px) !important;
+}
+
+/* Presentation Mode (board layout without topbar clutter; preserves critical alerts) */
+body.presentation-mode .topbar,
+body.presentation-mode .drawer-toggle,
+body.presentation-mode .hint-bar,
+body.presentation-mode .compass {
+  display: none !important;
+}
+
+body.presentation-mode.annotate-mode .board-nav-dock,
+body.presentation-mode.annotate-mode .board-views-popover {
+  display: none !important;
+}
+
+body.has-alerts.presentation-mode #pier-alerts-hud {
+  display: flex !important;
+}
+
+@media (max-width: 760px), (max-height: 480px) {
+  body.board-mode .board-nav-dock,
+  body.presentation-mode .board-nav-dock {
+    bottom: 8px;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: max-content;
+    max-width: calc(100vw - 16px) !important;
+    gap: 4px;
+    padding: 5px 7px;
+  }
+  body.board-mode .dock-btn {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  body.board-mode .dock-seg .dock-btn {
+    min-height: 44px;
+    min-width: 48px;
+  }
+  body.board-mode .dock-icon-btn,
+  body.board-mode .dock-compass-btn {
+    min-width: 44px;
+  }
+  body.board-mode .dock-sep {
+    display: none;
+  }
+  body.board-mode .board-views-popover.open {
+    bottom: auto;
+    top: 8px;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(540px, calc(100vw - 16px));
+    max-height: calc(100dvh - 136px);
+  }
+  body.presentation-mode .drawer {
+    left: 8px;
+    bottom: 8px;
+    max-width: calc(100vw - 16px);
+  }
+  body.has-alerts.presentation-mode:not(.annotate-mode) #pier-alerts-hud {
+    top: 8px !important;
+    left: 8px !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 136px) !important;
+  }
+}
 @media (max-width: 1170px) {
   .brand > div:not(.brand-badge), body.board-mode .brand > div:not(.brand-badge) { display: none; }
 }

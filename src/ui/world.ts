@@ -346,11 +346,24 @@ function createApproachLayerManager(
     return best;
   }
 
+  function hasGlobeStyle(globe: Globe | undefined): globe is Globe {
+    try {
+      return Boolean(globe?.getStyle());
+    } catch {
+      return false;
+    }
+  }
+
   function findBeforeLayerId(tier: ApproachTileEntry["tier"]): string | undefined {
     const globe = getGlobe();
-    if (!globe) return undefined;
+    if (!hasGlobeStyle(globe)) return undefined;
     const rank = TIER_RANK[tier];
-    const styleLayers = globe.getStyle()?.layers;
+    let styleLayers: ReturnType<Globe["getStyle"]>["layers"] | undefined;
+    try {
+      styleLayers = globe.getStyle()?.layers;
+    } catch {
+      styleLayers = undefined;
+    }
     if (styleLayers) {
       for (const layer of styleLayers) {
         if (!layer.id.startsWith("approach:")) continue;
@@ -367,9 +380,13 @@ function createApproachLayerManager(
       const r = TIER_RANK[entry.tile.tier];
       if (r > rank && r < bestRank) {
         const layerId = `approach:${entry.tile.id}`;
-        if (globe.getLayer(layerId)) {
-          bestRank = r;
-          bestId = layerId;
+        try {
+          if (globe.getLayer(layerId)) {
+            bestRank = r;
+            bestId = layerId;
+          }
+        } catch {
+          // Style may have been torn down (e.g., webglcontextlost).
         }
       }
     }
@@ -378,42 +395,55 @@ function createApproachLayerManager(
 
   function addTileToGlobe(tile: ApproachTileEntry, objectUrl: string): void {
     const globe = getGlobe();
-    if (!globe || signal.aborted) {
+    if (!hasGlobeStyle(globe) || signal.aborted) {
       URL.revokeObjectURL(objectUrl);
       return;
     }
     const id = `approach:${tile.id}`;
-    if (globe.getSource(id)) {
+    try {
+      if (globe.getSource(id)) {
+        URL.revokeObjectURL(objectUrl);
+        return;
+      }
+      globe.addSource(id, {
+        type: "image",
+        url: objectUrl,
+        coordinates: tile.cornersLonLat,
+      });
+      const beforeId = findBeforeLayerId(tile.tier);
+      globe.addLayer(
+        {
+          id,
+          type: "raster",
+          source: id,
+          minzoom: Math.max(0, tile.minZoom - 0.5),
+          paint: {
+            "raster-opacity": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              tile.fadeStartZoom,
+              0,
+              tile.fadeEndZoom,
+              1,
+            ],
+            "raster-fade-duration": 0,
+          },
+        },
+        beforeId
+      );
+    } catch {
+      try {
+        if (hasGlobeStyle(globe)) {
+          if (globe.getLayer(id)) globe.removeLayer(id);
+          if (globe.getSource(id)) globe.removeSource(id);
+        }
+      } catch {
+        // Ignore cleanup errors when MapLibre's style is torn down.
+      }
       URL.revokeObjectURL(objectUrl);
       return;
     }
-    globe.addSource(id, {
-      type: "image",
-      url: objectUrl,
-      coordinates: tile.cornersLonLat,
-    });
-    const beforeId = findBeforeLayerId(tile.tier);
-    globe.addLayer(
-      {
-        id,
-        type: "raster",
-        source: id,
-        minzoom: Math.max(0, tile.minZoom - 0.5),
-        paint: {
-          "raster-opacity": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            tile.fadeStartZoom,
-            0,
-            tile.fadeEndZoom,
-            1,
-          ],
-          "raster-fade-duration": 0,
-        },
-      },
-      beforeId
-    );
     loaded.set(tile.id, { tile, objectUrl });
     getWorldBenchmark()?.registerExternalTexture(
       `globe:${id}`,
@@ -481,7 +511,7 @@ function createApproachLayerManager(
 
   function sync(): void {
     const globe = getGlobe();
-    if (!globe || !manifest || signal.aborted) return;
+    if (!hasGlobeStyle(globe) || !manifest || signal.aborted) return;
     const zoom = globe.getZoom();
     const center = globe.getCenter();
     lastZoom = zoom;
@@ -524,8 +554,14 @@ function createApproachLayerManager(
         !lonLatBoundsIntersect(paddedBounds, boundsLonLatFromCorners(entry.tile.cornersLonLat));
       if (outOfZoom || offScreen) {
         const layerId = `approach:${id}`;
-        if (globe.getLayer(layerId)) globe.removeLayer(layerId);
-        if (globe.getSource(layerId)) globe.removeSource(layerId);
+        if (hasGlobeStyle(globe)) {
+          try {
+            if (globe.getLayer(layerId)) globe.removeLayer(layerId);
+            if (globe.getSource(layerId)) globe.removeSource(layerId);
+          } catch {
+            // Style may have been torn down (e.g., webglcontextlost).
+          }
+        }
         URL.revokeObjectURL(entry.objectUrl);
         loaded.delete(id);
         getWorldBenchmark()?.unregisterExternalTexture(`globe:${layerId}`);
@@ -553,14 +589,28 @@ function createApproachLayerManager(
     inflight.clear();
     queued.clear();
     const globe = getGlobe();
-    for (const [id, entry] of loaded.entries()) {
-      const layerId = `approach:${id}`;
-      if (globe?.getLayer(layerId)) globe.removeLayer(layerId);
-      if (globe?.getSource(layerId)) globe.removeSource(layerId);
-      URL.revokeObjectURL(entry.objectUrl);
-      getWorldBenchmark()?.unregisterExternalTexture(`globe:${layerId}`);
+    const canRemoveLayers = hasGlobeStyle(globe);
+    try {
+      for (const [id, entry] of loaded.entries()) {
+        const layerId = `approach:${id}`;
+        if (canRemoveLayers && hasGlobeStyle(globe)) {
+          try {
+            if (globe.getLayer(layerId)) globe.removeLayer(layerId);
+            if (globe.getSource(layerId)) globe.removeSource(layerId);
+          } catch {
+            // MapLibre sets this.style = null on webglcontextlost before user listeners run.
+          }
+        }
+        try {
+          URL.revokeObjectURL(entry.objectUrl);
+        } catch {
+          // Ignore revoke failures during teardown.
+        }
+        getWorldBenchmark()?.unregisterExternalTexture(`globe:${layerId}`);
+      }
+    } finally {
+      loaded.clear();
     }
-    loaded.clear();
   }
 
   return { ensureManifest, resetManifestRetry, sync, getEstimatedTextureBytes, disposeAll };
@@ -740,6 +790,37 @@ export async function mountWorld(
     startPierFlight();
   };
 
+  function destroyWorld(): void {
+    if (destroyed) return;
+    destroyed = true;
+    styleReady = false;
+    cancelIntroZoom();
+    events.abort();
+    try {
+      approachMgr.disposeAll();
+    } catch {
+      // MapLibre style/GL state may already be torn down (e.g. webglcontextlost).
+    }
+    document.body.classList.remove("world-globe-ui");
+    setBackgroundHudInert(false);
+    const globe = map;
+    map = undefined;
+    if (globe) {
+      try {
+        wb?.detachGlobeCanvas(globe.getCanvas());
+      } catch {
+        // Ignore if canvas is already detached/destroyed.
+      }
+      wb?.unregisterExternalTexturesByPrefix("globe:");
+      try {
+        globe.remove();
+      } catch {
+        // MapLibre remove() may throw if style/GL state is already torn down.
+      }
+    }
+    root.remove();
+  }
+
   let startPierFlight = (_durationOverride?: number) => {};
 
   try {
@@ -886,6 +967,7 @@ export async function mountWorld(
     window.addEventListener("offline", networkStatus, { signal: events.signal });
 
     globe.on("style.load", () => {
+      if (destroyed) return;
       styleReady = true;
       addRegions(globe, events.signal, (bytes) => {
         regionTextureBytes += bytes;
@@ -901,6 +983,7 @@ export async function mountWorld(
     });
 
     globe.on("load", () => {
+      if (destroyed) return;
       // MapLibre has rendered its first visually complete map at load.
       const query = new URLSearchParams(location.search);
       if (query.get("benchmark") === "1" && query.get("entry") === "globe") {
@@ -939,6 +1022,7 @@ export async function mountWorld(
     });
 
     globe.on("render", () => {
+      if (destroyed) return;
       if (owner === "globe") {
         wb?.onGlobeRender(globe.isMoving() || flying, (lngLat) => {
           const p = globe.project(lngLat);
@@ -949,6 +1033,7 @@ export async function mountWorld(
     });
 
     globe.on("idle", () => {
+      if (destroyed) return;
       ready = true;
       update();
       if (owner === "globe") wb?.onGlobeIdle();
@@ -958,6 +1043,7 @@ export async function mountWorld(
     globe.on("move", update);
     globe.on("resize", update);
     globe.on("moveend", () => {
+      if (destroyed) return;
       if (flying) {
         flying = false;
         wb?.endFlyTo();
@@ -1037,7 +1123,23 @@ export async function mountWorld(
       globe.getCanvas().style.cursor = overLabel(event.point) ? "pointer" : "";
     });
 
-    globe.getCanvas().focus();
+    const globeCanvas = globe.getCanvas();
+    globeCanvas.addEventListener(
+      "webglcontextlost",
+      (e) => {
+        e.preventDefault();
+        if (destroyed) return;
+        try {
+          destroyWorld();
+        } finally {
+          callbacks.onFallbackTo2D?.();
+        }
+      },
+      { signal: events.signal }
+    );
+    globeCanvas.focus();
+
+    if (destroyed) return null;
 
     return {
       element: root,
@@ -1121,30 +1223,15 @@ export async function mountWorld(
       },
       getEstimatedTextureBytes: () =>
         regionTextureBytes + approachMgr.getEstimatedTextureBytes(),
-      destroy() {
-        if (destroyed) return;
-        destroyed = true;
-        cancelIntroZoom();
-        events.abort();
-        approachMgr.disposeAll();
-        document.body.classList.remove("world-globe-ui");
-        setBackgroundHudInert(false);
-        if (map) {
-          wb?.detachGlobeCanvas(map.getCanvas());
-          wb?.unregisterExternalTexturesByPrefix("globe:");
-          map.remove();
-          map = undefined;
-        }
-        root.remove();
-      },
+      destroy: destroyWorld,
     };
   } catch (error) {
     console.warn("Globe unavailable", error);
-    events.abort();
-    document.body.classList.remove("world-globe-ui");
-    setBackgroundHudInert(false);
-    root.remove();
-    callbacks.onFallbackTo2D?.();
+    try {
+      destroyWorld();
+    } finally {
+      callbacks.onFallbackTo2D?.();
+    }
     return null;
   }
 }

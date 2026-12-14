@@ -78,6 +78,7 @@ Globe entry transferred 58% fewer bytes before input in these samples. Full anal
 ```sh
 npm run verify:benchmark  # Node 22.18+
 node scripts/verify_performance.mjs
+npm run verify:release
 npm run benchmark -- --smoke --out smoke.json
 npm run benchmark -- --entry direct --build "$(git rev-parse HEAD)" --device "model, OS, power" --out laptop.json
 npm run benchmark -- --entry globe --build "$(git rev-parse HEAD)" --device "model, OS, power" --out globe.json
@@ -109,7 +110,7 @@ The [five-view comparison for #28](bench/28/README.md) records the changes from 
 The pier combines fixed pieces within each moving assembly. The largest pile fields use separate 320 ft sections so close views can skip distant sections. Original meshes retain their picking IDs and export coordinates. Supports drop out above 3,800 ft and return below 3,000 ft. Small fittings drop out above 4,800 ft and return below 4,000 ft in progressive mode. Section and X-ray views keep both.
 
 Auto layout uses Board for large coarse touch displays without a fine hover
-device. Set `?mode=board` or `?mode=desktop` to override it. Graphics are
+device, listening to `resize`, `orientationchange`, `(any-hover: hover) and (any-pointer: fine)`, `(pointer: coarse)`, and `(any-pointer: coarse)`. Set `?mode=board` or `?mode=desktop` to override it; **Presentation Mode** temporarily engages Board layout via `setTemporaryUiMode("board")` without overwriting saved `localStorage["ptown.uiMode"]` preferences. Graphics are
 independent. Auto starts Balanced and adjusts 3D drawing resolution, canopy
 shadows and shadow refresh cadence after sustained pressure, restoring one
 step at a time after stable periods. `?perf=high` and `?perf=balanced` fix
@@ -193,6 +194,24 @@ Verified via `node --experimental-strip-types scripts/verify_lod.mjs --browser` 
 
 Historical first-render smoke before #26. Direct-to-pier routes (`?benchmark=1&mode=desktop|board`) remain separate from `?worldBenchmark=1`: on the tuned build (`scripts/benchmark.py --smoke`, `macOS arm64` Apple M4 Max Metal, `1366 × 768`, `DPR 1`), direct-to-pier reached `controllablePier` in `1,282.4 ms`, `optionalReady` in `5,576.3 ms`, `scorecard` slider updates in `4.2–14.8 ms`, and `5,650,035 B` total transfer.
 
+## Full-release software verification (Dec 14, 2026)
+
+All measurements below were captured on **`macOS arm64`**, **Google Chrome `158.0.8127.108`**, **`ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)`** against `vite preview --port 4173`. **Physical ChromeOS and 55-inch Board 20-minute sustained hardware trends remain pending.**
+
+- **Smoke benchmark (`scripts/benchmark.py --smoke`)**: `controllablePier = 1,320.2 ms`, `optionalReady = 5,580.5 ms`, `route.medianFPS = 59.88`, `route.p95 = 18.4 ms` (`motionPass = true`), `scorecardMs = [11.2, 22.3, 12.9, 20.6, 22.6, 24.8]` (`scorecardPass = true`), `transferBytes = 5,654,417`, `pageErrors = []`.
+- **Globe & Board viewport transitions (`npm run verify:release`, Block C)**:
+  - `1366 × 768` laptop profile: `local` median `16.7 ms` (`59.9 FPS`), `p95 = 66.7 ms`, `312.1` avg calls; `globe` median `16.7 ms`, `p95 = 16.8 ms`, `361` avg calls.
+  - `3840 × 2160` 4K Board profile: `local` median `16.7 ms` (`59.9 FPS`), `p95 = 50.0 ms`, `341.5` avg calls; `globe` median `16.7 ms`, `p95 = 16.8 ms`, `404` avg calls.
+- **Lighting & water profiles (`npm run verify:release`, Block D)**:
+  - `Balanced` (`uDecor = 0`): `approach` `16.7 ms / 91.2 calls`, `waterfront` `16.7 ms / 357 calls`, `thead` `16.7 ms / 309.1 calls`.
+  - `High` (`uDecor = 1`): `approach` `16.7 ms / 90.1 calls`, `waterfront` `16.7 ms / 357 calls`, `thead` `16.7 ms / 309 calls`.
+- **Flood scorecard & `/macmillan/` offline startup (`npm run verify:release`, Blocks F & G; `verify_meeting.py`)**:
+  - Scorecard settle time: `37.4 ms` (`<= 200 ms`).
+  - `/macmillan/` prepared offline pack: `159` files, `12,965,785 B` manifest (`cca053ad04f1`), `9,795,402 B` transfer (`10,248,306 B` in `verify_meeting.py`), `13,016,844 B` storage footprint, **`1,433 ms` 3D offline globe → pier startup**, **`122 ms` 2D offline reopen**.
+- **Cutaway & 24h harbor replay resource invariance (`npm run verify:release`, Blocks H & I)**:
+  - Pier cutaway: `p95 = 16.8 ms` (`59.9 FPS`), `313` avg render calls, `-15 ft` offset slider latency `0.1 ms`, zero leaked WebGL resources across 5× Cutaway + X-ray + Bathymetry toggles (`407` geometries, `44` textures, `81` programs).
+  - Harbor replay: zero growing WebGL buffers across Summer/Winter seeks and loops (`geoms: 390 → 390`, `textures: 38 → 38`).
+
 ```sh
 # Fast unit/contract suites (Node 22.18+ / 26)
 npm run verify:coords
@@ -204,10 +223,12 @@ node --experimental-strip-types scripts/verify_lod.mjs
 node scripts/verify_performance.mjs
 
 # Browser verification & benchmarks (against `npm run preview` on port 4173)
+python scripts/verify_startup.py --url http://127.0.0.1:4173/ --executable "$CHROME"
 python scripts/verify_world.py --url http://127.0.0.1:4173/ --executable "$CHROME"
 python scripts/verify_meeting.py http://127.0.0.1:4173/ --chromium "$CHROME"
 python scripts/verify_public.py --url http://127.0.0.1:4173/ --executable "$CHROME"
 node --experimental-strip-types scripts/verify_lod.mjs --browser
+CHROME_BIN="$CHROME" npm run verify:release
 python scripts/benchmark.py --smoke --url http://127.0.0.1:4173/ --executable "$CHROME" --out /tmp/pier-smoke.json
 python scripts/benchmark_world.py --url http://127.0.0.1:4173/ --executable "$CHROME" --runs 5 --lod progressive --sustained-cycles 6 --offline --abort-external --no-swiftshader --out docs/bench/world-tuned.json
 ```

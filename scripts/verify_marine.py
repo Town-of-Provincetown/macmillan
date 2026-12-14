@@ -16,10 +16,16 @@ from pathlib import Path
 
 try:
     import numpy as np
-except ModuleNotFoundError:
-    if os.path.exists("/usr/bin/python3") and os.path.realpath(sys.executable) != "/usr/bin/python3":
+except ModuleNotFoundError as exc:
+    if (
+        not os.environ.get("MACMILLAN_PY_REEXEC")
+        and os.path.exists("/usr/bin/python3")
+        and os.path.realpath(sys.executable) != "/usr/bin/python3"
+    ):
+        os.environ["MACMILLAN_PY_REEXEC"] = "1"
         os.execv("/usr/bin/python3", ["/usr/bin/python3", *sys.argv])
-    raise
+    print(f"Missing Python dependency ({exc.name}): {exc}", file=sys.stderr)
+    sys.exit(1)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 MARINE_DIR = ROOT_DIR / "public" / "data" / "marine"

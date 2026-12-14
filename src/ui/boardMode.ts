@@ -33,7 +33,9 @@ export interface BoardModeController {
   setUiPreference: (pref: UiModePreference) => void;
   setPerfPreference: (pref: PerfPreference) => void;
   toggleBoardMode: () => void;
+  setTemporaryUiMode: (mode: UiMode | null) => void;
   setAnnotateMode: (enabled: boolean) => void;
+  onExitAnnotate: (cb: () => void) => () => void;
   setActiveDrawerTab: (tab: DrawerTabId) => void;
   syncCamActive: (camName: string | null) => void;
   refreshStatusReadout: () => void;
@@ -181,12 +183,14 @@ export function createBoardModeController(params: {
 
   let activeUrlModeOverride = preConfig.urlModeOverride;
   let activeUrlPerfOverride = preConfig.urlPerfOverride;
+  let temporaryUiMode: UiMode | null = null;
   let didCollapseScorecardForBoard = false;
 
   let autoDetectedBoard = preConfig.autoDetectedBoard;
   let detectionReason = preConfig.detectionReason;
 
   function resolveUiMode(pref: UiModePreference): UiMode {
+    if (temporaryUiMode !== null) return temporaryUiMode;
     if (activeUrlModeOverride !== null) return activeUrlModeOverride;
     if (pref === "board") return "board";
     if (pref === "desktop") return "desktop";
@@ -297,7 +301,8 @@ export function createBoardModeController(params: {
 
   function applyDomAndPerf(): void {
     const isBoard = state.uiMode === "board";
-    if (!isBoard && state.annotateMode) {
+    const inPresentation = document.body.classList.contains("presentation-mode");
+    if (!isBoard && !inPresentation && state.annotateMode) {
       state.annotateMode = false;
     }
     if (!isBoard) {
@@ -337,6 +342,7 @@ export function createBoardModeController(params: {
   }
 
   function setUiPreference(pref: UiModePreference): void {
+    temporaryUiMode = null;
     activeUrlModeOverride = null;
     state.uiPreference = pref;
     safeWriteStorage(STORAGE_UI_KEY, pref);
@@ -353,6 +359,15 @@ export function createBoardModeController(params: {
     applyDomAndPerf();
   }
 
+  function setTemporaryUiMode(mode: UiMode | null): void {
+    temporaryUiMode = mode;
+    state.uiMode = resolveUiMode(state.uiPreference);
+    if (mode === null && !activeUrlModeOverride && state.uiPreference === "auto") {
+      state.detectionReason = detectionReason;
+    }
+    applyDomAndPerf();
+  }
+
   function setPerfPreference(pref: PerfPreference): void {
     activeUrlPerfOverride = null;
     state.perfPreference = pref;
@@ -365,12 +380,38 @@ export function createBoardModeController(params: {
     setUiPreference(state.uiMode === "board" ? "desktop" : "board");
   }
 
+  const exitAnnotateListeners = new Set<() => void>();
+  let notifyingExitAnnotate = false;
+
+  function notifyExitAnnotate(): void {
+    if (notifyingExitAnnotate) return;
+    notifyingExitAnnotate = true;
+    try {
+      for (const cb of exitAnnotateListeners) {
+        cb();
+      }
+    } finally {
+      notifyingExitAnnotate = false;
+    }
+  }
+
+  function onExitAnnotate(cb: () => void): () => void {
+    exitAnnotateListeners.add(cb);
+    return () => {
+      exitAnnotateListeners.delete(cb);
+    };
+  }
+
   function setAnnotateMode(enabled: boolean): void {
+    const wasAnnotating = state.annotateMode;
     state.annotateMode = enabled;
     if (enabled) closeViewsPopover();
     document.body.classList.toggle("annotate-mode", enabled);
     syncButtonsUI();
     requestAnimationFrame(() => onLayoutChange());
+    if (wasAnnotating && !enabled) {
+      notifyExitAnnotate();
+    }
   }
 
   function setActiveDrawerTab(tab: DrawerTabId): void {
@@ -544,7 +585,11 @@ export function createBoardModeController(params: {
   });
 
   exitAnnotateBtn?.addEventListener("click", () => {
+    const wasAnnotating = state.annotateMode;
     setAnnotateMode(false);
+    if (!wasAnnotating) {
+      notifyExitAnnotate();
+    }
   });
 
   // Drawer Category Tabs
@@ -625,7 +670,13 @@ export function createBoardModeController(params: {
     const signals = detectTouchSignals();
     state.autoDetectedBoard = autoDetectedBoard = signals.autoDetected;
     detectionReason = signals.reason;
-    if (activeUrlModeOverride || state.uiPreference !== "auto") return;
+    if (
+      temporaryUiMode !== null ||
+      activeUrlModeOverride ||
+      state.uiPreference !== "auto"
+    ) {
+      return;
+    }
     state.detectionReason = signals.reason;
     const mode = resolveUiMode("auto");
     if (state.uiMode !== mode) {
@@ -634,7 +685,10 @@ export function createBoardModeController(params: {
     }
   };
   window.addEventListener("resize", redetect);
-  window.matchMedia("(any-hover: hover) and (any-pointer: fine)").addEventListener("change", redetect);
+  window.addEventListener("orientationchange", redetect);
+  window.matchMedia?.("(any-hover: hover) and (any-pointer: fine)")?.addEventListener?.("change", redetect);
+  window.matchMedia?.("(pointer: coarse)")?.addEventListener?.("change", redetect);
+  window.matchMedia?.("(any-pointer: coarse)")?.addEventListener?.("change", redetect);
 
   // Initial state application
   setActiveDrawerTab(state.activeTab);
@@ -645,7 +699,9 @@ export function createBoardModeController(params: {
     setUiPreference,
     setPerfPreference,
     toggleBoardMode,
+    setTemporaryUiMode,
     setAnnotateMode,
+    onExitAnnotate,
     setActiveDrawerTab,
     syncCamActive,
     refreshStatusReadout,

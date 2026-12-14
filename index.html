@@ -597,7 +597,10 @@
 </button>
 
 <div class="board-views-popover" id="board-views-popover" role="dialog" aria-label="Camera Presets">
-  <div id="explore-tools"></div>
+  <div id="explore-tools">
+    <button type="button" id="btn-present" aria-pressed="false">Presentation</button>
+    <button type="button" id="btn-fullscreen" aria-pressed="false">Full screen</button>
+  </div>
   <div class="views-pop-section">
     <div class="views-pop-title">Town Views</div>
     <div class="views-pop-grid">
@@ -646,6 +649,9 @@
   <button type="button" class="dock-btn" id="btn-dock-views" aria-expanded="false">Views</button>
   <button type="button" class="dock-btn active" id="btn-dock-drawer" aria-expanded="true">Controls</button>
   <button type="button" class="dock-btn" id="btn-dock-annotate" aria-pressed="false">Clean View</button>
+  <button type="button" class="dock-btn" id="btn-dock-fullscreen" aria-pressed="false">Full screen</button>
+  <button type="button" class="dock-btn" id="btn-dock-present" aria-pressed="false">Present</button>
+  <button type="button" class="dock-btn exit-presentation-btn" id="btn-exit-presentation">Exit presentation</button>
 </nav>
 
 <button type="button" class="exit-annotate-btn" id="btn-exit-annotate">Show UI</button>

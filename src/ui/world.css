@@ -56,7 +56,7 @@ body.minimal-twin #labels-layer { visibility:hidden }
 body.minimal-twin #startup:not(:has(button)) {
   font-size:12px !important; bottom:24px !important;
 }
-#hide-tools { min-width:40px; min-height:40px }
+#hide-tools { min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; font-size:14px }
 @media (max-width:360px) {
   #local-actions button { padding:0 9px }
 }

@@ -308,6 +308,7 @@ export function createAlertsHud(params: {
     const criticalCount =
       summary.alarmCount + summary.commLostCount + summary.notWorkingCount;
     const unackedCount = summary.unacknowledgedCount;
+    document.body.classList.toggle("has-alerts", criticalCount > 0);
 
     if (
       (prevCriticalCount === 0 && criticalCount > 0) ||

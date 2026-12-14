@@ -180,6 +180,10 @@ async function bootstrap(): Promise<void> {
         if (ev === "keydown") {
           const k = (e as KeyboardEvent).key;
           if (k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
+          if (k === "Escape" && world?.isFlying()) {
+            world.stopFlight();
+            cancelAutoGlides();
+          }
         }
         if (!progressCtrl) interactedBeforeMount = true;
         if (pierApproachActive || returningToEarth) {
@@ -225,12 +229,19 @@ async function bootstrap(): Promise<void> {
         },
         onFallbackTo2D() {
           world = null;
+          returningToEarth = false;
+          returnFlyHome = false;
+          progressCtrl?.setSuppressed(false);
+          if (!sceneCtxRef || sceneCtxRef.renderer.getContext().isContextLost()) {
+            document.body.classList.remove("world-globe-ui");
+            progressCtrl?.finish();
+            if (!inMap() && !document.getElementById("waterfront-map")) {
+              void showMap();
+            }
+            return;
+          }
           owner = "local";
           alpha = 1;
-          progressCtrl?.setSuppressed(false);
-          if (!sceneCtxRef) {
-            void ensureLocalStarted();
-          }
         },
       },
       from

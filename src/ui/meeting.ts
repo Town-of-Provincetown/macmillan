@@ -58,6 +58,7 @@ export function watchGraphics(scene: SceneContext, app: () => AppController | un
       ready.state.livePinned = false;
     }
   });
+  let recoveryPromise: Promise<void> | null = null;
   function enter() {
     if (active) return;
     active = true;
@@ -73,26 +74,57 @@ export function watchGraphics(scene: SceneContext, app: () => AppController | un
     };
     void showMap({
       initial,
-      async recover(view) {
-        if (scene.renderer.getContext().isContextLost()) {
-          scene.renderer.forceContextRestore();
-          throw Error("Graphics still unavailable. Retry once Chrome restores the context.");
-        }
-        const restored = current();
-        if (!restored) throw Error("3D is still loading. Retry in a moment.");
-        if (restored.state.livePinned) {
-          restored.state.livePinned = false;
-          restored.env.setLivePinned(false);
-        }
-        restored.setDatum(view.datum ?? "NAVD88");
-        restored.applyTideNAVD88(view.tide);
-        if (restored.state.floodMode !== view.flood) await restored.applyFloodMode(view.flood ?? "connected");
-        if (restored.state.rainfallInHr !== view.rain) await restored.applyRainfall(view.rain ?? 0);
-        if (restored.state.activeScenarios.join() !== view.scenarios.join()) await restored.applyScenarios(view.scenarios);
-        if (view.feature && view.feature !== initial.feature) restored.search.selectById(view.feature);
-        controls.tTarget.set(...view.target);
-        if (view.orbit) [controls.tRadius, controls.tTheta, controls.tPhi] = view.orbit;
-        active = false;
+      recover(view) {
+        if (recoveryPromise) return recoveryPromise;
+        recoveryPromise = (async () => {
+          try {
+            if (scene.renderer.getContext().isContextLost()) {
+              await new Promise<void>((resolve) => {
+                let settled = false;
+                let timer: number | undefined;
+                const done = () => {
+                  if (settled) return;
+                  settled = true;
+                  if (timer !== undefined) window.clearTimeout(timer);
+                  canvas.removeEventListener("webglcontextrestored", done);
+                  resolve();
+                };
+                canvas.addEventListener("webglcontextrestored", done, { once: true });
+                try {
+                  scene.renderer.forceContextRestore();
+                } catch {
+                  // Ignore synchronous driver error; wait briefly for webglcontextrestored.
+                }
+                if (!scene.renderer.getContext().isContextLost()) {
+                  done();
+                  return;
+                }
+                timer = window.setTimeout(done, 800);
+              });
+              if (scene.renderer.getContext().isContextLost()) {
+                throw Error("Graphics still unavailable. Retry once Chrome restores the context.");
+              }
+            }
+            const restored = current();
+            if (!restored) throw Error("3D is still loading. Retry in a moment.");
+            if (restored.state.livePinned) {
+              restored.state.livePinned = false;
+              restored.env.setLivePinned(false);
+            }
+            restored.setDatum(view.datum ?? "NAVD88");
+            restored.applyTideNAVD88(view.tide);
+            if (restored.state.floodMode !== view.flood) await restored.applyFloodMode(view.flood ?? "connected");
+            if (restored.state.rainfallInHr !== view.rain) await restored.applyRainfall(view.rain ?? 0);
+            if (restored.state.activeScenarios.join() !== view.scenarios.join()) await restored.applyScenarios(view.scenarios);
+            if (view.feature && view.feature !== initial.feature) restored.search.selectById(view.feature);
+            controls.tTarget.set(...view.target);
+            if (view.orbit) [controls.tRadius, controls.tTheta, controls.tPhi] = view.orbit;
+            active = false;
+          } finally {
+            recoveryPromise = null;
+          }
+        })();
+        return recoveryPromise;
       },
     });
   }

@@ -104,8 +104,12 @@ export function createHarborReplay(app: AppController) {
     range.value = String(Math.floor(sec));
     if (time!==document.activeElement) time.value = local(sec);
     const label = local(sec)+(day.date===dates[0]?" EDT":" EST");
-    output.textContent = label+" · "+level.toFixed(2)+" ft NAVD88 · "+
-      (wx?.[1]==null?"wind direction unavailable (illustrative)":"wind "+wx[2]+" kt");
+    const weatherText = !wx
+      ? "weather record unavailable"
+      : wx[1] == null
+      ? "wind direction unavailable (illustrative)"
+      : "wind " + wx[2] + " kt";
+    output.textContent = label+" · "+level.toFixed(2)+" ft NAVD88 · "+weatherText;
     badge.textContent = "Tide and weather"+" · "+label+" · Exit";
     return sec/1440;
   }
