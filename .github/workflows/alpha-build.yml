@@ -17,6 +17,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check release status polling and Pages readiness
+        run: |
+          bash scripts/test-pages-artifact.sh
+          bash scripts/request_test.sh
       - uses: actions/setup-node@v4
         with:
           node-version: 22

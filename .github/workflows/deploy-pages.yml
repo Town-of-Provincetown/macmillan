@@ -45,6 +45,10 @@ jobs:
         with:
           name: pages-development
           path: site
+      - name: Wait for the Pages artifact listing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/wait-pages-artifact.sh
       - uses: actions/deploy-pages@v4
         with:
           artifact_name: pages-development
@@ -86,6 +90,8 @@ jobs:
         with:
           name: pages-staging
           path: site
+      - name: Wait for the Pages artifact listing
+        run: bash scripts/wait-pages-artifact.sh
       - uses: actions/deploy-pages@v4
         with:
           artifact_name: pages-staging
@@ -128,6 +134,8 @@ jobs:
         with:
           name: pages-production
           path: site
+      - name: Wait for the Pages artifact listing
+        run: bash scripts/wait-pages-artifact.sh
       - name: Verify previous production and lock publication
         id: guard
         run: bash scripts/pages-recovery.sh prepare
