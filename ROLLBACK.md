@@ -1,9 +1,0 @@
-# Pages recovery
-
-Each deployment publishes all environments. Immediately before production the workflow checks the live production revision and HTTP response in this run's staging publication. The exact pages-staging archive is the recovery copy. It has no server-side database. Only the matching failed publication may be replaced. A previous publication still live is checked in place. Unknown markers or unexpected branch changes stop recovery.
-
-The production-hold tag blocks later publications while recovery is unresolved. Actions reports the failed run even after a successful restore. Review the failed run, reconcile any recovery commit into development, verify the restored site and remove only the reviewed hold tag before resuming. Start a fresh development build. Do not rerun isolated production jobs.
-
-Run bash scripts/test-pages-recovery.sh for simulated failures against a disposable Git remote.
-
-The Railway relay is production-only. Verify its active Railway deployment, watched source paths and live /api/health before production. When watched files change, also require success for the new SHA. If recovery involves changed telemetry writers, container runtime or asset registry, stop for review of the persisted JSON. Never reset the volume. After a safe recovery commit, verify the relay and restore the Pages archive.

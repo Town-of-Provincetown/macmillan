@@ -1,44 +1,41 @@
-name: Alpha build
+name: Town release controller
+run-name: Verify ${{ inputs.target }} for run ${{ inputs.parent }}
 on:
-  push:
-    branches: [development]
   workflow_dispatch:
+    inputs:
+      target: {required: true, type: string}
+      parent: {required: true, type: string}
+      candidate: {required: true, type: string}
+      revision: {required: true, type: string}
+      base: {required: true, type: string}
 permissions:
+  actions: read
+  checks: write
   contents: read
-concurrency:
-  group: build-macmillan
-  cancel-in-progress: true
+  deployments: read
 jobs:
-  build:
-    if: github.ref == 'refs/heads/development'
+  advance:
+    if: github.ref == 'refs/heads/town-promotion'
+    environment: town-promotion
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Check the request before issuing a token
+        run: python3 controller.py validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: app
         with:
-          node-version: 22
-          cache: npm
-      - name: Identify the existing sites
-        id: refs
-        run: |
-          echo "production=$(git rev-parse origin/production)" >> "$GITHUB_OUTPUT"
-          echo "staging=$(git rev-parse origin/staging)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v4
-        with:
-          path: builds/${{ steps.refs.outputs.production }}
-          key: site-${{ steps.refs.outputs.production }}
-      - name: Build this revision once and retain the earlier sites
-        run: scripts/build-sites.sh
-      - uses: actions/cache/save@v4
-        with:
-          path: builds/${{ github.sha }}
-          key: site-${{ github.sha }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: alpha
-          path: builds/
-          if-no-files-found: error
-          compression-level: 1
+          app-id: 6239887
+          private-key: ${{ secrets.TOWN_PROMOTION_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+      - name: Verify and advance the checked revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: python3 controller.py advance
