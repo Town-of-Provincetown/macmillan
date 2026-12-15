@@ -1,45 +1,128 @@
-name: Publish MacMillan sites
+name: Promote Alpha
 on:
   workflow_run:
     workflows: ["Alpha build"]
+    branches: [development]
     types: [completed]
-    branches: [production, staging, development]
-  workflow_dispatch:
-
-# Pages replaces the whole site. Assemble the latest passing build of each branch
-# after obtaining the lock so simultaneous pushes cannot erase another site.
+permissions: {}
 concurrency:
-  group: macmillan-pages
+  group: alpha-pages
   cancel-in-progress: false
-permissions:
-  contents: read
-  actions: read
 jobs:
-  assemble:
-    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+  development:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment: github-pages
+    env:
+      CANDIDATE: ${{ github.event.workflow_run.head_sha }}
+      STAGE: development
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-          sparse-checkout: scripts/assemble-pages.sh
-          sparse-checkout-cone-mode: false
-      - run: bash scripts/assemble-pages.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
+          ref: production
+          fetch-depth: 0
+      - name: Check candidate and release base
+        run: |
+          test "$(git rev-parse origin/development)" = "$CANDIDATE"
+          echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha
+          path: bundles
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Assemble development
+        run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: pages-development
           path: site
-  publish:
-    needs: assemble
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-development
+      - name: Verify publication and record the release
+        run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
+  staging:
+    needs: development
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     permissions:
+      contents: write
+      actions: read
       pages: write
       id-token: write
-      contents: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    environment: github-pages
+    env:
+      CANDIDATE: ${{ github.event.workflow_run.head_sha }}
+      STAGE: staging
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: production
+          fetch-depth: 0
+      - name: Check candidate and release base
+        run: |
+          test "$(git rev-parse origin/development)" = "$CANDIDATE"
+          echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha
+          path: bundles
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Assemble staging
+        run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: pages-staging
+          path: site
       - uses: actions/deploy-pages@v4
-        id: deployment
+        with:
+          artifact_name: pages-staging
+      - name: Verify publication and record the release
+        run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
+  production:
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+      pages: write
+      id-token: write
+    environment: github-pages
+    env:
+      CANDIDATE: ${{ github.event.workflow_run.head_sha }}
+      STAGE: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: production
+          fetch-depth: 0
+      - name: Check candidate and release base
+        run: |
+          test "$(git rev-parse origin/development)" = "$CANDIDATE"
+          echo "BASE=$(git rev-parse origin/$STAGE)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: alpha
+          path: bundles
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Assemble production
+        run: scripts/assemble-alpha.sh "$STAGE" "$CANDIDATE" bundles site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: pages-production
+          path: site
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: pages-production
+      - name: Verify publication and record the release
+        run: scripts/finish-alpha.sh "$STAGE" "$CANDIDATE" "$BASE"
