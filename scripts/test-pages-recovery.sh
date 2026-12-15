@@ -27,8 +27,19 @@ curl() {
 }
 sleep() { :; }
 export GITHUB_REPOSITORY=Town-of-Provincetown/macmillan
+export GITHUB_SERVER_URL=https://github.com RUNNER_TEMP="$tmp"
 gh() {
   case "$*" in
+    */dispatches*)
+      local restored
+      restored=$(git ls-remote origin "refs/heads/recovery-pending/$GITHUB_RUN_ID" | cut -f1)
+      [[ $* == *"ref=town-promotion"* && $* == *"inputs[target]=recover"* &&
+         $* == *"inputs[candidate]=$CANDIDATE"* && $* == *"inputs[revision]=$restored"* &&
+         $* == *"inputs[base]=$CANDIDATE"* ]] || return 1
+      test "$(git rev-parse "$restored^")" = "$CANDIDATE" || return 1
+      git push -q origin "$restored:refs/heads/production" || return 1
+      echo 456 ;;
+    */actions/runs/456*) echo success ;;
     *statuses*) echo '[{"state":"success","creator":{"login":"railway-app[bot]"}}]' ;;
     *) echo '[{"id":1,"sha":"'"$BASE"'","creator":{"login":"railway-app[bot]"}}]' ;;
   esac
@@ -56,6 +67,14 @@ live=123-1-production
 run success
 run open
 echo "Verified recovery eligibility, stale release refusal, hold and restoration."
+CANDIDATE=$(git commit-tree "$BASE^{tree}" -p "$BASE" -m candidate)
+git push -q origin "$CANDIDATE:refs/heads/production"
+bash scripts/relay-recovery.sh recover
+restored=$(cat "$RUNNER_TEMP/restored-branch")
+test "$(git ls-remote origin refs/heads/production | cut -f1)" = "$restored"
+test "$(git rev-parse "$restored^{tree}")" = "$(git rev-parse "$BASE^{tree}")"
+test -z "$(git ls-remote origin "refs/heads/recovery-pending/$GITHUB_RUN_ID")"
+echo "Verified the pending recovery commit, controller request and cleanup."
 export GIT_INDEX_FILE="$tmp/relay-test"
 git read-tree "$BASE"
 blob=$(echo incompatible | git hash-object -w --stdin)

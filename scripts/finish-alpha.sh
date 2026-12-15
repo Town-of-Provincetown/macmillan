@@ -14,5 +14,5 @@ if [[ $stage != development ]]; then
   git fetch origin "$stage"
   test "$(git rev-parse "origin/$stage")" = "$base"
   git merge-base --is-ancestor "$base" "$candidate"
-  git push origin "$candidate:refs/heads/$stage"
+  bash scripts/request.sh "$stage" "$candidate" "$candidate" "$base"
 fi

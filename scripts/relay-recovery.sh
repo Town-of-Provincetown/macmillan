@@ -67,7 +67,10 @@ case "$1" in
       test "$sha" = "$CANDIDATE"
     fi
     restored=$(git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit-tree "$BASE^{tree}" -p "$CANDIDATE" -m "Recover verified $BASE after $CANDIDATE")
-    git push origin "$restored:refs/heads/production"
+    pending="refs/heads/recovery-pending/$GITHUB_RUN_ID"
+    git push origin "$restored:$pending"
+    bash scripts/request.sh recover "$CANDIDATE" "$restored" "$CANDIDATE"
+    git push --force-with-lease="$pending:$restored" origin ":$pending"
     echo "$restored" > "$RUNNER_TEMP/restored-branch"
     if $changed; then wait_relay "$restored"; else previous; fi ;;
   compatible) compatible ;;

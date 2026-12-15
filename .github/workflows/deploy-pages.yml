@@ -56,13 +56,14 @@ jobs:
     timeout-minutes: 12
     permissions:
       contents: write
-      actions: read
+      actions: write
       pages: write
       id-token: write
     environment: github-pages
     env:
       CANDIDATE: ${{ github.event.workflow_run.head_sha }}
       STAGE: staging
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,7 +98,7 @@ jobs:
     permissions:
       deployments: read
       contents: write
-      actions: read
+      actions: write
       pages: write
       id-token: write
     environment: github-pages
