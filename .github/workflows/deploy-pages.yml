@@ -140,6 +140,8 @@ jobs:
         id: guard
         run: bash scripts/pages-recovery.sh prepare
       - uses: actions/deploy-pages@v4
+        # The mandatory live verification below resolves an interrupted upload response.
+        continue-on-error: true
         with:
           artifact_name: pages-production
       - run: bash scripts/pages-recovery.sh published

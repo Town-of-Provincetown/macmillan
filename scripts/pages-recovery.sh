@@ -21,6 +21,18 @@ verify_previous() {
   echo "Verified production $BASE in pages-staging ($run)"
 }
 
+confirm_live() {
+  local pass
+  for pass in {1..12}; do
+    if [[ $(marker) == "$run-production" ]] &&
+       [[ $(curl -fsS --max-time 12 "$url/revision.txt?check=$run-$RANDOM") == "$CANDIDATE" ]] &&
+       curl -fsS --max-time 15 "$url/index.html?check=$run-$RANDOM" | cmp -s - site/index.html &&
+       [[ $(marker) == "$run-production" ]]; then return 0; fi
+    sleep 4
+  done
+  return 1
+}
+
 case "$1" in
   open)
     existing=$(git ls-remote origin "$hold")
@@ -30,13 +42,15 @@ case "$1" in
     verify_previous
     bash scripts/relay-recovery.sh prepare
     git push origin "$CANDIDATE:$hold" ;;
-  published)
-    for attempt in {1..12}; do
-      if [[ $(marker) == "$run-production" ]]; then exit 0; fi
-      sleep 4
-    done
-    exit 1 ;;
-  success)
+  published|success)
+    confirm_live
+    test "$(tip "$hold")" = "$CANDIDATE"
+    for branch in development staging; do test "$(tip "refs/heads/$branch")" = "$CANDIDATE"; done
+    if [[ $1 == published ]]; then
+      test "$(tip refs/heads/production)" = "$BASE"
+      exit 0
+    fi
+    test "$(tip refs/heads/production)" = "$CANDIDATE"
     git push --force-with-lease="$hold:$CANDIDATE" origin ":$hold" ;;
   failed)
     echo "::error::Production failed. Releases paused pending review."
