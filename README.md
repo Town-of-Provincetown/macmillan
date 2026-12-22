@@ -130,8 +130,7 @@ python3 pilot/qr/generate_qr_sheet.py --verify
 
 ### Deployment
 - **Alpha.** MacMillan is experimental. A person must approve any change of level.
-- Push to `development` with `scripts/push-alpha.sh`. The Alpha workflow builds one frontend bundle for the commit. Pages publishes it to development, staging and production in order. Each stage checks the live revision and stops on failure. The production branch then triggers the Railway relay.
-- The MacMillan release app advances the protected branches after the [Town controller](https://github.com/Town-of-Provincetown/.github/tree/production/release) matches the live site and publication to this run. Check the controller run linked from **Promote Alpha** if a branch stays behind.
+- Open a production PR based on current production. Require Alpha production checks. The merged commit publishes once. Check the live revision, index and Railway relay. Preserve the previous build for recovery. A failed release holds publication for review. Use checked PRs for code recovery.
 - [Production](https://town-of-provincetown.github.io/macmillan/), [staging](https://town-of-provincetown.github.io/macmillan/staging/) and [development](https://town-of-provincetown.github.io/macmillan/development/) share one Pages origin. Append `revision.txt` to check a release.
-- Run **Full checks** for the optional suite. Retry a deployment with **Alpha build** on development.
+- Run **Full checks** for the optional suite. Inspect the production hold before retrying Direct Alpha.
 - **Telemetry Relay (Railway):** Root [`Dockerfile`](Dockerfile) and [`.dockerignore`](.dockerignore) build the Phase 4D telemetry relay container (`relay/server.mjs`, persistent `/app/relay/data` volume, `/api/health` healthcheck) deployed on Railway at `https://macmillan-production.up.railway.app`. See [`relay/README.md`](relay/README.md) for full configuration and Cloudflare Worker / LAN deployment options.
