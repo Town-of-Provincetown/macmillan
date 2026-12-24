@@ -1,16 +1,17 @@
+@import "./town.css";
 :root {
-  --bg: #07111e;
-  --panel: rgba(9, 20, 36, 0.88);
-  --panel-solid: #0a1628;
+  --bg: var(--wb-overlay-bg);
+  --panel: var(--wb-overlay-panel);
+  --panel-solid: var(--wb-overlay-solid);
   --border: rgba(148, 197, 255, 0.18);
-  --text: #e6f0fb;
-  --muted: #8ca6c4;
-  --accent: #38bdf8;
+  --text: var(--wb-overlay-text);
+  --muted: var(--wb-overlay-muted);
+  --accent: var(--wb-overlay-action);
   --accent-2: #06b6d4;
   --warn: #f59e0b;
   --danger: #ef4444;
   --good: #22c55e;
-  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font: var(--wb-overlay-font);
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -85,7 +86,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .brand-badge {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   background: linear-gradient(135deg, #0284c7, #0f766e);
   display: flex;
   align-items: center;
@@ -259,7 +260,7 @@ input[type="search"]::-webkit-search-cancel-button {
   overflow-y: auto;
   background: var(--panel-solid);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
   display: none;
   flex-direction: column;
@@ -400,7 +401,7 @@ input[type="search"]::-webkit-search-cancel-button {
   background: var(--panel);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   padding: 6px 10px;
   cursor: pointer;
   font-weight: 600;
@@ -459,7 +460,7 @@ input[type="search"]::-webkit-search-cancel-button {
 .section {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   padding: 9px 10px;
 }
 
@@ -691,7 +692,7 @@ input[type="range"] {
   justify-content: space-between;
   gap: 8px;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   cursor: pointer;
   background: rgba(15, 32, 54, 0.92);
   border: 1.5px solid rgba(52, 211, 153, 0.48);
@@ -974,7 +975,7 @@ input[type="range"] {
   z-index: 18;
   background: var(--panel);
   border: 1px solid var(--warn);
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   padding: 7px 14px;
   display: none;
   align-items: center;
@@ -1030,7 +1031,7 @@ input[type="range"] {
   z-index: 14;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   padding: 6px 10px;
   display: none;
   align-items: center;
@@ -1427,7 +1428,7 @@ input[type="range"] {
 .subpanel {
   background: rgba(7, 17, 30, 0.48);
   border: 1px solid rgba(148, 197, 255, 0.14);
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
   padding: 7px 8px;
   margin-top: 7px;
 }
@@ -1626,7 +1627,7 @@ input[type="range"] {
   padding: 8px;
   background: rgba(7, 17, 30, 0.65);
   border: 1px solid rgba(56, 189, 248, 0.28);
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 .roi-panel.open {
@@ -1904,7 +1905,7 @@ body.board-mode .search-input {
   min-height: 46px;
   font-size: 14px;
   padding: 10px 36px 10px 32px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 body.board-mode .search-input::placeholder {
@@ -1922,7 +1923,7 @@ body.board-mode .quick-jump-btn {
   min-height: 46px;
   padding: 0 14px;
   font-size: 13.5px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 body.board-mode .telemetry {
@@ -1931,7 +1932,7 @@ body.board-mode .telemetry {
   min-height: 46px;
   font-size: 13px;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   display: flex;
   align-items: center;
 }
@@ -1940,7 +1941,7 @@ body.board-mode .mode-toggle-btn {
   min-height: 46px;
   padding: 0 16px;
   font-size: 13.5px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 body.board-mode .search-results {
@@ -2004,7 +2005,7 @@ body.board-mode .search-chip {
   min-height: 46px;
   padding: 10px 12px;
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 /* Board Drawer + Tabs + Steppers */
@@ -2047,7 +2048,7 @@ body.board-mode .drawer-tab-btn {
   padding: 6px 4px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
   color: var(--text);
   font-family: var(--font);
   font-size: 12.5px;
@@ -2095,21 +2096,21 @@ body.board-mode .icon-btn {
   min-width: 44px;
   padding: 6px 12px;
   font-size: 13.5px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 body.board-mode .mini-btn {
   min-height: 44px;
   padding: 8px 6px;
   font-size: 12.5px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .action-btn {
   min-height: 46px;
   padding: 10px 12px;
   font-size: 13.5px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 body.board-mode .live-btn {
@@ -2164,7 +2165,7 @@ body.board-mode .roi-select {
   min-height: 44px;
   font-size: 13px;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .tide-val {
@@ -2245,7 +2246,7 @@ body.board-mode .step-btn {
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(148, 197, 255, 0.25);
   color: var(--text);
@@ -3616,7 +3617,7 @@ body.board-mode .ah-row {
   min-height: 48px;
   padding: 8px 10px;
   gap: 8px;
-  border-radius: 8px;
+  border-radius: var(--wb-radius);
 }
 
 body.board-mode .ah-pill {
@@ -3640,7 +3641,7 @@ body.board-mode .ah-mini-btn {
   min-height: 36px;
   padding: 0 10px;
   font-size: 11.5px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .infra-alarm-badge {
@@ -3682,28 +3683,28 @@ body.board-mode .insp-status-btns button {
   min-height: 44px;
   padding: 6px 4px;
   font-size: 12px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .insp-dep-chip {
   min-height: 40px;
   padding: 6px 10px;
   font-size: 12px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .insp-note-row input {
   min-height: 44px;
   padding: 7px 10px;
   font-size: 13px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .insp-note-row button {
   min-height: 44px;
   padding: 0 12px;
   font-size: 12.5px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .insp-history-list {
@@ -3725,7 +3726,7 @@ body.board-mode .fault-sim-grid .action-btn {
   min-height: 44px;
   padding: 6px 8px;
   font-size: 12px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .live-relay-panel {
@@ -3744,7 +3745,7 @@ body.board-mode .live-relay-inputs input[type="text"] {
   min-height: 42px;
   padding: 7px 10px;
   font-size: 13px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 body.board-mode .live-relay-remember {
@@ -3761,7 +3762,7 @@ body.board-mode .live-relay-row .mini-btn {
   min-height: 44px;
   padding: 6px 8px;
   font-size: 12.5px;
-  border-radius: 7px;
+  border-radius: var(--wb-overlay-inner);
 }
 
 @media (max-width: 1480px) {
@@ -3791,7 +3792,7 @@ body.perf-balanced .pier-alerts-hud {
 
 
 /* Shared laptop and Board shell */
-:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--wb-overlay-focus); outline-offset: 2px; }
 #public-modes, #explore-tools {
   display: flex; align-items: center; gap: 4px;
 }
@@ -3799,7 +3800,7 @@ body.perf-balanced .pier-alerts-hud {
 #public-modes { padding: 3px; background: #050f1d; border-radius: 10px; }
 #public-modes button, #btn-views, #explore-tools button,
 body:not(.board-mode) .drawer-tab-btn {
-  background: #182e43; color: #ecf5ff; border: 1px solid #395672; border-radius: 7px;
+  background: #182e43; color: #ecf5ff; border: 1px solid #395672; border-radius: var(--wb-overlay-inner);
   min-height: 44px; cursor: pointer; padding: 7px 11px; font: 600 14px system-ui;
 }
 #public-modes button[aria-pressed=true],
