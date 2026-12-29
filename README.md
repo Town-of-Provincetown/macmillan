@@ -13,6 +13,8 @@ Spin the globe and zoom into Provincetown, or select **MacMillan Pier** (prefers
 - **Simulate:** Station updates (`PVHM3` / `KPVC` / Open-Meteo), tide & storm surge (`NAVD88` / `MLW` / `MLLW`), connected surge vs. MC-FRM 2030/2050/2070, compound rainfall, 4 adaptation barrier scenarios, simulated storm exercise, **One day in the harbor** (24h in 60s replay), marine wave/UKC/mooring ops, solar shadows, 72-ray BVH viewshed & massing sandbox, and flood-aware emergency routing.
 - **Inspect:** Pier cutaway (all 70 bents, Existing vs. conceptual Foth Phase 1 Proposed, SVG profile schematic), condition zone evidence vs. independent equipment registry telemetry, Town X-Ray underground utilities, 3D measure, scoped ROI `.glb`/`.obj` export, infrastructure GeoJSON I/O, Fault Simulator, and Display/Graphics profile (`Auto` / `Desktop` / `Board 55″`, `Balanced` / `High`, progressive 3D detail `?lod=progressive` default vs. `?lod=full`).
 
+**Close-up of one asset:** The Steel Ferry Barge opens alone and fullscreen from its Inspector card, from **Views**, from search, or at [`?focus=ferryBarge`](https://town-of-provincetown.github.io/macmillan/?focus=ferryBarge). Pull its six containers apart, look inside or underneath, and mark damage by tapping the steel or typing tape measurements. See [close-up views](docs/close-up.md).
+
 For meeting rooms and large displays, open **Views → Presentation** (or **Present** on the Board dock) to temporarily switch to large touch-friendly controls with optional **Full screen** and **Clean View** while keeping critical operational alerts visible; press `Escape` or **Exit presentation** to restore your previous workspace, drawer, and layout preference without overwriting saved display settings.
 
 The [meeting guide](docs/guide.md) covers Presentation Mode, offline preparation, optional source recovery, sharing, and data attributions. [Open the 2D map](https://town-of-provincetown.github.io/macmillan/?map=2d) if WebGL 2 is unavailable; on runtime WebGL context loss, the app falls back to 2D automatically and restores your selection and water level via **Try 3D**.
@@ -56,6 +58,7 @@ Check the [release record](docs/release.md) for verified software test results a
 | [`docs/meeting.md`](docs/meeting.md) | Offline meeting copy preparation, service worker scope, 2D fallback (`?map=2d`), and `Try 3D` recovery |
 | [`docs/flood-comparison.md`](docs/flood-comparison.md) | Flood exposure comparison, parcel-level valuation rules, coastal path trace, and synthetic storm exercise |
 | [`docs/pier-section.md`](docs/pier-section.md) | Pier cutaway walkthrough (70 bents), Existing vs. Proposed inspection, and 2D schematic parity |
+| [`docs/close-up.md`](docs/close-up.md) | Close-up views (`?focus=<id>`): what the Ferry Barge model is based on, damage marks, and how to add an asset |
 | [`docs/harbor-history.md`](docs/harbor-history.md) | One day in the harbor (Summer/Winter 60s replay) and Long Point historical shoreline comparison |
 | [`docs/release.md`](docs/release.md) | Release record, automated software gate evidence, and pending physical Chromebook / 55-inch Board hardware gates |
 | [`docs/performance.md`](docs/performance.md) | Benchmark methodology, adaptive graphics (`#25`–`#29`, `#49`–`#53`), and verified baseline/release timings |

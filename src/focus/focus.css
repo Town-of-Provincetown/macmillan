@@ -1,0 +1,103 @@
+.focus-view {
+  position:fixed; inset:0; z-index:3000; overflow:hidden; background:#0a1a2b;
+  color:var(--wb-overlay-text); font:15px/1.4 var(--wb-overlay-font);
+}
+.focus-view [hidden] { display:none !important }
+.focus-view .focus-error { display:grid; place-content:center; justify-items:center; height:100%; padding:24px; text-align:center }
+.focus-view a { color:var(--wb-overlay-action) }
+.focus-view button, .focus-view input {
+  font:inherit; color:inherit; min-height:44px; border-radius:var(--wb-radius);
+  border:1px solid #bddbff38; background:#152a42;
+}
+.focus-view button { padding:0 14px; cursor:pointer }
+.focus-view button:hover { background:#21405f }
+.focus-view button[aria-pressed=true] { background:#0c4a6e; border-color:var(--wb-overlay-action) }
+.focus-view .fv-main { background:var(--wb-overlay-action); color:#04121f; font-weight:650; border-color:transparent }
+.focus-view .fv-main:hover { background:#7dd3fc }
+.focus-view :focus-visible { outline:3px solid var(--wb-overlay-focus); outline-offset:2px }
+.focus-view input { width:100%; padding:0 10px; box-sizing:border-box }
+.fv-stage, .fv-stage canvas { position:absolute; inset:0; display:block; touch-action:none }
+.fv-placing .fv-stage canvas { cursor:crosshair }
+.fv-labels { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+.focus-view .fv-label { position:absolute; left:0; top:0; white-space:nowrap }
+.focus-view .fv-num, .focus-view .fv-mark {
+  pointer-events:auto; width:44px; padding:0; border-radius:50%; font-size:19px; font-weight:700;
+  background:#07111ed9; border:2px solid #fff;
+}
+.focus-view .fv-num.on { background:#fbbf24; color:#1c1200 }
+.focus-view .fv-num:hover { background:#21405f }
+.focus-view .fv-num.on:hover { background:#fbbf24 }
+.focus-view .fv-mark, .focus-view .fv-mark:hover { background:#dc2626; border-radius:50% 50% 50% 6px }
+.focus-view .fv-mark.on { box-shadow:0 0 0 4px #fde68a }
+.fv-placing .fv-num, .fv-placing .fv-mark { pointer-events:none !important; opacity:.45 }
+.fv-tag, .fv-size, .fv-found, .fv-load { padding:1px 7px; border-radius:5px; font-size:13px; background:#07111ecc }
+.fv-size { color:#fde68a; font-weight:600 }
+.fv-load { color:#86efac; font-weight:600 }
+.fv-found { background:#c2410c; color:#fff; font-weight:700; border-radius:11px; min-width:22px; box-sizing:border-box; text-align:center }
+.fv-head {
+  position:absolute; left:12px; top:12px; display:flex; align-items:center; gap:12px; padding:8px;
+  background:var(--wb-overlay-panel); border-radius:var(--wb-radius);
+}
+.fv-head h1 { font-size:18px; line-height:1.2; margin:0 }
+.fv-head p { margin:0; font-size:13px; color:var(--wb-overlay-muted) }
+.focus-view .fv-close { width:44px; padding:0 }
+.fv-panel {
+  position:absolute; right:12px; top:12px; width:320px; max-height:calc(100% - 24px); overflow:auto;
+  padding:16px; box-sizing:border-box; background:var(--wb-overlay-panel); border-radius:var(--wb-radius);
+}
+.fv-panel h2 { font-size:20px; margin:0 0 2px }
+.fv-panel h3 { font-size:15px; margin:16px 0 4px }
+.fv-panel p { margin:0 0 12px }
+.fv-panel ul, .fv-panel ol { margin:0; padding-left:24px }
+.fv-panel .fv-list { list-style:none; padding:0; display:grid; gap:6px }
+.fv-list button { width:100%; text-align:left }
+.fv-panel > button { width:100%; margin-top:8px }
+.focus-view .fv-back { width:auto; margin:0 0 6px; background:none; border:0; padding:0; color:var(--wb-overlay-action) }
+.fv-panel dl { margin:16px 0 0 }
+.fv-panel dt { font-size:13px; color:var(--wb-overlay-muted) }
+.fv-panel dd { margin:0 0 8px }
+.fv-panel .fv-note { font-size:13px; color:var(--wb-overlay-muted); margin:12px 0 0 }
+.fv-map { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; margin-top:10px; text-align:center }
+.fv-map span { grid-column:1/-1; font-size:13px; color:var(--wb-overlay-muted) }
+.focus-view .fv-map button { min-height:56px; font-size:20px; font-weight:700; border-radius:3px }
+.focus-view .fv-map .hurt { background:#b91c1c }
+.fv-panel .fv-ends { display:flex; justify-content:space-between; font-size:13px; color:var(--wb-overlay-muted); margin:4px 0 8px }
+.fv-actions { display:flex; flex-wrap:wrap; gap:8px }
+.fv-actions > * { flex:1 1 auto }
+.fv-field { display:block; font-size:13px; color:var(--wb-overlay-muted); margin-bottom:10px }
+.fv-field input { margin-top:3px; font-size:16px; color:var(--wb-overlay-text) }
+.fv-pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end }
+.fv-corners { width:100%; border-collapse:collapse; margin-bottom:12px }
+.fv-corners th { text-align:left; font-weight:400 }
+.fv-corners td { text-align:right; white-space:nowrap; padding:3px 0 3px 10px; color:var(--wb-overlay-muted) }
+.fv-corners td:last-child { color:var(--wb-overlay-text); font-weight:650 }
+.fv-corners .low td:last-child { color:#fca5a5 }
+.fv-alarm { padding:8px 10px; border-radius:var(--wb-radius); background:#7f1d1d; color:#fff }
+@media (hover:none) { .fv-keys { display:none } }
+.fv-readout b { color:#fde68a }
+.fv-bar { position:absolute; left:12px; bottom:12px; right:344px; display:flex; flex-wrap:wrap; gap:8px }
+.fv-row { display:flex; gap:4px; padding:6px; background:var(--wb-overlay-panel); border-radius:var(--wb-radius) }
+.fv-row button { white-space:nowrap; flex:none }
+.fv-pull { align-items:center; gap:10px; padding:6px 14px }
+.focus-view .fv-pull input { width:150px; padding:0; border:0; background:none; accent-color:var(--wb-overlay-action) }
+.fv-hint {
+  position:absolute; top:88px; left:50%; transform:translateX(-50%); margin:0; padding:10px 16px; width:max-content; max-width:80%;
+  box-sizing:border-box; background:#fde68a; color:#1c1200; font-weight:600; border-radius:var(--wb-radius); pointer-events:none;
+}
+@media (max-width:820px) {
+  .fv-head { left:8px; right:8px; top:8px; padding:4px }
+  .fv-head [data-act=full] { margin-left:auto }
+  .fv-panel { left:0; right:0; top:auto; bottom:0; width:auto; max-height:34%; border-radius:14px 14px 0 0; padding:12px 14px 20px }
+  .fv-bar { left:0; right:0; bottom:34%; gap:0; flex-flow:column nowrap }
+  .fv-row { overflow-x:auto; border-radius:0; padding:3px 8px; scrollbar-width:none }
+  .focus-view .fv-pull { padding:0 14px }
+  .focus-view .fv-pull input { flex:1; width:0; min-width:0 }
+  .focus-view .fv-num { width:30px; min-height:30px; font-size:15px }
+  .focus-view .fv-map button { min-height:44px }
+  .fv-hint { top:auto; bottom:calc(34% + 10px); width:calc(100% - 24px); max-width:none }
+}
+@media (max-width:950px) and (max-height:500px) {
+  .fv-head { right:auto }
+  .fv-panel { left:auto; right:0; top:0; bottom:0; width:270px; max-height:none; border-radius:0 }
+  .fv-bar { bottom:0; right:270px; flex-direction:row; flex-wrap:nowrap; overflow-x:auto }
+}
