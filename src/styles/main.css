@@ -3941,3 +3941,7 @@ body:not(.board-mode)[data-workspace=simulate] #impact-scorecard {
   }
   body:not(.board-mode)[data-workspace=simulate] #drawer { bottom: calc(30dvh + 16px); }
 }
+
+/* WoodBlock names the tool in its own header. Keep focus visible on the scene. */
+html[data-embed] .topbar .brand { display: none; }
+html[data-embed] body :focus-visible { outline-color: var(--wb-overlay-focus); }
