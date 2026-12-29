@@ -293,7 +293,7 @@ function fmt2(n: number): string {
 
 function serializeGroupToObj(root: THREE.Group, scopeLabel: string): string {
   const chunks: string[] = [
-    `# Provincetown & MacMillan Pier 3D Digital Twin — ROI Export (${scopeLabel})\n` +
+    `# Provincetown Digital Twin — ROI Export (${scopeLabel})\n` +
       `# CRS: EPSG:2249 (MA State Plane Mainland US Survey Feet) | Origin: E0=${E0}, N0=${N0}\n` +
       `# Vertical Datum: NAVD88 | Units: US_survey_feet | Axes: +X East, +Y Up (ft NAVD88), -Z North\n`,
   ];

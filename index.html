@@ -3,8 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MacMillan Pier — 3D Digital Twin | Provincetown, MA</title>
+<title>Digital Twin | Provincetown, MA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230284c7'/><text x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='14' fill='white'>PT</text></svg>">
+<script>
+// Digital Twin opens inside WoodBlock. #/digital-twin/asset/<id> there is
+// ?asset=<id> here, and #/digital-twin/focus/<id> is ?focus=<id>.
+(() => {
+  const query = new URLSearchParams(location.search)
+  const sections = ['asset', 'focus']
+  const named = id => /^[a-z0-9-]{1,90}$/i.test(id || '')
+  const route = () => {
+    const now = new URLSearchParams(location.search)
+    const section = sections.find(s => named(now.get(s)))
+    return section ? section + '/' + now.get(section) : 'home'
+  }
+  if (!query.has('embed')) {
+    // The plain address, an asset and a close-up move to WoodBlock. Shared views,
+    // the board, the 2D map, marks after # and a saved offline copy stay here.
+    const path = route()
+    if ([...query].length === (path === 'home' ? 0 : 1) && !location.hash && top === window &&
+        navigator.onLine && !navigator.serviceWorker?.controller &&
+        location.hostname === 'town-of-provincetown.github.io' && location.pathname === '/macmillan/') {
+      location.replace('/woodblock/#/digital-twin' + (path === 'home' ? '' : '/' + path))
+    }
+    return
+  }
+  if (query.get('embed') !== 'woodblock' || parent === window) return
+  const show = path => {
+    const [section, id] = path.split('/')
+    const url = new URL(location.href)
+    url.hash = ''
+    for (const s of sections) url.searchParams.delete(s)
+    if (id) url.searchParams.set(section, id)
+    history.replaceState(history.state, '', url)
+  }
+  const valid = path => path === 'home' || (sections.includes(path.split('/')[0]) && named(path.split('/')[1]))
+  // The frame address first holds only the ID, so read the section from WoodBlock.
+  // This opens the right screen at once instead of loading the pier first.
+  const outer = () => {
+    try { return parent.location.hash.replace(/^#\/digital-twin\/?/, '') || 'home' } catch { return '' }
+  }
+  const first = location.hash.slice(1)
+  if (named(first) && outer().endsWith('/' + first) && valid(outer())) show(outer())
+  const kit = document.createElement('script')
+  kit.src = '/design-system/kit/v1/tool.js'
+  kit.onload = () => {
+    if (!window.woodblockKit) return
+    window.woodblockKit.connect({
+      id: 'digital-twin',
+      route,
+      go(path) {
+        if (!valid(path)) return false
+        const before = route()
+        if (path === before) return true
+        show(path)
+        // Leaving an asset keeps the scene. Other changes open a new scene, after
+        // WoodBlock has its answer.
+        if (path !== 'home' || before.startsWith('focus/')) setTimeout(() => location.reload())
+        return true
+      }
+    })
+    // Closing a close-up opens the pier here. Tell WoodBlock, so its address follows.
+    if (valid(outer()) && outer() !== route()) window.woodblock.notify(route())
+  }
+  document.head.append(kit)
+})()
+</script>
 </head>
 <body data-workspace="explore">
 
@@ -21,7 +85,7 @@
   <div class="brand">
     <div class="brand-badge">PT</div>
     <div>
-      <h1>Provincetown &amp; MacMillan Pier</h1>
+      <h1>Digital Twin</h1>
       <div class="sub"><span id="session-state">Simulation</span> · Cape Cod, MA</div>
     </div>
   </div>

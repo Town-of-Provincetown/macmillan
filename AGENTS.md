@@ -1,4 +1,6 @@
-# MacMillan Pier digital twin
+# Digital Twin
+
+The tool was named MacMillan Pier. The repository and web address keep that name.
 
 Before choosing a branch or editing, read the [Town CI/CD standard](https://github.com/Town-of-Provincetown/.github/blob/production/CI-CD-standard.md) on `production`. State the standard revision, applicable level and release route. Recheck before pushing or merging. Stop the release if the standard is unavailable or conflicts with local instructions.
 
