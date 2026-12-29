@@ -1718,6 +1718,8 @@ export function buildMacMillanPier(
 
     registerClick(hull, "ferryBarge");
     registerClick(deck, "ferryBarge");
+    registerClick(nHull, "ferryBarge");
+    registerClick(nDeck, "ferryBarge");
     registerCondition(hull, 0xeab308);
     bGrp.add(hull, yBorder, deck, nHull, nDeck);
     layerGroups.ferry.add(bGrp);

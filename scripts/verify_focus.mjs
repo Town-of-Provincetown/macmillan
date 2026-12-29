@@ -1,0 +1,90 @@
+// Run with node scripts/verify_focus.mjs. No browser or network required.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { build } from "esbuild";
+
+const load = async file => {
+  const { outputFiles } = await build({ entryPoints: [file], bundle: true, format: "esm", write: false });
+  return import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+};
+const b = await load("src/focus/bargeShape.ts");
+const f = await load("src/focus/bargeFloat.ts");
+const e = await load("src/structure/buoyancy.ts");
+const near = (x, y, tol = 1e-6) => assert.ok(Math.abs(x - y) < tol, `${x} is not ${y}`);
+
+// Dimensions written on sheet 35.
+assert.equal(b.containers.length, 6);
+near(b.deckY(0), 4); near(b.deckY(45), 4); near(b.deckY(57), 5); near(b.deckY(87), 5);
+near((b.deckY(57) - b.deckY(45)) / 12, 1 / 12);
+const x = id => b.piles.find(p => p.id === id).x;
+near(x("SB5") - x("SB4"), 14.5);
+for (const [p, q] of [["SB5", "SB6"], ["SB6", "SB7"], ["SB7", "SB8"]]) near(x(q) - x(p), 13);
+near(87 - x("SB8"), 6);
+
+// The six containers tile the 87 x 30 barge, and each has its own hatch.
+near(b.containers.reduce((n, c) => n + (c.x1 - c.x0) * (c.z1 - c.z0), 0), 87 * 30);
+for (const c of b.containers) {
+  assert.ok(c.hatch[0] > c.x0 && c.hatch[0] < c.x1 && c.hatch[1] > c.z0 && c.hatch[1] < c.z1);
+  // A mark returns to the same spot from its two measurements, on every plate.
+  for (const { id } of b.facesOf(c)) for (const s of [.1, .5, .9]) for (const t of [.1, .5, .9]) {
+    const [axA, axB] = b.axesOf(id);
+    const from = (axis, k) => axis === "shore" ? c.x0 + k * (c.x1 - c.x0) : axis === "pier" ? c.z0 + k * (c.z1 - c.z0) : k * 6.5;
+    const p = b.pointOnFace(c, id, from(axA, s), from(axB, t));
+    const m = b.measure(p);
+    const q = b.pointOnFace(c, id, m[axA], m[axB]);
+    p.forEach((v, i) => near(v, q[i]));
+    assert.ok(p[0] >= c.x0 && p[0] <= c.x1 && p[2] >= c.z0 && p[2] <= c.z1);
+  }
+}
+// The middle container is a plain box with one rounded edge.
+// Deck rises 1 ft between x = 45 and 57, then stays up to x = 58.
+const middle = (29 * 8 + 12 / 2 + 1) * 15 - (1 - Math.PI / 4) * 2 ** 2 * 29;
+near(b.grossVolume(b.container(2)), middle, 5);
+
+// Links: a round trip works, and bad input is dropped.
+const marks = [{ c: 4, f: "bottom", a: 11.5, b: 25.3, n: 'Hole <b> "é"' }];
+assert.deepEqual(b.decodeMarks(b.encodeMarks(marks)), marks);
+for (const bad of ["", "%%%", btoa("{}"), btoa('[{"c":9,"f":"deck","a":1,"b":1}]'),
+  btoa('[{"c":1,"f":"bulkX0","a":1,"b":1}]'), btoa('[{"c":1,"f":"deck","a":null,"b":1}]')]) {
+  assert.deepEqual(b.decodeMarks(bad), []);
+}
+assert.equal(b.feetInches(12.52), `12' 6"`);
+assert.equal(b.feetInches(3.999), `4' 0"`);
+assert.equal(fs.readFileSync("public/data/pier/drawings/steel-ferry-barge.pdf").subarray(0, 5).toString(), "%PDF-");
+
+// Floating: dry matches the drawing, and flooding lowers the flooded corner most.
+const freeboards = (...wet) => {
+  const p = f.floatRest(new Set(wet), false)?.main;
+  return p && f.bargeStructure.corners.map(c => e.aboveWater(p, c.at));
+};
+assert.deepEqual(freeboards(), [4, 5, 4, 5]);
+near(f.dryWeight, 315.4, .5);
+const lowest = r => r.indexOf(Math.min(...r));
+assert.equal(lowest(freeboards(1)), 0);
+assert.equal(lowest(freeboards(3)), 1);
+assert.equal(lowest(freeboards(4)), 2);
+assert.equal(lowest(freeboards(6)), 3);
+// Mirror images across the centerline, and no lean when a middle pair floods.
+const [p1, s1, p2, s2] = freeboards(4), [q1, r1, q2, r2] = freeboards(1);
+[[p1, q2], [s1, r2], [p2, q1], [s2, r1]].forEach(([u, w]) => near(u, w, .02));
+const pair = f.floatRest(new Set([2, 5]), false).main;
+near(pair.c, 0, 1e-4);
+assert.ok(pair.a > 1);
+// No balance exists with an end pair or everything open.
+assert.equal(f.floatRest(new Set([1, 4]), false), null);
+assert.equal(f.floatRest(new Set([1, 2, 3, 4, 5, 6]), false), null);
+// The side barge: idle when dry, and it holds up the shore-end pier-side corner most.
+const idle = f.floatRest(new Set());
+idle.hinges.forEach(t => near(t, 0, 1e-6));
+f.sideStructure.corners.forEach(c => near(e.aboveWater(idle.side, c.at), 3, 1e-6));
+const helped = id => {
+  const { main } = f.floatRest(new Set([id]));
+  return f.bargeStructure.corners.map(c => e.aboveWater(main, c.at));
+};
+assert.ok(helped(1)[0] > freeboards(1)[0] + 2);
+assert.ok(f.floatRest(new Set([1])).hinges.every(t => t > 5));
+// Some pairs float only with its help. It can't save both shore-end containers.
+assert.equal(f.floatRest(new Set([1, 3]), false), null);
+assert.ok(f.floatRest(new Set([1, 3])));
+assert.equal(f.floatRest(new Set([1, 4])), null);
+console.log("Close-up checks passed");

@@ -14,6 +14,8 @@
     "verify:detail": "node --experimental-strip-types scripts/verify_canopy.mjs && node --experimental-strip-types scripts/verify_pier_batches.mjs && node --experimental-strip-types scripts/verify_lod.mjs",
     "verify:startup": "node --experimental-strip-types scripts/verify_startup.mjs",
     "verify:benchmark": "node --experimental-strip-types scripts/verify_benchmark.mjs",
+    "verify:focus": "node scripts/verify_focus.mjs",
+    "verify:structure": "node scripts/verify_structure.mjs",
     "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",
     "build:approach": "node scripts/build_approach_imagery.mjs",
     "verify:approach": "node scripts/verify_approach_imagery.mjs",

@@ -24,6 +24,8 @@ import {
   type MacMillanPierBuild,
 } from "../pier/buildMacMillanPier";
 
+import { focusName } from "../focus";
+
 export type CustomInspectorHandler = (
   payload: InspectorPayload,
   ctx: { datum: Datum; waterLevelNAVD88: number }
@@ -332,7 +334,10 @@ export function createInspector(
       const info = pierData.inspections[payload.inspKey];
       if (!info) return;
       titleEl.textContent = info.title;
-      bodyEl.innerHTML = `
+      const closeUp = focusName(payload.inspKey)
+        ? `<div class="insp-row"><button type="button" class="mini-btn" style="min-height:44px;width:100%" data-focus-asset="${payload.inspKey}">Open close-up</button></div>`
+        : "";
+      bodyEl.innerHTML = `${closeUp}
         <div class="insp-row"><div class="insp-lbl">Zone condition · individual component rating unavailable</div><span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
         <div class="insp-row"><div class="insp-lbl">Built / Modified</div><div>${info.built}</div></div>
         <div class="insp-row"><div class="insp-lbl">Dimensions</div><div>${info.dims}</div></div>
