@@ -299,15 +299,16 @@ export function createBoardModeController(params: {
     refreshStatusReadout();
   }
 
+  let shownMode = state.uiMode;
   function applyDomAndPerf(): void {
     const isBoard = state.uiMode === "board";
     const inPresentation = document.body.classList.contains("presentation-mode");
     if (!isBoard && !inPresentation && state.annotateMode) {
       state.annotateMode = false;
     }
-    if (!isBoard) {
-      closeViewsPopover();
-    }
+    // Only leaving Board closes the menu. It may be open already when the tools finish loading.
+    if (!isBoard && shownMode === "board") closeViewsPopover();
+    shownMode = state.uiMode;
 
     document.body.classList.toggle("board-mode", isBoard);
     document.body.classList.toggle(
@@ -532,13 +533,13 @@ export function createBoardModeController(params: {
     sceneCtx.controls.resetNorth();
   });
 
-  viewsDockBtn?.addEventListener("click", (e) => {
+  if (viewsDockBtn) viewsDockBtn.onclick = (e) => {
     e.stopPropagation();
     const nextOpen = !viewsPopoverEl?.classList.contains("open");
     viewsPopoverEl?.classList.toggle("open", nextOpen);
     viewsDockBtn.classList.toggle("active", nextOpen);
     viewsDockBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
-  });
+  };
 
   viewsPopoverEl?.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-cam]");

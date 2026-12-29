@@ -11,11 +11,15 @@
 (() => {
   const query = new URLSearchParams(location.search)
   const sections = ['asset', 'focus']
+  // A close-up in the Digital Twin menu has its own short address.
+  const closeups = {'ferry-barge': 'focus/ferryBarge'}
+  const full = path => closeups[path] || path
+  const short = path => Object.keys(closeups).find(id => closeups[id] === path) || path
   const named = id => /^[a-z0-9-]{1,90}$/i.test(id || '')
   const route = () => {
     const now = new URLSearchParams(location.search)
     const section = sections.find(s => named(now.get(s)))
-    return section ? section + '/' + now.get(section) : 'home'
+    return section ? short(section + '/' + now.get(section)) : 'home'
   }
   if (!query.has('embed')) {
     // The plain address, an asset and a close-up move to WoodBlock. Shared views,
@@ -30,21 +34,38 @@
   }
   if (query.get('embed') !== 'woodblock' || parent === window) return
   const show = path => {
-    const [section, id] = path.split('/')
+    const [section, id] = full(path).split('/')
     const url = new URL(location.href)
     url.hash = ''
     for (const s of sections) url.searchParams.delete(s)
     if (id) url.searchParams.set(section, id)
     history.replaceState(history.state, '', url)
   }
-  const valid = path => path === 'home' || (sections.includes(path.split('/')[0]) && named(path.split('/')[1]))
-  // The frame address first holds only the ID, so read the section from WoodBlock.
+  const valid = path => {
+    const [section, id, more] = full(path).split('/')
+    return path === 'home' || (sections.includes(section) && named(id) && !more)
+  }
+  // The frame address first holds only the last part, so read the rest from WoodBlock.
   // This opens the right screen at once instead of loading the pier first.
   const outer = () => {
     try { return parent.location.hash.replace(/^#\/digital-twin\/?/, '') || 'home' } catch { return '' }
   }
   const first = location.hash.slice(1)
-  if (named(first) && outer().endsWith('/' + first) && valid(outer())) show(outer())
+  if (named(first) && outer().split('/').pop() === first && valid(outer())) show(outer())
+  // The twin calls set() when a person opens or closes a screen here. Change this
+  // address first: WoodBlock sends it back, and go() then has nothing to do.
+  // WoodBlock keeps the history, so this frame never adds an entry of its own.
+  window.twinAddress = {
+    route,
+    set(path) {
+      const next = valid(path) ? short(path) : 'home'
+      const before = route()
+      if (next === before) return
+      show(next)
+      const sameSection = before.includes('/') && before.split('/')[0] === next.split('/')[0]
+      window.woodblock?.notify(next, sameSection ? 'replace' : 'push')
+    }
+  }
   const kit = document.createElement('script')
   kit.src = '/design-system/kit/v1/tool.js'
   kit.onload = () => {
@@ -54,17 +75,18 @@
       route,
       go(path) {
         if (!valid(path)) return false
-        const before = route()
-        if (path === before) return true
+        if (short(path) === route()) return true
         show(path)
-        // Leaving an asset keeps the scene. Other changes open a new scene, after
-        // WoodBlock has its answer.
-        if (path !== 'home' || before.startsWith('focus/')) setTimeout(() => location.reload())
+        // The running twin changes screen in place and cancels this event. If it
+        // can't yet, open the page again after WoodBlock has its answer.
+        if (window.dispatchEvent(new Event('twin-address', {cancelable: true}))) {
+          setTimeout(() => location.reload())
+        }
         return true
       }
     })
     // Closing a close-up opens the pier here. Tell WoodBlock, so its address follows.
-    if (valid(outer()) && outer() !== route()) window.woodblock.notify(route())
+    if (valid(outer()) && short(outer()) !== route()) window.woodblock.notify(route())
   }
   document.head.append(kit)
 })()

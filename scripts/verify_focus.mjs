@@ -50,7 +50,10 @@ for (const bad of ["", "%%%", btoa("{}"), btoa('[{"c":9,"f":"deck","a":1,"b":1}]
 }
 assert.equal(b.feetInches(12.52), `12' 6"`);
 assert.equal(b.feetInches(3.999), `4' 0"`);
-assert.equal(fs.readFileSync("public/data/pier/drawings/steel-ferry-barge.pdf").subarray(0, 5).toString(), "%PDF-");
+// Drawings live in the Data Catalog, not here.
+assert.ok(!fs.existsSync("public/data/pier/drawings"));
+const { bargeDrawings } = await load("src/focus/drawings.ts");
+assert.match(bargeDrawings, /^https:\/\/town-of-provincetown\.github\.io\/data-catalog\/drawings\/[\w.-]+\.pdf$/);
 
 // Floating: dry matches the drawing, and flooding lowers the flooded corner most.
 const freeboards = (...wet) => {
