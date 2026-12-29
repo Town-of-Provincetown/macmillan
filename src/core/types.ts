@@ -524,7 +524,6 @@ export interface FloodAssetTelemetry {
   femaBfe?: number;
 }
 
-export type MarineWindPresetId = "live" | "sw20" | "se28" | "ne30";
 
 export interface MarineBounds {
   xMin: number;
@@ -653,12 +652,14 @@ export interface NavigationData {
 
 export interface MarineOpsState {
   waveExposureVisible: boolean;
-  windPreset: MarineWindPresetId;
+  /** True when a person chose the wind. False when it follows the live wind. */
+  windSet: boolean;
   activeWindDirDeg: number;
   activeWindKt: number;
   ukcDraftFt: number;
   maxHarborHsFt: number;
-  pierHsFt: number;
+  /** Estimated waves at the places that matter for the pier and the moorings. */
+  waves: { place: string; heightFt: number; periodSec: number }[];
   groundingCount: number;
   marginalCount: number;
 }

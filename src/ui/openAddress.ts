@@ -1,7 +1,6 @@
 import { layers, readView } from "../core/viewState";
 import { readScenario, scenarioCode, START, type Scenario } from "../core/scenarioCode";
-import { MARINE_WIND_PRESETS } from "../sim/marineOps";
-import type { MarineWindPresetId } from "../core/types";
+import { installScenarioCompare } from "./scenarioCompare";
 import type { AppController } from "./controls";
 import { setPlace } from "./place";
 
@@ -26,17 +25,14 @@ function notice(text: string) {
 /** The scenario addresses. Call open() with the part of the address after scenarios/. */
 function scenarios(app: AppController) {
   const { state, env, marineOps } = app;
-  const windButton = (preset: MarineWindPresetId) =>
-    document.querySelector<HTMLElement>(`#marine-wind-presets [data-wind-preset="${preset}"]`)!;
   let opening = 0;
   let timer = 0;
 
   function current(): Scenario {
     const live = env.isLivePinned() && state.floodMode === "connected";
-    const chosen = !live && marineOps.state.windPreset !== "live";
     return {
       live, level: live || state.floodMode !== "connected" ? NaN : state.waterLevelNAVD88, rain: state.rainfallInHr, flood: state.floodMode,
-      wind: chosen ? [env.state.windDirDeg, env.state.windKt] : null,
+      wind: marineOps.state.windSet ? [marineOps.state.activeWindDirDeg, marineOps.state.activeWindKt] : null,
       projects: state.activeScenarios,
     };
   }
@@ -53,7 +49,8 @@ function scenarios(app: AppController) {
     }, 300);
   }
   app.floodEngine.onFloodChange(follow);
-  // The two screens, the wind and the live conditions
+  marineOps.onWaves(follow);
+  // The two screens and the live conditions
   document.getElementById("public-modes")!.addEventListener("click", follow);
   document.getElementById("drawer")!.addEventListener("click", follow);
 
@@ -61,21 +58,14 @@ function scenarios(app: AppController) {
     app.screen.select("scenarios");
     if (code === START) return follow();
     const wanted = readScenario(code);
-    const winds = [...document.querySelectorAll<HTMLElement>("#marine-wind-presets [data-wind-preset]")];
-    const preset = wanted?.wind
-      ? winds.map(b => b.dataset.windPreset as MarineWindPresetId).find(id => {
-          const wind = id === "live" ? null : MARINE_WIND_PRESETS[id];
-          return wind?.dirDeg === wanted.wind![0] && wind.kt === wanted.wind![1];
-        })
-      : "live";
-    if (!wanted || !preset) {
+    if (!wanted) {
       notice("This scenario address is not valid. Showing the current settings");
       return follow();
     }
     opening++;
     try {
       if (env.isLivePinned() !== wanted.live) document.getElementById("btn-live")!.click();
-      if (marineOps.state.windPreset !== preset) windButton(preset).click();
+      marineOps.setWind(wanted.wind);
       if (state.floodMode !== wanted.flood) await app.applyFloodMode(wanted.flood);
       if (!Number.isNaN(wanted.level)) app.applyTideNAVD88(wanted.level, "Scenario");
       if (state.rainfallInHr !== wanted.rain) await app.applyRainfall(wanted.rain);
@@ -87,6 +77,7 @@ function scenarios(app: AppController) {
       opening--;
     }
   }
+  installScenarioCompare(app, () => scenarioCode(current()), open);
   return open;
 }
 

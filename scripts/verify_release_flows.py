@@ -693,18 +693,37 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
             return {
                 screen: document.body.dataset.workspace,
                 level: app.state.waterLevelNAVD88, rain: app.state.rainfallInHr, flood: app.state.floodMode,
-                wind: app.marineOps.state.windPreset, projects: app.state.activeScenarios,
+                wind: [app.marineOps.state.windSet, app.marineOps.state.activeWindDirDeg, app.marineOps.state.activeWindKt], projects: app.state.activeScenarios,
                 counts: [sc.baselineFloodedBuildings, sc.floodedBuildings],
             };
         }"""
         open_local_3d(page, subpath_url + "?scenarios=level950-wind45x30-ryder")
         assert page.evaluate(settings) == {"screen": "scenarios", "level": 9.5, "rain": 0, "flood": "connected",
-            "wind": "ne30", "projects": ["ryder_dune"], "counts": [352, 255]}
+            "wind": [True, 45, 30], "projects": ["ryder_dune"], "counts": [352, 255]}
         open_local_3d(page, subpath_url + "?scenarios=year2050-rain20")
         got = page.evaluate(settings)
         assert (got["rain"], got["flood"], got["projects"]) == (2, "mcfrm2050", []), got
         open_local_3d(page, subpath_url + "?scenarios=level435-moat")
         assert "This scenario address is not valid" in page.content()
+
+        # Wind from any direction: the sliders, the dial and the readings agree.
+        open_local_3d(page, subpath_url + "?scenarios=level435-wind180x30")
+        rows = "() => Object.fromEntries(__PTOWN_APP__.marineOps.state.waves.map(w => [w.place, w.heightFt]))"
+        south = page.evaluate(rows)
+        assert 0.5 < south["Off the T-Head"] < 6, south
+        page.click("#compare-keep")
+        expect(page.locator("#compare-table .changed")).to_have_count(0)
+        page.locator("#wind-from").fill("0")
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 0 && document.querySelectorAll('#compare-table .changed').length > 1")
+        north = page.evaluate(rows)
+        assert north["Off the T-Head"] < south["Off the T-Head"], (north, south)
+        page.click("#compare-swap")
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 180")
+        page.wait_for_function("h => Math.abs(__PTOWN_APP__.marineOps.state.waves[0].heightFt - h) < 1e-6", arg=south["Off the T-Head"])
+        page.click("#compare-clear")
+        expect(page.locator("#compare-table")).to_be_hidden()
+        page.locator("#wind-dial").click(position={"x": 85, "y": 46})
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 90")
 
         # Old links still open: they hold a place, a scenario and the pier cutaway.
         ext_url = old_view_link(subpath_url, scenarios=["ryder_dune"], feature="road:ryder",

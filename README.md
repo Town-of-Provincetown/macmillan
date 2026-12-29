@@ -12,7 +12,7 @@ The tool was named MacMillan Pier. The repository and the `/macmillan/` address 
 - **Pier cutaway.** A section at any bent, with clearance and depth. See the [walkthrough](docs/pier-section.md).
 - **Water level.** Any level from the slider, with pier clearance and gangway slope, or the current station readings.
 - **Flooding.** Land that the sea reaches at each level, MC-FRM 2030, 2050 and 2070, rain with tide, FEMA zones, and four barrier projects with and without. See the [flood comparison](docs/flood-comparison.md).
-- **Harbor.** Wave height by wind direction, vessel draft and clearance, mooring fields, eelgrass and aids to navigation.
+- **Harbor.** Estimated wave height and period for any wind, two scenarios side by side, vessel draft and clearance, mooring fields, eelgrass and aids to navigation.
 - **Planning.** Sight lines, building massing, sun shadows and the Foth Phase 1 proposal.
 
 Water levels, waves and flood counts are model estimates. [Data sources and limits](_About.md) says what is surveyed and what is modeled.

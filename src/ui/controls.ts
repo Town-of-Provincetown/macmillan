@@ -16,7 +16,6 @@ import type {
   Datum,
   FloodMode,
   LandmarkRecord,
-  MarineWindPresetId,
   PierData,
   PierInfraAsset,
   ScenarioId,
@@ -24,7 +23,6 @@ import type {
 } from "../core/types";
 import {
   CALM_WIND_KT,
-  degToCompass,
   type EnvironmentController,
 } from "../env/environment";
 import { CCS_BATHY_OFFSET_FT, type MacMillanPierBuild } from "../pier/buildMacMillanPier";
@@ -33,7 +31,6 @@ import {
   MCFRM_OPEN_SEA_LEVEL_NAVD88,
 } from "../sim/floodEngine";
 import {
-  MARINE_WIND_PRESETS,
   type MarineOpsController,
 } from "../sim/marineOps";
 import type { PierInfraController } from "../sim/pierInfra";
@@ -47,6 +44,7 @@ import type { TownTerrainController } from "../town/terrain";
 import type { WaterSurfaceController } from "../town/waterShader";
 import type { ImpactScorecardController } from "./impactScorecard";
 import type { InspectorController } from "./inspector";
+import { installWindControl } from "./windControl";
 import { installScreen, type DisplayConfig, type ScreenController } from "./screen";
 import type { LabelManager } from "./labels";
 import type { MeasureTool } from "./measure";
@@ -523,26 +521,6 @@ export function wireUIAndInteractions(params: {
 
   function renderMarineOpsUI(): void {
     const ms = marineOps.state;
-    const badge = document.getElementById("marine-ops-badge");
-    if (badge) {
-      badge.textContent = `${degToCompass(ms.activeWindDirDeg)} ${Math.round(ms.activeWindKt)} kt`;
-    }
-    const hsLbl = document.getElementById("marine-hs-lbl");
-    if (hsLbl) {
-      hsLbl.textContent = `Pier ${ms.pierHsFt.toFixed(1)}' · Max ${ms.maxHarborHsFt.toFixed(1)}'`;
-    }
-    const windLbl = document.getElementById("marine-wind-lbl");
-    if (windLbl) {
-      windLbl.textContent =
-        ms.windPreset === "live"
-          ? "Live"
-          : MARINE_WIND_PRESETS[ms.windPreset].label;
-    }
-    document
-      .querySelectorAll<HTMLElement>("#marine-wind-presets .mini-btn")
-      .forEach((b) =>
-        b.classList.toggle("active", b.dataset.windPreset === ms.windPreset)
-      );
     const waveChk = document.getElementById("chk-wave-exposure") as HTMLInputElement | null;
     if (waveChk) waveChk.checked = ms.waveExposureVisible;
 
@@ -604,6 +582,8 @@ export function wireUIAndInteractions(params: {
       renderFloodModeUI();
     }
     state.waterLevelNAVD88 = valNAVD88;
+    document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach(b =>
+      b.classList.toggle("active", Math.abs(Number(b.dataset.tideMlw) - NAVD88_IN_MLW - valNAVD88) < 0.005));
     savedConnectedWaterLevel = valNAVD88;
     if (labelName) {
       state.tideLabel = labelName;
@@ -819,9 +799,6 @@ export function wireUIAndInteractions(params: {
       state.livePinned = false;
       env.setLivePinned(false);
     }
-    document
-      .querySelectorAll(".tide-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
     const sliderVal = parseFloat(tideSlider.value);
     applyTideNAVD88(
       Number(toNavd88(sliderVal, state.datum).toFixed(2)), "Custom Tide"
@@ -834,10 +811,6 @@ export function wireUIAndInteractions(params: {
         state.livePinned = false;
         env.setLivePinned(false);
       }
-      document
-        .querySelectorAll(".tide-presets .mini-btn")
-        .forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
       const mlwVal = parseFloat(btn.dataset.tideMlw || "9.3");
       applyTideNAVD88(mlwVal - NAVD88_IN_MLW, btn.dataset.name || "Custom");
     });
@@ -879,21 +852,10 @@ export function wireUIAndInteractions(params: {
     renderMarineOpsUI();
   });
 
-  document.getElementById("marine-wind-presets")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-wind-preset]");
-    const preset = btn?.dataset.windPreset as MarineWindPresetId | undefined;
-    if (!preset) return;
-    if (preset === "live") {
-      marineOps.setWindPreset("live");
-      env.applyWind(CALM_WIND_KT, 225);
-      if (env.isLivePinned()) {
-        void env.refreshLiveConditions();
-      }
-    } else {
-      const cfg = MARINE_WIND_PRESETS[preset];
-      marineOps.setWindPreset(preset);
-      env.applyWind(cfg.kt, cfg.dirDeg);
-    }
+  installWindControl(marineOps, () => {
+    if (env.isLivePinned()) void env.refreshLiveConditions();
+  });
+  marineOps.onWaves(() => {
     renderMarineOpsUI();
     inspector.refresh({ datum: state.datum, waterLevelNAVD88: state.waterLevelNAVD88 });
   });

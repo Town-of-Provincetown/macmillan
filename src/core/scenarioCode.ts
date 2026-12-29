@@ -55,7 +55,6 @@ export function readScenario(code: string): Scenario | null {
   }
   if (["level", "live", "year"].filter(word => seen.has(word)).length !== 1) return null;
   if (seen.has("level") && !(s.level >= -15 && s.level <= 35)) return null;
-  if (s.live && s.wind) return null;
   if (s.rain > 6 || (s.wind && (s.wind[0] > 360 || s.wind[1] > 200))) return null;
   return s;
 }

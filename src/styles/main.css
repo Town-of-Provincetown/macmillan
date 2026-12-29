@@ -2260,3 +2260,28 @@ body.touch:has(.inspector.open) #map-controls, body.touch:has(.inspector.open) .
 }
 /* The cursor readout needs a mouse. */
 @media (hover: none), (max-width: 620px) { body #hover-readout { display: none; } }
+
+/* Wind dial, wave readings and two scenarios side by side */
+#marine-ops-badge { color: #fff; font: 9.5px var(--mono); }
+.wind-row { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+#wind-dial { width: 92px; height: 92px; flex: none; cursor: pointer; touch-action: none; }
+#wind-dial circle { fill: #0b1c2e; stroke: #395672; stroke-width: 2; }
+#wind-dial path { stroke: #6d8aa5; stroke-width: 2; }
+#wind-dial .arrow { fill: #38bdf8; stroke: none; }
+#wind-dial text { fill: #cfe0ef; font: 600 11px system-ui; text-anchor: middle; pointer-events: none; }
+.wind-sliders { flex: 1; min-width: 0; display: grid; gap: 6px; font-size: 12px; }
+.wind-sliders output { float: right; font-family: var(--mono); }
+.wind-sliders input { width: 100%; }
+.result-table { width: 100%; margin: 8px 0; border-collapse: collapse; font-size: 12px; }
+.result-table :is(th, td) { padding: 4px 0; border-top: 1px solid var(--border); text-align: left; font-weight: 400; vertical-align: top; }
+.result-table th { color: var(--muted); }
+.result-table td { text-align: right; font-variant-numeric: tabular-nums; }
+.result-table.compare td, .result-table.compare tr:first-child th { width: 33%; padding-left: 8px; text-align: right; }
+.result-table.compare .changed td:last-child { color: #fcd34d; font-weight: 600; }
+.compare-buttons { display: flex; gap: 5px; }
+.compare-buttons .mini-btn { flex: 1; min-height: 40px; }
+.method { font-size: 12px; line-height: 1.45; }
+.method summary { cursor: pointer; min-height: 32px; }
+.method p { margin: 0 0 8px; }
+body.touch :is(.result-table, .method, .wind-sliders) { font-size: 14px; }
+body.touch #wind-dial { width: 120px; height: 120px; }

@@ -221,6 +221,50 @@
     </div>
 
     <div id="inspect-tools" data-screen="pier"></div>
+    <!-- Wind and waves -->
+    <div class="section" data-screen="scenarios">
+      <div class="section-title">
+        <span>Wind and waves</span>
+        <span id="marine-ops-badge"></span>
+      </div>
+      <div class="wind-row">
+        <svg id="wind-dial" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="47"/>
+          <path d="M50 3v7M50 90v7M3 50h7M90 50h7"/>
+          <text x="50" y="21">N</text><text x="82" y="54">E</text><text x="50" y="88">S</text><text x="18" y="54">W</text>
+          <g id="wind-arrow"><path class="arrow" d="M50 62 41 26h6V6h6v20h6z"/></g>
+        </svg>
+        <div class="wind-sliders">
+          <label>From <output id="wind-from-label"></output>
+            <input type="range" id="wind-from" aria-label="Direction the wind comes from, degrees" min="0" max="355" step="5" value="225"></label>
+          <label>Speed <output id="wind-speed-label"></output>
+            <input type="range" id="wind-speed" aria-label="Wind speed, knots" min="0" max="70" step="1" value="6"></label>
+        </div>
+      </div>
+      <div class="preset-row-4" id="wind-presets">
+        <button class="mini-btn" data-wind="live" type="button">Live</button>
+        <button class="mini-btn" data-wind="225x20" type="button">SW 20</button>
+        <button class="mini-btn" data-wind="135x28" type="button">SE 28</button>
+        <button class="mini-btn" data-wind="45x30" type="button">NE 30</button>
+      </div>
+      <table class="result-table" id="wave-table" aria-label="Estimated wave height and period"></table>
+      <label class="chk">
+        <span class="chk-left"><input type="checkbox" id="chk-wave-exposure"><span class="swatch" style="background:#f59e0b"></span>Show wave height on the map</span>
+      </label>
+      <div class="sub-readout marine-legend" id="marine-wave-legend" style="display:none">
+        <div class="marine-legend-row">
+          <span>Calm</span>
+          <div class="grad-wave"></div>
+          <span id="marine-wave-max-lbl">Heavy</span>
+        </div>
+      </div>
+      <details class="method"><summary>Estimates. How they are made</summary>
+        <p>Height is the average of the highest third of the waves, so single waves are higher. The wind blows steadily until the waves stop growing.</p>
+        <p>The waves grow with the wind, the depth and the open water, measured to the shore of Cape Cod Bay (Young and Verhagen, 1996). The stone breakwaters use d'Angremond and others (1996). The floating attenuator uses Macagno (1954). The side slope of the breakwaters is assumed.</p>
+        <p>The estimate leaves out ocean swell, waves that bend around the end of a breakwater, waves that bounce off walls, and currents. Each map cell is 70 ft wide. No wave measurements in the harbor have checked it yet.</p>
+      </details>
+    </div>
+
     <!-- Rain -->
     <div class="section" data-screen="scenarios">
       <div class="section-title"><span>Rain</span></div>
@@ -232,36 +276,6 @@
         <button type="button" class="step-btn" data-step-for="rain-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease rainfall rate">−</button>
         <input type="range" aria-label="Rain (in/hr)" id="rain-slider" min="0" max="6" step="0.5" value="0">
         <button type="button" class="step-btn" data-step-for="rain-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase rainfall rate">+</button>
-      </div>
-    </div>
-
-    <!-- Wind and waves -->
-    <div class="section" data-screen="scenarios">
-      <div class="section-title">
-        <span>Wind and waves</span>
-        <span id="marine-ops-badge" style="color:#fff;font-family:var(--mono);font-size:9.5px">SW 6 kt</span>
-      </div>
-      <label class="chk" style="margin-bottom:4px" title="Overlays USACE fetch-limited significant wave height (Hs) and harbor shelter from breakwaters and Long Point">
-        <span class="chk-left"><input type="checkbox" id="chk-wave-exposure"><span class="swatch" style="background:#f59e0b"></span>Show wave height</span>
-        <span id="marine-hs-lbl" style="font-size:9.5px;color:var(--muted);font-family:var(--mono);white-space:nowrap">Pier 0.2'</span>
-      </label>
-      <div class="sub-readout marine-legend" id="marine-wave-legend" style="display:none">
-        <div class="marine-legend-row">
-          <span>Calm</span>
-          <div class="grad-wave"></div>
-          <span id="marine-wave-max-lbl">Heavy</span>
-        </div>
-        <div class="marine-legend-note">Fetch-limited wave height Hs &amp; breakwater/Long Point shelter</div>
-      </div>
-      <div class="env-row-head" style="margin-top:4px">
-        <span class="env-sub-lbl">Wind</span>
-        <span id="marine-wind-lbl" style="font-size:9.5px;color:var(--muted);font-family:var(--mono)">Live</span>
-      </div>
-      <div class="mode-grid" id="marine-wind-presets">
-        <button class="mini-btn active" data-wind-preset="live" type="button">Live</button>
-        <button class="mini-btn" data-wind-preset="sw20" type="button">SW 20kt</button>
-        <button class="mini-btn" data-wind-preset="se28" type="button">SE 28kt Gale</button>
-        <button class="mini-btn" data-wind-preset="ne30" type="button">NE 30kt Nor'easter</button>
       </div>
     </div>
 
@@ -280,6 +294,17 @@
         <label class="chk"><span class="chk-left"><input type="checkbox" id="chk-foth-sync" data-sync-layer="modernization"><span class="swatch" style="background:#22d3ee"></span>Pier improvements (Foth Phase 1)</span></label>
       </div>
     </div>
+    <!-- Two scenarios side by side -->
+    <div class="section" data-screen="scenarios">
+      <div class="section-title"><span>Compare two scenarios</span></div>
+      <div class="compare-buttons">
+        <button class="mini-btn" id="compare-keep" type="button">Keep this scenario</button>
+        <button class="mini-btn" id="compare-swap" type="button" hidden>Swap</button>
+        <button class="mini-btn" id="compare-clear" type="button" hidden>Clear</button>
+      </div>
+      <table class="result-table compare" id="compare-table" aria-label="The kept scenario and the scenario now" hidden></table>
+    </div>
+
     <div id="simulate-tools" data-screen="scenarios"></div>
 
     <!-- Vessel draft -->
