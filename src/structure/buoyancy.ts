@@ -7,6 +7,9 @@
  * flooded compartment has water inside at the same level as outside, so it lifts
  * only through its contents and framing.
  *
+ * Two structures can be hinged together, such as a barge and its access float. Each
+ * then carries part of the other's load through the pins.
+ *
  * Left out: moorings, pile friction, waves, current, and flow through a hole over time.
  */
 import type { Point, Solid, Structure } from "./model";
@@ -54,74 +57,153 @@ export function below(solid: Solid, p: Plane): Sum {
   return sum;
 }
 
+/** Where a structure comes to rest. Loads are in short tons. */
+export interface Rest {
+  main: Plane;
+  /** The hinged structure, when there is one. */
+  side?: Plane;
+  /** Lift the side structure gives the main one at each hinge. Below zero, it pulls down. */
+  hinges?: [number, number];
+}
+
+/** A second floating structure hinged to the first. Both use one frame, and float level when dry. */
+export interface Hinged {
+  structure: Structure;
+  /** Two pins on one line along x. They carry load and twist, and let the two fold about that line. */
+  pins: [Point, Point];
+}
+
 export interface Floater {
   /** Short tons, dry. */
   tons: number;
   /** Null when no steady balance exists: it would sink or roll over. */
-  settle(wet: ReadonlySet<string>): Plane | null;
+  settle(wet: ReadonlySet<string>): Rest | null;
 }
 
-type Row = [number, number, number];
+const cross = (p: Point, q: Point): Point =>
+  [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
 
-export function floater(s: Structure): Floater {
+/** One structure's lift and weight, as a push and two moments about a point. All zero when it balances alone. */
+function body(s: Structure) {
   const basis = s.floating;
   if (!basis) throw new Error(`${s.name} does not float`);
-  const lift = (p: Plane, wet: ReadonlySet<string>) => {
+  const lift = (p: Plane, wet: ReadonlySet<string>, open: number) => {
     let v = 0, mx = 0, my = 0, mz = 0;
     for (const c of s.compartments) for (const solid of c.solids) {
-      const share = wet.has(c.id) ? 1 - c.fill : 1;
+      const share = wet.has(c.id) ? 1 - c.fill * open : 1;
       const q = below(solid, p);
       v += share * q[0]; mx += share * q[1]; my += share * q[2]; mz += share * q[3];
     }
-    return { v, x: mx / v, y: my / v, z: mz / v };
+    return [v, mx, my, mz];
   };
-  const dry = lift(LEVEL, new Set());
-  const all = s.compartments.flatMap(c => c.solids.flatMap(q => q.points));
-  const span = (i: 0 | 2) => all.reduce((n, p) => Math.max(n, p[i]), -Infinity) - all.reduce((n, p) => Math.min(n, p[i]), Infinity);
-  const long = span(0), wide = span(2);
+  const [weight, wx, , wz] = lift(LEVEL, new Set(), 1);
+  const gravity: Point = [wx / weight, basis.gravityY, wz / weight];
+  const pounds = basis.water;
+  return {
+    tons: weight * pounds / 2000,
+    push(p: Plane, about: Point, wet: ReadonlySet<string>, open: number) {
+      const n = Math.hypot(1, p.b, p.c);
+      const up: Point = [-p.b / n, 1 / n, -p.c / n];
+      const [v, ...m] = lift(p, wet, open);
+      // Net lever: lift at its center, less weight at its own.
+      const arm = m.map((q, i) => q - v * about[i] - weight * (gravity[i] - about[i])) as Point;
+      const turn = cross(arm, up);
+      const w = cross([1, 0, 0], up);
+      const k = pounds / 2000;
+      return { lift: k * (v - weight), long: k * (turn[0] * w[0] + turn[1] * w[1] + turn[2] * w[2]), across: -k * turn[0] };
+    },
+  };
+}
 
-  /** How far from balance: lift against weight, then the lean each way. All zero when balanced. */
-  const miss = ([a, b, c]: Row, wet: ReadonlySet<string>): Row => {
-    const q = lift({ a, b, c }, wet);
-    const arm = q.y - basis.gravityY;
-    return [(q.v - dry.v) / (long * wide), (q.x - dry.x + b * arm) / long, (q.z - dry.z + c * arm) / wide];
+/** Solve m x = r by elimination. Null when m has no inverse. Also gives the sign test for a steady balance. */
+function solve(m: number[][], r: number[]): { x: number[]; steady: boolean } | null {
+  const a = m.map((row, i) => [...row, r[i]]);
+  const n = r.length;
+  let steady = true;
+  for (let i = 0; i < n; i++) {
+    // Without row swaps, every pivot of a stable (positive definite) system is above zero.
+    if (!(a[i][i] > 0)) steady = false;
+    if (!Number.isFinite(a[i][i]) || Math.abs(a[i][i]) < 1e-9) return null;
+    for (let j = i + 1; j < n; j++) {
+      const f = a[j][i] / a[i][i];
+      for (let k = i; k <= n; k++) a[j][k] -= f * a[i][k];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) x[i] = (a[i][n] - a[i].slice(i + 1, n).reduce((t, v, k) => t + v * x[i + 1 + k], 0)) / a[i][i];
+  return { x, steady };
+}
+
+export function floater(s: Structure, hinged?: Hinged): Floater {
+  const main = body(s);
+  const side = hinged && body(hinged.structure);
+  const all = s.compartments.flatMap(c => c.solids.flatMap(q => q.points));
+  const mid = (i: number) => (Math.max(...all.map(p => p[i])) + Math.min(...all.map(p => p[i]))) / 2;
+  const about: Point = hinged ? hinged.pins[0] : [mid(0), 0, mid(2)];
+
+  /**
+   * Unknowns: how deep the pivot sits, the slope along, the slope across, and the side
+   * structure's own slope across. The pins keep the depth and the slope along the same for both.
+   */
+  const planes = ([depth, along, c, c2]: number[]): Plane[] => [c, ...(side ? [c2] : [])].map(q => {
+    const n = Math.sqrt((1 + q * q) / (1 - along * along));
+    const b = along * n;
+    return { a: about[1] + depth * n - b * about[0] - q * about[2], b, c: q };
+  });
+  const miss = (at: number[], wet: ReadonlySet<string>, open: number) => {
+    const [p, q] = planes(at);
+    const m = main.push(p, about, wet, open);
+    if (!side) return [m.lift, m.long, m.across];
+    const t = side.push(q, about, wet, open);
+    return [m.lift + t.lift, m.long + t.long, m.across, t.across];
   };
-  const size = (r: Row) => Math.hypot(...r);
-  const det = (p: Row, q: Row, r: Row) =>
-    p[0] * (q[1] * r[2] - q[2] * r[1]) - q[0] * (p[1] * r[2] - p[2] * r[1]) + r[0] * (p[1] * q[2] - p[2] * q[1]);
-  /** Columns: how the miss changes with a, b and c. */
-  const slopes = (at: Row, r: Row, wet: ReadonlySet<string>) => [1e-3, 1e-5, 1e-5].map((d, i) =>
-    miss(at.map((v, j) => v + (i === j ? d : 0)) as Row, wet).map((v, j) => (v - r[j]) / d) as Row);
+  const size = (r: number[]) => Math.hypot(...r) / main.tons;
+  const slopes = (at: number[], r: number[], wet: ReadonlySet<string>, open: number) => {
+    const cols = at.map((_, i) => {
+      const d = i ? 1e-5 : 1e-3;
+      return miss(at.map((v, j) => v + (i === j ? d : 0)), wet, open).map((v, j) => (v - r[j]) / d);
+    });
+    return r.map((_, i) => cols.map(col => col[i]));
+  };
+  /** Steeper than about 17 degrees along or 31 across, the parts that were left out decide. */
+  const within = (at: number[]) => Math.abs(at[1]) < .3 && at.slice(2).every(v => Math.abs(v) < .6);
+  const find = (from: number[], wet: ReadonlySet<string>, open: number): number[] | null => {
+    let at = from;
+    let r = miss(at, wet, open);
+    for (let n = 0; n < 60 && size(r) > 1e-8; n++) {
+      const step = solve(slopes(at, r, wet, open), r.map(v => -v));
+      if (!step) return null;
+      let k = 1, next = at, rn = r;
+      for (; k > 1e-4; k /= 2) {
+        next = at.map((v, i) => v + k * step.x[i]);
+        if (Math.abs(next[1]) > .9) continue;
+        rn = miss(next, wet, open);
+        if (size(rn) < size(r)) break;
+      }
+      if (k <= 1e-4) break;
+      at = next;
+      r = rn;
+    }
+    if (!(size(r) < 1e-5) || !within(at)) return null;
+    // Steady only if a small push any way is pushed back.
+    return solve(slopes(at, r, wet, open), r)?.steady ? at : null;
+  };
 
   return {
-    tons: dry.v * basis.water / 2000,
+    tons: main.tons,
     settle(wet) {
-      let at: Row = [0, 0, 0];
-      let r = miss(at, wet);
-      for (let n = 0; n < 60 && size(r) > 1e-8; n++) {
-        const [p, q, w] = slopes(at, r, wet);
-        const d = det(p, q, w);
-        if (!Number.isFinite(d) || Math.abs(d) < 1e-14) return null;
-        const neg = r.map(v => -v) as Row;
-        const step = [det(neg, q, w) / d, det(p, neg, w) / d, det(p, q, neg) / d];
-        let k = 1, next = at, rn = r;
-        for (; k > 1e-4; k /= 2) {
-          next = at.map((v, i) => v + k * step[i]) as Row;
-          rn = miss(next, wet);
-          if (size(rn) < size(r)) break;
-        }
-        if (k <= 1e-4) break;
-        at = next;
-        r = rn;
-      }
-      // Steeper than about 17 degrees end to end or 31 across, the parts that were left out decide.
-      if (!(size(r) < 1e-5) || Math.abs(at[1]) > .3 || Math.abs(at[2]) > .6) return null;
-      // Steady only if a small lean either way pushes back. At constant lift, remove a.
-      const [p, q, w] = slopes(at, r, wet);
-      const m11 = q[1] - p[1] * q[0] / p[0], m12 = w[1] - p[1] * w[0] / p[0];
-      const m21 = q[2] - p[2] * q[0] / p[0], m22 = w[2] - p[2] * w[0] / p[0];
-      if (!(p[0] > 1e-6 && m11 > 0 && m22 > 0 && m11 * m22 - m12 * m21 > 0)) return null;
-      return { a: at[0], b: at[1], c: at[2] };
+      const start = [-about[1], 0, 0, ...(side ? [0] : [])];
+      // Let the water in a little at a time, so the answer is one the structure can sink into.
+      let at: number[] | null = start;
+      const steps = wet.size ? 12 : 1;
+      for (let n = 1; n <= steps && at; n++) at = find(at, wet, n / steps);
+      if (!at) return null;
+      const [p, q] = planes(at);
+      if (!side || !hinged) return { main: p };
+      const t = side.push(q, about, wet, 1);
+      // The second pin carries the moment along x, over the distance between the pins.
+      const far = t.long / ((hinged.pins[1][0] - about[0]) * Math.sqrt(1 - at[1] ** 2));
+      return { main: p, side: q, hinges: [t.lift - far, far] };
     },
   };
 }

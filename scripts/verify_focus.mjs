@@ -54,7 +54,7 @@ assert.equal(fs.readFileSync("public/data/pier/drawings/steel-ferry-barge.pdf").
 
 // Floating: dry matches the drawing, and flooding lowers the flooded corner most.
 const freeboards = (...wet) => {
-  const p = f.floatPlane(new Set(wet));
+  const p = f.floatRest(new Set(wet), false)?.main;
   return p && f.bargeStructure.corners.map(c => e.aboveWater(p, c.at));
 };
 assert.deepEqual(freeboards(), [4, 5, 4, 5]);
@@ -67,10 +67,24 @@ assert.equal(lowest(freeboards(6)), 3);
 // Mirror images across the centerline, and no lean when a middle pair floods.
 const [p1, s1, p2, s2] = freeboards(4), [q1, r1, q2, r2] = freeboards(1);
 [[p1, q2], [s1, r2], [p2, q1], [s2, r1]].forEach(([u, w]) => near(u, w, .02));
-const pair = f.floatPlane(new Set([2, 5]));
+const pair = f.floatRest(new Set([2, 5]), false).main;
 near(pair.c, 0, 1e-4);
 assert.ok(pair.a > 1);
 // No balance exists with an end pair or everything open.
-assert.equal(f.floatPlane(new Set([1, 4])), null);
-assert.equal(f.floatPlane(new Set([1, 2, 3, 4, 5, 6])), null);
+assert.equal(f.floatRest(new Set([1, 4]), false), null);
+assert.equal(f.floatRest(new Set([1, 2, 3, 4, 5, 6]), false), null);
+// The side barge: idle when dry, and it holds up the shore-end pier-side corner most.
+const idle = f.floatRest(new Set());
+idle.hinges.forEach(t => near(t, 0, 1e-6));
+f.sideStructure.corners.forEach(c => near(e.aboveWater(idle.side, c.at), 3, 1e-6));
+const helped = id => {
+  const { main } = f.floatRest(new Set([id]));
+  return f.bargeStructure.corners.map(c => e.aboveWater(main, c.at));
+};
+assert.ok(helped(1)[0] > freeboards(1)[0] + 2);
+assert.ok(f.floatRest(new Set([1])).hinges.every(t => t > 5));
+// Some pairs float only with its help. It can't save both shore-end containers.
+assert.equal(f.floatRest(new Set([1, 3]), false), null);
+assert.ok(f.floatRest(new Set([1, 3])));
+assert.equal(f.floatRest(new Set([1, 4])), null);
 console.log("Close-up checks passed");

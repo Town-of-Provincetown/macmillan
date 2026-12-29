@@ -6,8 +6,8 @@ import {
   findings2016, grossVolume, measure, piles, pointOnFace,
   type ContainerId, type FaceId, type Mark, type Vec3,
 } from "./bargeShape";
-import { LEVEL, aboveWater, type Plane } from "../structure/buoyancy";
-import { bargeStructure, floatPlane } from "./bargeFloat";
+import { LEVEL, aboveWater, type Plane, type Rest } from "../structure/buoyancy";
+import { bargeStructure, floatRest, sideStructure } from "./bargeFloat";
 import type { FocusHandle } from "./index";
 import "./focus.css";
 
@@ -86,20 +86,28 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   /** Where the barge floats now, where it is heading, and whether it can float at all. */
   let plane: Plane = LEVEL;
   let goal: Plane = LEVEL;
+  let sidePlane: Plane = LEVEL;
+  let sideGoal: Plane = LEVEL;
+  /** Is the side barge hinged on and helping? */
+  let joined = true;
+  let rest: Rest | null = null;
+  let unaided: Rest | null = null;
   let sinks = false;
   let settleT = 1;
   let settleFrom: Plane = LEVEL;
+  let sideFrom: Plane = LEVEL;
   let marks: Mark[] = [];
   let fromLink = false;
 
   /** Marks live in this browser and after the #, which is never sent to a server. */
   function load() {
-    fromLink = /^#(marks|wet)=/.test(location.hash);
+    fromLink = /^#(marks|wet|side)=/.test(location.hash);
     let text = location.hash.slice(1);
     if (!fromLink) try { text = localStorage.getItem(STORE) ?? ""; } catch { /* Private window */ }
     const params = new URLSearchParams(text);
     marks = decodeMarks(params.get("marks") ?? "");
     flooded.clear();
+    joined = params.get("side") !== "0";
     for (const id of (params.get("wet") ?? "").split("")) {
       const c = container(Number(id));
       if (c) flooded.add(c.id);
@@ -116,6 +124,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   const hash = () => [
     marks.length ? "marks=" + encodeMarks(marks) : "",
     flooded.size ? "wet=" + [...flooded].sort().join("") : "",
+    joined ? "" : "side=0",
   ].filter(Boolean).join("&");
   /** Leaves out settings that belong to this window, such as WoodBlock's frame options. */
   function shareUrl() {
@@ -166,6 +175,16 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
       return on;
     } });
   }
+  const help = label("fv-load", "", () => model.side.localToWorld(V([8, 5.5, -16])),
+    () => !!rest?.hinges && flooded.size > 0 && whole() && pull < .02 && show.surroundings);
+  fixed.push({ ...help, visible: () => {
+    const on = help.visible();
+    if (on) {
+      const t = rest!.hinges![0] + rest!.hinges![1];
+      help.el.textContent = `${innerW < 700 ? "" : t < 0 ? "Side barge pulls down " : "Side barge holds up "}${Math.abs(t).toFixed(0)} tons`;
+    }
+    return on;
+  } });
   const size = (text: string, a: Vec3, b: Vec3, dry = false) => {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(a), V(b)]),
       new THREE.LineBasicMaterial({ color: 0xfde68a, depthTest: false }));
@@ -262,9 +281,10 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     if (settleT < 1) {
       settleT = calm.matches ? 1 : Math.min(1, settleT + dt / 1.6);
       const k = settleT * settleT * (3 - 2 * settleT);
-      const mix = (key: keyof Plane) => settleFrom[key] + (goal[key] - settleFrom[key]) * k;
-      plane = { a: mix("a"), b: mix("b"), c: mix("c") };
-      model.settle(plane, flooded);
+      const mix = (from: Plane, to: Plane, key: keyof Plane) => from[key] + (to[key] - from[key]) * k;
+      plane = { a: mix(settleFrom, goal, "a"), b: mix(settleFrom, goal, "b"), c: mix(settleFrom, goal, "c") };
+      sidePlane = { a: mix(sideFrom, sideGoal, "a"), b: mix(sideFrom, sideGoal, "b"), c: mix(sideFrom, sideGoal, "c") };
+      model.settle(plane, sidePlane, flooded);
       draw();
     }
     moveByKeys(dt);
@@ -280,12 +300,15 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
 
   /** Work out where the barge will float, and ease it there. */
   function refloat() {
-    const next = floatPlane(flooded);
-    sinks = next === null;
+    unaided = floatRest(flooded, false);
+    rest = joined ? floatRest(flooded) : unaided;
+    sinks = rest === null;
     settleFrom = plane;
-    goal = next ?? LEVEL;
+    sideFrom = sidePlane;
+    goal = rest?.main ?? LEVEL;
+    sideGoal = rest?.side ?? LEVEL;
     settleT = 0;
-    model.settle(plane, flooded);
+    model.settle(plane, sidePlane, flooded);
     draw();
   }
 
@@ -359,6 +382,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     }
     model.trim.visible = !alone && pull < .02;
     model.surroundings.visible = show.surroundings && !alone && pull < .02;
+    model.side.visible = joined;
     model.sea.visible = show.sea && !alone;
     for (const l of dryLines) l.visible = flooded.size === 0;
     sizes.visible = show.sizes && !alone && pull < .02;
@@ -400,7 +424,8 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     if (!flooded.size) return "";
     const list = [...flooded].sort();
     const title = `<h3>Floating with ${list.join(" and ")} flooded</h3>`;
-    if (sinks) return `${title}<p class="fv-alarm">The calculation finds no level where the barge can float. It would sink at one end or roll over. The model stays level here.</p>`;
+    const button = `<button type="button" data-act="side" aria-pressed="${joined}">${joined ? "Take the side barge away" : "Put the side barge back"}</button>`;
+    if (sinks) return `${title}<p class="fv-alarm">The calculation finds no level where the barge can float${joined ? ", even with the side barge helping" : " without the side barge"}. It would sink at one end or roll over. The model stays level here.</p>${button}`;
     const lean = Math.atan(goal.c) * 180 / Math.PI, tip = Math.atan(goal.b) * 180 / Math.PI;
     const way = [
       Math.abs(lean) >= .1 ? `${Math.abs(lean).toFixed(0)}° toward the ${lean > 0 ? "ferry" : "pier"} side` : "",
@@ -413,7 +438,21 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
         return `<tr class="${y < .5 ? "low" : ""}"><th>${c.name}</th><td>${feetInches(c.at[1])}</td><td>${feetInches(y)}</td></tr>`;
       }).join("")}</table>
       ${near.length ? `<p class="fv-alarm">Water is within a foot of the hatch on container ${near.map(o => o.compartment).join(" and ")}, or over it. If that hatch leaks, more floods.</p>` : ""}
+      ${sideReport()}${button}
       <p class="fv-note">An estimate, good to a foot or two at the corners. It assumes an open hole, tight walls between containers, and a barge free to move on its piles. Measure the real corners and compare: a big difference can mean another container is taking water.</p>`;
+  }
+  /** What the side barge does for the main one. */
+  function sideReport() {
+    if (!rest?.side || !rest.hinges) return "";
+    const lift = rest.hinges[0] + rest.hinges[1];
+    const [pier, hinge] = sideStructure.corners.map(c => aboveWater(rest!.side!, c.at));
+    const low = bargeStructure.corners.map(c => ({ ...c, y: aboveWater(goal, c.at) })).sort((a, b) => a.y - b.y)[0];
+    return `<h3>Side barge</h3><p>${Math.abs(lift) < 1 ? "It carries almost none of the main barge's weight here."
+      : lift > 0 ? `It holds up about <b>${lift.toFixed(0)} tons</b> of the main barge: ${rest.hinges[0].toFixed(0)} at the hinge near the shore end and ${rest.hinges[1].toFixed(0)} at the other.`
+      : `The main barge lifts its hinged end, with about <b>${(-lift).toFixed(0)} tons</b> of pull.`}
+      Its deck is ${height(hinge)} at the hinges and ${height(pier)} at the pier end.</p>
+      <p>${unaided ? `Without it, the lowest corner (${low.name.toLowerCase()}) would be ${height(aboveWater(unaided.main, low.at))}, not ${height(low.y)}.`
+        : "<b>Without it, the calculation finds no level where the main barge can float.</b>"}</p>`;
   }
   const footer = `<p class="fv-note"><a href="${DRAWINGS}" target="_blank" rel="noopener">Drawings (PDF)</a> · 2003 as-built sheet 35 and 2016 inspection</p>`;
   function homePanel() {
@@ -517,6 +556,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     if (act === "container") { active = -1; render(); }
     if (act === "alone") { alone = !alone; apply(); render(); look("corner"); }
     if (act === "flood" && selected) { flooded.has(selected) ? flooded.delete(selected) : flooded.add(selected); if (flooded.has(selected)) show.deck = false; save(); refloat(); apply(); render(); }
+    if (act === "side") { joined = !joined; save(); refloat(); apply(); render(); }
     if (act === "place") { placing = !placing; apply(); }
     if (act === "copy") void copy(b);
     if (act === "zoom") zoomTo(marks[active]);

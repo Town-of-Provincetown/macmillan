@@ -4,6 +4,7 @@ import {
   type Container, type ContainerId, type FaceId,
 } from "./bargeShape";
 import { waterAt, type Plane } from "../structure/buoyancy";
+import { PINS } from "./bargeFloat";
 
 export interface ContainerModel {
   spec: Container;
@@ -19,7 +20,9 @@ export interface BargeModel {
   /** Everything that moves when the barge settles. */
   hull: THREE.Group;
   /** Float the barge on this water plane and refill the flooded containers to match. */
-  settle(plane: Plane, wet: ReadonlySet<ContainerId>): void;
+  settle(plane: Plane, side: Plane, wet: ReadonlySet<ContainerId>): void;
+  /** The side barge, with its ramp and stairs. */
+  side: THREE.Group;
   containers: Map<ContainerId, ContainerModel>;
   /** Fender and cleats run across containers, so they hide when the barge comes apart. */
   trim: THREE.Group;
@@ -197,7 +200,7 @@ function truss(x: number, half: number, a: [number, number], b: [number, number]
   return g;
 }
 
-/** Guides ride with the barge. Piles and pier stay put. Gangways and the access float hinge. */
+/** Guides ride with the barge. Piles and pier stay put. Gangways hinge. The side barge floats on its own. */
 function buildSurroundings(mats: Record<string, THREE.Material>) {
   const g = new THREE.Group();
   const guides = new THREE.Group();
@@ -221,7 +224,7 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
       box(1.4, .7, .35, [p.x, y, p.z + 1.35], mats.pad),
     );
   }
-  // 40 x 16 access float, 3 ft freeboard, hinged to the shore end.
+  // 40 x 16 access float, 3 ft freeboard, hinged to the main barge at the shore end.
   const s = new THREE.Shape([
     [1, 3], [41, 3], [41, -.6], [37, -3.1], [5, -3.1], [1, -.6],
   ].map(([a, b]) => new THREE.Vector2(a, b)));
@@ -235,17 +238,17 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
     box(4, .5, 2, [7, 3.4, -2.4], mats.alu), box(4, 1, 1.8, [7, 3.6, -.4], mats.alu), ramp,
   );
   const hinges = [
-    hinge(access, [8, 0, -41], [8, 0, -1]),
     hinge(truss(20.3, 3, [-48.7, 17.6], [10.4, 4.7], 4, mats.alu), [20.3, 17.6, -48.7], [20.3, 4.7, 10.4]),
     hinge(truss(35, 3.2, [-48.7, 16.6], [4.4, 4.5], 3.4, mats.alu), [35, 16.6, -48.7], [35, 4.5, 4.4]),
   ];
   for (const h of hinges) g.add(h.group);
+  g.add(access);
   // Edge of the pier, from the plan.
   g.add(
     box(62, 2.5, 12, [10.7, 15.3, -54.8], mats.pier),
     box(58, 2.5, 55, [70.7, 15.3, -33.4], mats.pier),
   );
-  return { group: g, guides, hinges };
+  return { group: g, guides, hinges, access };
 }
 
 function buildTrim(mats: Record<string, THREE.Material>): THREE.Group {
@@ -309,7 +312,7 @@ export function buildBarge(): BargeModel {
     hull.add(group);
   }
   const trim = buildTrim(mats);
-  const { group: surroundings, guides, hinges } = buildSurroundings(mats);
+  const { group: surroundings, guides, hinges, access } = buildSurroundings(mats);
   trim.add(guides);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(900, 48),
     std(0x2f7fa8, { transparent: true, opacity: .28, depthWrite: false }));
@@ -319,14 +322,21 @@ export function buildBarge(): BargeModel {
   hull.add(trim);
   root.add(hull, surroundings, sea);
 
-  function settle(plane: Plane, wet: ReadonlySet<ContainerId>) {
-    const up = new THREE.Vector3(-plane.b, 1, -plane.c).normalize();
-    hull.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+  const tilt = (g: THREE.Group, p: Plane) =>
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(-p.b, 1, -p.c).normalize(), new THREE.Vector3(0, 1, 0));
+  const pin = new THREE.Vector3(...PINS[0]).lerp(new THREE.Vector3(...PINS[1]), .5);
+
+  function settle(plane: Plane, side: Plane, wet: ReadonlySet<ContainerId>) {
+    tilt(hull, plane);
     // Turn about the middle, then bring the water plane to the sea surface.
     const mid = new THREE.Vector3(LENGTH / 2, waterAt(plane, LENGTH / 2, BEAM / 2), BEAM / 2);
     const turned = mid.clone().applyQuaternion(hull.quaternion);
     hull.position.set(mid.x - turned.x, -turned.y, mid.z - turned.z);
     hull.updateMatrixWorld(true);
+    // The side barge has its own lean, and stays joined at the pins.
+    tilt(access, side);
+    access.position.copy(hull.localToWorld(pin.clone())).sub(pin.clone().applyQuaternion(access.quaternion));
+    access.updateMatrixWorld(true);
     for (const { group, from, foot } of hinges) {
       const rest = hull.localToWorld(new THREE.Vector3(...foot));
       const angle = (y: number, z: number) => Math.atan2(y - from[1], z - from[2]);
@@ -343,5 +353,5 @@ export function buildBarge(): BargeModel {
       m.water.geometry = geo;
     }
   }
-  return { root, hull, settle, containers: models, trim, surroundings, sea };
+  return { root, hull, side: access, settle, containers: models, trim, surroundings, sea };
 }

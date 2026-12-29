@@ -21,9 +21,12 @@ Capacity is the gross volume up to the deck. Frames and ballast are not subtract
 **Floating.** **Show flooded** opens a container to the sea and works out how the barge settles and leans, with the [buoyancy engine](structures.md). The barge's weight, about 315 tons, comes from the level dry freeboard on sheet 35 and the scaled hull shape. A flooded container has water inside at the same level as outside.
 
 - Assumed: water fills 95% of a flooded container, the center of gravity is at the dry waterline, and the walls between containers are tight.
-- Left out: friction or jamming at the pile guides, the pull of the access float, changes in gangway load, tide and waves.
+- **Side barge.** The 40' × 16' float hinged at the shore end carries part of the load through its two hinges. It is modeled as its own floating structure, free to fold about the hinge line. The panel gives the load at each hinge, and a button takes the side barge away to compare.
+- With container 1 flooded it holds up 10 to 14 tons and raises the lowest deck corner by about 2 feet. Some pairs, such as 1 and 3, float only with its help. Those results depend on the assumptions, so read them as "close to the limit".
+- Scaled or assumed for the side barge: 3.1' draft, raked ends, hinge height and position, one dry compartment. Its hinges are taken as strong enough.
+- Left out: friction or jamming at the pile guides, changes in gangway load, tide and waves.
 - Changing the hull depth to 7', or those assumptions, moves the lowest corner by up to about 1.5'. Treat the corners as good to a foot or two.
-- With an end pair, two neighbors on one side, or more flooded, no level balance exists and the view says so.
+- When no balance exists, such as with both shore-end containers flooded, the view says so.
 
 **Keys.** W A S D or the arrow keys move along the water, Q and E move down and up, and Shift is faster. The mouse orbits and zooms.
 

@@ -1,6 +1,6 @@
 /** The Steel Ferry Barge in the common structure format, and how it floats. */
-import { floater, type Plane } from "../structure/buoyancy";
-import { between, type Structure } from "../structure/model";
+import { floater, type Rest } from "../structure/buoyancy";
+import { between, type Point, type Structure } from "../structure/model";
 import { BEAM, BILGE, LENGTH, RAKE_RUN, containers, deckY, hullY, type ContainerId } from "./bargeShape";
 
 const lines = (from: number, to: number, at: number[]) =>
@@ -39,6 +39,32 @@ export const bargeStructure: Structure = {
   floating: { gravityY: 0, water: 64 },
 };
 
-const barge = floater(bargeStructure);
-export const dryWeight = barge.tons;
-export const floatPlane = (wet: ReadonlySet<ContainerId>): Plane | null => barge.settle(new Set([...wet].map(String)));
+/**
+ * The 40 x 16 side barge (sheet 35 calls it a float), hinged to the main barge at the shore end.
+ * Written: 40 x 16 plan, 1 ft gap, 3 ft freeboard. Scaled from elevation B-B: bottom and raked ends.
+ */
+export const SIDE = { x0: 0, x1: 16, z0: -41, z1: -1, deck: 3, bottom: -3.1, rakeRun: 4, rakeRise: 2.5 };
+const sideBottom = (_: number, z: number) =>
+  SIDE.bottom + SIDE.rakeRise * Math.max(0, 1 - Math.min(z - SIDE.z0, SIDE.z1 - z) / SIDE.rakeRun);
+/** Scaled from the sheet 35 plan and elevation B-B. */
+export const PINS: [Point, Point] = [[1.2, 2, -.5], [14.5, 2, -.5]];
+
+export const sideStructure: Structure = {
+  id: "ferryBargeSide",
+  name: "Side barge",
+  frame: bargeStructure.frame,
+  sources: ["TP-090 sheet 35, as-built, October 2003"],
+  assumptions: ["Hull 6.1 ft deep, scaled from elevation B-B", "Dry inside", "Center of gravity at the dry waterline"],
+  compartments: [{ id: "side", name: "Side barge", fill: .95, solids: [
+    between([SIDE.x0, SIDE.x1], [SIDE.z0, SIDE.z0 + SIDE.rakeRun, SIDE.z1 - SIDE.rakeRun, SIDE.z1], sideBottom, () => SIDE.deck)] }],
+  openings: [],
+  corners: [["Pier end", SIDE.z0], ["Hinge end", SIDE.z1]].map(([name, z]) => ({ name: name as string, at: [8, SIDE.deck, z as number] })),
+  floating: { gravityY: 0, water: 64 },
+};
+
+const alone = floater(bargeStructure);
+const joined = floater(bargeStructure, { structure: sideStructure, pins: PINS });
+export const dryWeight = alone.tons;
+/** With the side barge holding on, or without it. */
+export const floatRest = (wet: ReadonlySet<ContainerId>, withSide = true): Rest | null =>
+  (withSide ? joined : alone).settle(new Set([...wet].map(String)));

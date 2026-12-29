@@ -31,13 +31,13 @@ near(s.below(solid, { a: -9, b: 0, c: 0 })[0], 0);
 // Weight is the weight of the water pushed aside.
 const three = s.floater(box({ long: 60, wide: 20, y0: -3, y1: 5, cells: 3 }));
 near(three.tons, 60 * 20 * 3 * 64 / 2000);
-assert.deepEqual(three.settle(new Set()), { a: 0, b: 0, c: 0 });
+assert.deepEqual(three.settle(new Set()).main, { a: 0, b: 0, c: 0 });
 // Middle cell open: the other two carry everything, so the draft grows from 3 ft to 4.5 ft, level.
-const middle = three.settle(new Set(["1"]));
+const middle = three.settle(new Set(["1"])).main;
 near(middle.a, 1.5, 1e-5); near(middle.b, 0, 1e-6); near(middle.c, 0, 1e-6);
 // End cell open: it trims toward that end, by the same amount from either end.
 const four = s.floater(box({ long: 80, wide: 20, y0: -2, y1: 6, cells: 8 }));
-const [shore, sea] = ["0", "7"].map(id => four.settle(new Set([id])));
+const [shore, sea] = ["0", "7"].map(id => four.settle(new Set([id])).main);
 assert.ok(shore.b < 0 && sea.b > 0);
 near(shore.b, -sea.b, 1e-6); near(s.waterAt(shore, 0, 0), s.waterAt(sea, 80, 0), 1e-4);
 // Worked by hand: 70 ft of hull carries 160 ft2 of side area. Draft over it is 160/70 at its
@@ -58,4 +58,26 @@ assert.equal(s.floater(box({ long: 40, wide: 6, y0: -4, y1: 6, gravityY: 3 })).s
 assert.ok(s.floater(box({ long: 40, wide: 24, y0: -4, y1: 6, gravityY: 3 })).settle(new Set()));
 // A structure that stands on the ground has no floating basis.
 assert.throws(() => s.floater({ ...box({ long: 1, wide: 1, y0: 0, y1: 1 }), floating: undefined }), /does not float/);
+// Two boxes hinged along one edge. The near one takes on weight, and the far one helps carry it.
+{
+  const far = { ...box({ long: 40, wide: 20, y0: -3, y1: 5 }), id: "far", name: "Far" };
+  far.compartments = [{ id: "far", name: "Far", fill: 1, solids: [s.between([0, 40], [-20, 0], () => -3, () => 5)] }];
+  const near2 = box({ long: 40, wide: 40, y0: -3, y1: 9, cells: 4 });
+  const pins = [[5, 0, 0], [35, 0, 0]];
+  const pair = s.floater(near2, { structure: far, pins });
+  const still = pair.settle(new Set());
+  still.hinges.forEach(t => near(t, 0, 1e-6));
+  // 5% of an inner pair of cells floods, so the two pins share the load evenly.
+  near2.compartments.forEach(c => { c.fill = .05; });
+  const wet = pair.settle(new Set(["1", "2"]));
+  const load = wet.hinges[0] + wet.hinges[1];
+  assert.ok(load > 0); near(wet.hinges[0], wet.hinges[1], 1e-4); near(wet.main.b, 0, 1e-6);
+  // The pins stay together, and the lone box's edge sinks by four times load over area.
+  for (const p of pins) near(s.aboveWater(wet.main, p), s.aboveWater(wet.side, p), 1e-9);
+  near(-s.aboveWater(wet.side, pins[0]), 4 * load / (40 * 20 * .032), .02);
+  near(s.aboveWater(wet.side, [20, 0, -20]), 2 * load / (40 * 20 * .032), .02);
+  // Alone, the near box sits lower at that edge.
+  const lone = s.floater(near2).settle(new Set(["1", "2"])).main;
+  assert.ok(s.aboveWater(lone, pins[0]) < s.aboveWater(wet.main, pins[0]));
+}
 console.log("Structure and buoyancy checks passed");

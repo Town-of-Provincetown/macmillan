@@ -30,8 +30,9 @@
 .focus-view .fv-mark, .focus-view .fv-mark:hover { background:#dc2626; border-radius:50% 50% 50% 6px }
 .focus-view .fv-mark.on { box-shadow:0 0 0 4px #fde68a }
 .fv-placing .fv-num, .fv-placing .fv-mark { pointer-events:none !important; opacity:.45 }
-.fv-tag, .fv-size, .fv-found { padding:1px 7px; border-radius:5px; font-size:13px; background:#07111ecc }
+.fv-tag, .fv-size, .fv-found, .fv-load { padding:1px 7px; border-radius:5px; font-size:13px; background:#07111ecc }
 .fv-size { color:#fde68a; font-weight:600 }
+.fv-load { color:#86efac; font-weight:600 }
 .fv-found { background:#c2410c; color:#fff; font-weight:700; border-radius:11px; min-width:22px; box-sizing:border-box; text-align:center }
 .fv-head {
   position:absolute; left:12px; top:12px; display:flex; align-items:center; gap:12px; padding:8px;
