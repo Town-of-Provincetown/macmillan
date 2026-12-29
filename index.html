@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MacMillan Pier — 3D Digital Twin | Provincetown, MA</title>
+<title>Digital Twin | Provincetown, MA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230284c7'/><text x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='14' fill='white'>PT</text></svg>">
 <script>
-// MacMillan opens inside WoodBlock. #/macmillan/asset/<id> there is ?asset=<id>
-// here, and #/macmillan/focus/<id> is ?focus=<id>.
+// Digital Twin opens inside WoodBlock. #/digital-twin/asset/<id> there is
+// ?asset=<id> here, and #/digital-twin/focus/<id> is ?focus=<id>.
 (() => {
   const query = new URLSearchParams(location.search)
   const sections = ['asset', 'focus']
@@ -24,7 +24,7 @@
     if ([...query].length === (path === 'home' ? 0 : 1) && !location.hash && top === window &&
         navigator.onLine && !navigator.serviceWorker?.controller &&
         location.hostname === 'town-of-provincetown.github.io' && location.pathname === '/macmillan/') {
-      location.replace('/woodblock/#/macmillan' + (path === 'home' ? '' : '/' + path))
+      location.replace('/woodblock/#/digital-twin' + (path === 'home' ? '' : '/' + path))
     }
     return
   }
@@ -41,13 +41,13 @@
   // The frame address holds only the ID, so read the section from WoodBlock.
   // This opens the right screen at once instead of loading the pier first.
   try {
-    const path = parent.location.hash.replace(/^#\/macmillan\//, '')
+    const path = parent.location.hash.replace(/^#\/digital-twin\//, '')
     if (path.includes('/') && valid(path)) show(path)
   } catch { /* WoodBlock names the path again after the page is ready. */ }
   const kit = document.createElement('script')
   kit.src = '/design-system/kit/v1/tool.js'
   kit.onload = () => window.woodblockKit?.connect({
-    id: 'macmillan',
+    id: 'digital-twin',
     route,
     go(path) {
       if (!valid(path)) return false
@@ -79,7 +79,7 @@
   <div class="brand">
     <div class="brand-badge">PT</div>
     <div>
-      <h1>Provincetown &amp; MacMillan Pier</h1>
+      <h1>Digital Twin</h1>
       <div class="sub"><span id="session-state">Simulation</span> · Cape Cod, MA</div>
     </div>
   </div>

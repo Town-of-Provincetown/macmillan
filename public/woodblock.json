@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "id": "macmillan",
-  "name": "MacMillan Pier",
-  "description": "Explore MacMillan Pier, its equipment and the harbor in 3D",
+  "id": "digital-twin",
+  "name": "Digital Twin",
+  "description": "Explore MacMillan Pier, town buildings and the harbor in 3D",
   "entry": "./",
   "sections": [
     {
       "id": "home",
-      "name": "Pier in 3D",
+      "name": "3D view",
       "description": "Pier structure, equipment, tides, storm surge and town buildings in one 3D view",
-      "keywords": ["digital twin", "pier", "3D", "flood", "storm surge", "piles", "floats", "utilities"],
+      "keywords": ["MacMillan Pier", "structures", "buildings", "3D", "flood", "storm surge", "piles", "floats", "utilities"],
       "template": "full"
     }
   ]
