@@ -1,6 +1,5 @@
-"""Exercise the integrated public demo in a clean browser with no relay."""
+"""Exercise the integrated public demo in a clean browser on a slow connection."""
 import argparse
-import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -34,17 +33,7 @@ with sync_playwright() as p:
     })""")
     page.on("console",lambda msg: print(msg.text,flush=True) if msg.text.startswith("Startup") else None)
     page.goto(args.url + "?mode=desktop", wait_until="commit")
-    page.click("#load-town")
     page.wait_for_function("!!window.__PTOWN_APP__")
-    assert page.evaluate("typeof window.__PIER_BENCH__ === 'undefined'"), "Benchmark must be opt-in"
-    page.goto(args.url+"?benchmark=1&mode=desktop",wait_until="commit")
-    page.wait_for_function("() => window.__PIER_BENCH__?.probe() || document.querySelector('.meeting-error')")
-    page.wait_for_function("window.__PTOWN_APP__ || document.querySelector('.meeting-error')", polling=300)
-    assert page.evaluate("!!window.__PTOWN_APP__"), "3D unavailable"
-    metrics = page.evaluate("__PIER_BENCH__.report()")
-    print("Startup",metrics["marks"],metrics["gpu"],flush=True)
-    (args.output/"startup.json").write_text(json.dumps(metrics,indent=2))
-    assert not any("/data/replay/" in row[0] for row in metrics["requests"])
     page.screenshot(path=args.output/"pier.jpg",quality=75)
     result = page.evaluate("""async () => {
       const app = __PTOWN_APP__;
@@ -66,11 +55,6 @@ with sync_playwright() as p:
         scores.push([sc.baselineFloodedBuildings,sc.floodedBuildings,
                      sc.baselineExposedValUsd,sc.exposedValUsd]);
       }
-      const alerts = app.infraAlerts;
-      if (alerts.getFeedStatus().isLive) throw Error("Expected local simulation");
-      alerts.triggerScenario('ice_machine_fault');
-      if (!alerts.getSummary().alarmCount) throw Error("Simulated alarm missing");
-      alerts.triggerScenario('reset_all');
       return scores;
     }""")
     print("Ryder",result,flush=True)
@@ -82,9 +66,5 @@ with sync_playwright() as p:
       return document.querySelector('#explore-tools input[readonly]').value;
     }""")
     assert "?view=1." in link
-    page.goto(link+"&map=2d")
-    page.wait_for_function("document.querySelector('#map-results')?.textContent.includes('255')")
-    print("2D", page.locator("#map-results").text_content(),flush=True)
-    page.screenshot(path=args.output/"map.jpg",quality=75)
     assert not errors, errors
     browser.close()

@@ -116,7 +116,6 @@ export function createViewshedAndMassing(params: {
 
   const viewshedGroup = new THREE.Group();
   viewshedGroup.name = "viewshed-sightlines";
-  viewshedGroup.userData.noExport = true;
   sceneCtx.scene.add(viewshedGroup);
 
   const massingGroup = new THREE.Group();
@@ -248,7 +247,6 @@ export function createViewshedAndMassing(params: {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
       edgesMat
     );
-    edges.userData.noExport = true;
 
     root.add(mesh, parapet, edges);
     massingGroup.add(root);

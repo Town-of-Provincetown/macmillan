@@ -713,7 +713,6 @@ function buildNeighborhoodMesh(
   mesh.receiveShadow = true;
   const ud = mesh.userData as ClickableUserData;
   ud.inspKey = "townBuilding";
-  ud.noExport = true;
 
   const proxy = buildNeighborhoodProxyMesh(meta, buildings, mat);
 
@@ -870,7 +869,6 @@ function buildNeighborhoodProxyMesh(
   mesh.receiveShadow = true;
   mesh.layers.set(2);
   mesh.visible = false;
-  (mesh.userData as ClickableUserData).noExport = true;
 
   return { mesh, vertRanges, baseColors };
 }

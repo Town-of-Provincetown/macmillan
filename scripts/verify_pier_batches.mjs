@@ -44,7 +44,7 @@ installPierDetail(ctx, deck, supports, {
   furnitureMeshes: [...rails, ...stripes], rigidGroups: [fixed],
   progressiveEnabled: () => true,
 });
-const proxies = group => group.children.filter(m => m.userData.noExport);
+const proxies = group => group.children.filter(m => m.layers.isEnabled(2));
 const active = mesh => mesh.visible && camera.layers.test(mesh.layers);
 camera.position.set(0, 100, 120);
 camera.lookAt(0, 0, 120);

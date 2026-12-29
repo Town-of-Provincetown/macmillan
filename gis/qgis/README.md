@@ -12,7 +12,6 @@ This folder provides QGIS 3.x styles and schema conventions for editing **MacMil
 | `../../public/data/pier/infra_points.geojson` | Pier point assets (switchgear, panels, pedestals, valves, pump vaults, ice plant, cranes, enclosures) |
 | `../../public/data/pier/infra_lines.geojson` | Pier utility mains and feeders (water mains, sewer force main, electrical feeders) |
 | `infra_points.qml` | QGIS 3.x symbology, `name` labels, and `ValueMap` dropdown forms for `infra_points.geojson` |
-| `infra_points_live_status.qml` | QGIS 3.x live operational status symbology categorized by `live_status` for `/api/infra_points.geojson` |
 | `infra_lines.qml` | QGIS 3.x symbology, `name` labels, and `ValueMap` dropdown forms for `infra_lines.geojson` |
 
 ---
@@ -51,34 +50,12 @@ This folder provides QGIS 3.x styles and schema conventions for editing **MacMil
 
 ## 4. Previewing in the 3D Digital Twin & Verifying
 
-1. Open the **MacMillan Pier 3D Digital Twin** in your browser.
-2. Open the **Pier Infrastructure / Utilities** control panel and click **Load Infra GeoJSON**.
-3. Select your updated `infra_points.geojson` or `infra_lines.geojson` file to immediately preview the assets in 3D at their exact pier deck, under-deck, buried, or floating dock positions.
-4. Before committing changes to Git, run the schema & topology validator from the repository root:
+1. Save the changed file over `public/data/pier/infra_points.geojson` or `infra_lines.geojson`.
+2. Run `npm run dev` and open the address that it prints. The assets show at their deck, under-deck, buried or float positions.
+3. Before you commit, run the schema check from the repository root:
 
 ```bash
 python3 scripts/verify_infra.py
 ```
 
 The script verifies RFC 7946 geometry, unique `asset_id` values across both files, flat primitive properties, valid enum values, acyclic `upstream_id` links, Provincetown / MacMillan Pier geographic bounds, and QGIS `.qml` integrity.
-
----
-
-## 5. Live Status GeoJSON Feed & Auto-Refresh (Phase 4D)
-
-When the **MacMillan Pier Telemetry Relay** (`relay/server.mjs` or `relay/cloudflare/worker.mjs`) is running, QGIS can stream live operational telemetry directly onto the map without manually re-importing files:
-
-1. In QGIS, open **Layer → Data Source Manager… → Vector**.
-2. Set **Source Type** to **Protocol (HTTP(S), Cloud, etc.)** and set **Protocol Type** to **GeoJSON**.
-3. Enter your relay endpoint URLs (if `READ_AUTH_TOKEN` is configured, append `?token=<READ_AUTH_TOKEN>`):
-   - Points (Production Railway): `https://macmillan-production.up.railway.app/api/infra_points.geojson` *(or local `http://<relay-host>:8787/api/infra_points.geojson` / Cloudflare `https://<worker-subdomain>.workers.dev/api/infra_points.geojson`)*
-   - Lines (Production Railway): `https://macmillan-production.up.railway.app/api/infra_lines.geojson` *(or local `http://<relay-host>:8787/api/infra_lines.geojson` / Cloudflare `https://<worker-subdomain>.workers.dev/api/infra_lines.geojson`)*
-4. Click **Add** to mount both live layers above `macmillan_pier_reference.geojson`.
-5. Apply the live status symbology to the live points layer:
-   - Right-click **`infra_points`** (live protocol layer) → **Properties…** → **Symbology** → **Style** → **Load Style…** → select `gis/qgis/infra_points_live_status.qml` → **OK**.
-   - Points render color-coded by `live_status` (`alarm` red `#ef4444`, `comm_lost` orange-red `#ea580c`, `not_working` orange `#f97316`, `warning` amber `#f59e0b`, `good` green `#22c55e`, `unknown` slate `#64748b`) and expose flat telemetry attributes (`live_alarm_msg`, `live_last_seen`, `live_updated_at`, `live_acknowledged`, `live_acknowledged_by`, `live_manual_override`, `live_manual_note`, `live_metrics_summary`).
-   - Style the live lines layer with `gis/qgis/infra_lines.qml` (or inspect its `live_status` attribute in the Attribute Table / Identify Features panel).
-6. Enable automatic live polling in QGIS:
-   - Right-click each live GeoJSON layer → **Properties…** → **Rendering** → enable **Refresh layer at interval** and set **Interval** to **`15`** seconds (`15s`).
-   - QGIS will automatically re-fetch the live GeoJSON feeds and re-color assets as SCADA events, watchdog `comm_lost` transitions, and Harbormaster acknowledgements occur.
-

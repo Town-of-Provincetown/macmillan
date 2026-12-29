@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Phase 2 (#3) Step 2A: Provincetown Digital Twin Buildings, Parcels, Roads, Landmarks & Tree Canopy Pipeline.
+Phase 2 (#3) Step 2A: Provincetown Digital Twin Buildings, Parcels, Roads & Landmarks Pipeline.
 
 Fetches, caches (.cache/gis/vectors/, .cache/gis/osm/), validates, and processes:
   1. MassGIS Building Structures (TOWN_ID=242, ~3,300 footprints)
@@ -15,7 +15,6 @@ Outputs compact runtime assets aligned to the Canonical Town World Frame (EPSG:2
   - public/data/buildings/manifest.json, landmarks.json, search_index.json,
     and 5 neighborhood chunks (west_end.json, center.json, east_end.json, upland.json, seashore.json)
   - public/data/roads/roads.json
-  - public/data/canopy/trees.bin & manifest.json
 """
 
 from __future__ import annotations
@@ -27,8 +26,6 @@ import json
 import math
 import os
 import re
-import struct
-import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
@@ -37,11 +34,9 @@ from typing import Any
 
 try:
     import numpy as np
-    from PIL import Image, ImageDraw
     from pyproj import Transformer
     import rasterio
     import requests
-    from scipy.ndimage import binary_dilation, binary_erosion
     from shapely.geometry import LineString, MultiPolygon, Point, Polygon
     from shapely.ops import unary_union
     from shapely.prepared import prep
@@ -65,7 +60,6 @@ WORK_DIR = CACHE_DIR / "work"
 
 BLDG_OUT_DIR = ROOT_DIR / "public" / "data" / "buildings"
 ROADS_OUT_DIR = ROOT_DIR / "public" / "data" / "roads"
-CANOPY_OUT_DIR = ROOT_DIR / "public" / "data" / "canopy"
 
 E0 = 1013485.78
 N0 = 2846356.57
@@ -1277,316 +1271,9 @@ def process_roads(
 # ---------------------------------------------------------------------------
 # Tree Canopy Generation (MassGIS 2023 Ortho Greenness + Landcover Masking)
 # ---------------------------------------------------------------------------
-def build_tree_canopy(
-    town_poly: Polygon | MultiPolygon,
-    landcover_osm: dict,
-    bldg_polys: list[Polygon],
-    road_mask_lines: list[tuple[LineString, float]],
-    elev_sampler: ElevationSampler,
-    tr_ll_to_2249: Transformer,
-    force_rebuild: bool = False,
-) -> dict:
-    print("[4/5] Sampling woodland & village shade tree canopy from MassGIS 2023 orthos...")
-    ortho_z16_tif = WORK_DIR / "ortho_z16_3857.tif"
-    if not ortho_z16_tif.exists():
-        raise FileNotFoundError(
-            f"Missing cached MassGIS ortho {ortho_z16_tif}. Run pipeline/build_terrain.py first!"
-        )
-
-    # 12.5-ft EPSG:2249 Town grid aligned 4:1 with core_fused_3ft_ftnavd88.tif (1921 rows x 2561 cols)
-    res_ft = CORE_RES_FT * 4.0  # 12.5 ft
-    nx = (elev_sampler.nx - 1) // 4 + 1  # 2561
-    nz = (elev_sampler.nz - 1) // 4 + 1  # 1921
-    dem_12ft = elev_sampler.core_arr[::4, ::4]
-
-    ortho_12ft_tif = WORK_DIR / "ortho_z16_town_12ft.tif"
-    if not ortho_12ft_tif.exists() or force_rebuild:
-        e_min = (E0 + CORE_X_MIN) - 0.5 * res_ft
-        e_max = (E0 + CORE_X_MAX) + 0.5 * res_ft
-        n_min = (N0 - CORE_Z_MAX) - 0.5 * res_ft
-        n_max = (N0 - CORE_Z_MIN) + 0.5 * res_ft
-        tmp = ortho_12ft_tif.with_suffix(".tmp.tif")
-        subprocess.check_call(
-            [
-                "gdalwarp",
-                "-q",
-                "-overwrite",
-                "-multi",
-                "-wo",
-                "NUM_THREADS=ALL_CPUS",
-                "-t_srs",
-                "EPSG:2249",
-                "-te",
-                f"{e_min:.4f}",
-                f"{n_min:.4f}",
-                f"{e_max:.4f}",
-                f"{n_max:.4f}",
-                "-ts",
-                str(nx),
-                str(nz),
-                "-r",
-                "bilinear",
-                "-co",
-                "COMPRESS=LZW",
-                "-co",
-                "TILED=YES",
-                str(ortho_z16_tif),
-                str(tmp),
-            ]
-        )
-        tmp.rename(ortho_12ft_tif)
-
-    with rasterio.open(ortho_12ft_tif) as osrc:
-        r = osrc.read(1).astype(np.int16)
-        g = osrc.read(2).astype(np.int16)
-        b = osrc.read(3).astype(np.int16)
-        a = osrc.read(4)
-
-    # 1. Rasterize Town administrative boundary mask (strictly excludes Truro!)
-    town_img = Image.new("L", (nx, nz), 0)
-    town_draw = ImageDraw.Draw(town_img)
-
-    def to_px(x: float, z: float) -> tuple[float, float]:
-        return (x - CORE_X_MIN) / res_ft, (z - CORE_Z_MIN) / res_ft
-
-    town_geoms = list(town_poly.geoms) if isinstance(town_poly, MultiPolygon) else [town_poly]
-    for poly in town_geoms:
-        pts = [to_px(x, z) for x, z in poly.exterior.coords]
-        if len(pts) >= 3:
-            town_draw.polygon(pts, fill=255)
-    town_mask = np.array(town_img, dtype=np.uint8) > 0
-
-    # 2. Rasterize exclusion masks: OSM beaches, wetlands, sand dunes + buildings + roads/runways + pier
-    excl_img = Image.new("L", (nx, nz), 0)
-    excl_draw = ImageDraw.Draw(excl_img)
-
-    nodes, ways, rels = parse_osm_elements(landcover_osm)
-    wood_img = Image.new("L", (nx, nz), 0)
-    wood_draw = ImageDraw.Draw(wood_img)
-
-    def draw_osm_poly(geom: Polygon | MultiPolygon | None, target_draw: ImageDraw.ImageDraw) -> None:
-        if geom is None or geom.is_empty:
-            return
-        plist = list(geom.geoms) if isinstance(geom, MultiPolygon) else [geom]
-        for p in plist:
-            pts = [to_px(x, z) for x, z in p.exterior.coords]
-            if len(pts) >= 3:
-                target_draw.polygon(pts, fill=255)
-
-    for wid, w in ways.items():
-        tags = w.get("tags", {})
-        nat = tags.get("natural")
-        if nat in ("beach", "wetland", "sand") or tags.get("landuse") == "industrial":
-            nds = w.get("nodes", [])
-            if len(nds) >= 3 and nds[0] == nds[-1]:
-                pts = [sp_to_town(*tr_ll_to_2249.transform(nodes[nid][1], nodes[nid][0])) for nid in nds if nid in nodes]
-                if len(pts) >= 3:
-                    excl_draw.polygon([to_px(x, z) for x, z in pts], fill=255)
-        elif nat in ("wood", "scrub"):
-            nds = w.get("nodes", [])
-            if len(nds) >= 3 and nds[0] == nds[-1]:
-                pts = [sp_to_town(*tr_ll_to_2249.transform(nodes[nid][1], nodes[nid][0])) for nid in nds if nid in nodes]
-                if len(pts) >= 3:
-                    wood_draw.polygon([to_px(x, z) for x, z in pts], fill=255)
-
-    for rel in rels:
-        tags = rel.get("tags", {})
-        nat = tags.get("natural")
-        if nat in ("beach", "wetland", "sand", "wood", "scrub"):
-            outer_rings = []
-            for m in rel.get("members", []):
-                if m.get("type") == "way" and m.get("role", "outer") in ("outer", ""):
-                    w = ways.get(m["ref"])
-                    if w:
-                        pts = [nodes[nid] for nid in w.get("nodes", []) if nid in nodes]
-                        if pts:
-                            outer_rings.append(pts)
-            geom = build_multipolygon_from_osm_rings(outer_rings, tr_ll_to_2249)
-            draw_osm_poly(geom, wood_draw if nat in ("wood", "scrub") else excl_draw)
-
-    # Rasterize all building footprints (+ 1 px outline buffer)
-    for bpoly in bldg_polys:
-        pts = [to_px(x, z) for x, z in bpoly.exterior.coords]
-        if len(pts) >= 3:
-            excl_draw.polygon(pts, fill=255, outline=255)
-
-    # Rasterize all roads, bike trails, and PVC Airport runway (+ safety buffer)
-    for ls, w_ft in road_mask_lines:
-        px_w = max(3, int(round((w_ft + 20.0) / res_ft)))
-        pts = [to_px(x, z) for x, z in ls.coords]
-        if len(pts) >= 2:
-            excl_draw.line(pts, fill=255, width=px_w, joint="curve")
-
-    excl_mask = np.array(excl_img, dtype=np.uint8) > 0
-    # Dilate exclusions by 1 pixel (~12.5 ft) so zero trees touch roofs, roads, beaches, or marshes
-    excl_mask = binary_dilation(excl_mask, iterations=1)
-    osm_wood_mask = np.array(wood_img, dtype=np.uint8) > 0
-
-    # Land mask: ground >= +6.0 ft NAVD88 and buffered 1 pixel inland from low coastal flats (< +5.5 ft)
-    land_ge6 = (dem_12ft >= 6.0) & (a > 220) & town_mask
-    dry_inland = binary_erosion(dem_12ft >= 5.2, iterations=1)
-    eligible = land_ge6 & dry_inland & (~excl_mask)
-
-    # 3. Ortho greenness & woodland score
-    gr = g - r
-    gb = g - b
-    lum = (r + g + b) / 3.0
-
-    # MassGIS Spring 2023 ortho signature for Pitch Pine, Cedar, and Woodland Canopy:
-    # Darker olive/green canopy (lum < 148) with positive G-R and strong G-B;
-    # exclude bright open sand (lum >= 152 or G-R < 0).
-    # In OSM mapped wood polygons (Beech Forest deciduous leaf-off pockets), allow slightly softer threshold (gr >= -1, lum < 152).
-    green_core = (gr >= 1) & (gb >= 6) & (lum < 146)
-    green_wood = osm_wood_mask & (gr >= -1) & (gb >= 5) & (lum < 154)
-    canopy_mask = eligible & (green_core | green_wood)
-
-    # Build vector spatial indexes for strict zero-overlap enforcement on sampled tree centers
-    bldg_tree = STRtree(bldg_polys) if bldg_polys else None
-    road_lines_only = [ls for ls, _ in road_mask_lines]
-    road_widths_only = [w for _, w in road_mask_lines]
-    road_tree = STRtree(road_lines_only) if road_lines_only else None
-
-    # Exclude OSM beach/wetland/sand polygons strictly in vector space too
-    rows_idx, cols_idx = np.nonzero(canopy_mask)
-    cand_count = len(rows_idx)
-    print(f"  Candidate 12.5-ft canopy cells: {cand_count:,}")
-
-    # Deterministic stratified sampling targeting ~7,500 trees (well inside 6,000..9,000)
-    rng = np.random.default_rng(20260242)
-    target_trees = 7800
-    # Weight score so stronger green pixels in woods & yards are prioritized cleanly
-    scores = (
-        2.0 * (gr[rows_idx, cols_idx] + 2.0)
-        + (gb[rows_idx, cols_idx] - 4.0)
-        + 0.18 * (150.0 - lum[rows_idx, cols_idx])
-        + np.where(osm_wood_mask[rows_idx, cols_idx], 4.0, 0.0)
-    )
-    probs = np.clip(scores, 0.5, 40.0)
-    probs /= probs.sum()
-
-    n_draw = min(cand_count, int(target_trees * 1.18))
-    chosen = rng.choice(cand_count, size=n_draw, replace=False, p=probs)
-
-    trees_x: list[int] = []
-    trees_y: list[int] = []
-    trees_z: list[int] = []
-    trees_h: list[int] = []
-    trees_sp: list[int] = []
-
-    raw_pts_xz: list[tuple[float, float]] = []
-    raw_meta: list[tuple[float, float]] = []
-
-    for c_idx in chosen:
-        rr = int(rows_idx[c_idx])
-        cc = int(cols_idx[c_idx])
-        jx = float(rng.uniform(-4.5, 4.5))
-        jz = float(rng.uniform(-4.5, 4.5))
-        tx = CORE_X_MIN + cc * res_ft + jx
-        tz = CORE_Z_MIN + rr * res_ft + jz
-
-        pt = Point(tx, tz)
-        if bldg_tree is not None:
-            hit_b = False
-            for bi in bldg_tree.query(pt.buffer(6.0)):
-                if bldg_polys[bi].distance(pt) < 5.0:
-                    hit_b = True
-                    break
-            if hit_b:
-                continue
-        if road_tree is not None:
-            hit_r = False
-            for ri in road_tree.query(pt.buffer(60.0)):
-                min_dist = max(10.0, 0.5 * road_widths_only[ri] + 4.0)
-                if road_lines_only[ri].distance(pt) < min_dist:
-                    hit_r = True
-                    break
-            if hit_r:
-                continue
-
-        raw_pts_xz.append((tx, tz))
-        raw_meta.append((float(gr[rr, cc]), float(lum[rr, cc])))
-        if len(raw_pts_xz) >= target_trees:
-            break
-
-    # Sample exact DEM elevation at each final jittered tree position
-    elevs = elev_sampler.sample_points(raw_pts_xz)
-    for (tx, tz), el, (gr_v, lum_v) in zip(raw_pts_xz, elevs, raw_meta):
-        if el < 6.0:
-            continue
-        # Assign realistic Cape Cod tree species_code & height_ft
-        # 0: Pitch Pine (Pinus rigida), 1: American Beech / Oak, 2: Coastal Scrub Oak / Red Cedar, 3: Village Shade Tree
-        in_beech = -6500.0 <= tx <= -2800.0 and -6500.0 <= tz <= -3200.0
-        in_town = -3400.0 <= tx <= 6500.0 and -4500.0 <= tz <= 3800.0
-        in_exposed_dunes = tx < -6500.0 or tz > 4500.0
-
-        u = float(rng.random())
-        if in_beech:
-            sp_code = 1 if u < 0.62 else 0
-            h_ft = int(round(rng.uniform(24, 44) if sp_code == 1 else rng.uniform(20, 36)))
-        elif in_town:
-            sp_code = 3 if u < 0.58 else (1 if u < 0.80 else 0)
-            h_ft = int(round(rng.uniform(24, 46) if sp_code != 0 else rng.uniform(20, 35)))
-        elif in_exposed_dunes or el < 10.0:
-            sp_code = 2 if u < 0.65 else 0
-            h_ft = int(round(rng.uniform(10, 20) if sp_code == 2 else rng.uniform(15, 26)))
-        else:
-            sp_code = 0 if u < 0.68 else (1 if u < 0.88 else 2)
-            h_ft = int(round(rng.uniform(18, 35) if sp_code == 0 else rng.uniform(22, 38)))
-
-        trees_x.append(int(round(tx)))
-        trees_y.append(int(round(el)))
-        trees_z.append(int(round(tz)))
-        trees_h.append(h_ft)
-        trees_sp.append(sp_code)
-
-    CANOPY_OUT_DIR.mkdir(parents=True, exist_ok=True)
-    bin_path = CANOPY_OUT_DIR / "trees.bin"
-    buf = bytearray(len(trees_x) * 10)
-    for i in range(len(trees_x)):
-        struct.pack_into("<5h", buf, i * 10, trees_x[i], trees_y[i], trees_z[i], trees_h[i], trees_sp[i])
-    bin_path.write_bytes(bytes(buf))
-
-    sp_counts = Counter(trees_sp)
-    manifest = {
-        "version": 1,
-        "generatedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "crs": "EPSG:2249",
-        "originStatePlaneFtUS": {"E0": E0, "N0": N0},
-        "verticalDatum": "NAVD88",
-        "file": "trees.bin",
-        "count": len(trees_x),
-        "dtype": "int16",
-        "endianness": "little",
-        "strideBytes": 10,
-        "fields": ["x", "y_navd88", "z", "height_ft", "species_code"],
-        "yUnits": "ft NAVD88 (integer feet, scale=1.0)",
-        "bounds": {
-            "xMin": min(trees_x),
-            "xMax": max(trees_x),
-            "zMin": min(trees_z),
-            "zMax": max(trees_z),
-        },
-        "elevRangeNavd88Ft": [min(trees_y), max(trees_y)],
-        "heightRangeFt": [min(trees_h), max(trees_h)],
-        "speciesCounts": {str(k): int(v) for k, v in sorted(sp_counts.items())},
-        "speciesLegend": {
-            "0": {"name": "Pitch Pine", "latin": "Pinus rigida", "foliage": "evergreen"},
-            "1": {"name": "American Beech / White Oak", "latin": "Fagus grandifolia", "foliage": "deciduous"},
-            "2": {"name": "Coastal Scrub Oak / Red Cedar", "latin": "Quercus ilicifolia", "foliage": "scrub"},
-            "3": {"name": "Village Shade Tree", "latin": "Acer / Ulmus", "foliage": "deciduous"},
-        },
-    }
-    (CANOPY_OUT_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"  Wrote {len(trees_x):,} trees -> {bin_path} ({bin_path.stat().st_size:,} bytes)")
-    return manifest
-
-
-# ---------------------------------------------------------------------------
-# Main Pipeline
-# ---------------------------------------------------------------------------
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build Provincetown buildings, parcels, landmarks, roads, and tree canopy assets."
+        description="Build Provincetown buildings, parcels, landmarks and roads assets."
     )
     parser.add_argument(
         "--skip-download",
@@ -1611,7 +1298,6 @@ def main() -> None:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     BLDG_OUT_DIR.mkdir(parents=True, exist_ok=True)
     ROADS_OUT_DIR.mkdir(parents=True, exist_ok=True)
-    CANOPY_OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     print("[1/5] Fetching & caching MassGIS Buildings, Parcels, MassDOT Roads, and OSM...")
     bldg_feats = fetch_arcgis_tiled(
@@ -1715,7 +1401,6 @@ out skel qt;"""
             "seashore": [],
         }
 
-        all_bldg_polys_for_canopy: list[Polygon] = []
         pier_masked_sids: list[str] = []
         hero_lm_masked_sids: list[str] = []
         joined_count = 0
@@ -1758,8 +1443,6 @@ out skel qt;"""
                 continue
             if isinstance(poly, MultiPolygon):
                 poly = max(poly.geoms, key=lambda g: g.area)
-
-            all_bldg_polys_for_canopy.append(poly)
 
             rep = poly.representative_point()
             cx, cz = float(rep.x), float(rep.y)
@@ -1983,24 +1666,13 @@ out skel qt;"""
             f"{(ROADS_OUT_DIR / 'roads.json').stat().st_size / 1024:.1f} KB)"
         )
 
-        # 4. Tree Canopy
-        build_tree_canopy(
-            town_poly,
-            osm_landcover,
-            all_bldg_polys_for_canopy,
-            road_mask_lines,
-            elev_sampler,
-            tr_ll_to_2249,
-            force_rebuild=args.force_rebuild,
-        )
-
         print("[5/5] Summary of generated runtime sizes:")
         total_bytes = 0
-        for d in (BLDG_OUT_DIR, ROADS_OUT_DIR, CANOPY_OUT_DIR):
+        for d in (BLDG_OUT_DIR, ROADS_OUT_DIR):
             d_bytes = sum(p.stat().st_size for p in d.rglob("*") if p.is_file())
             total_bytes += d_bytes
             print(f"  {d.relative_to(ROOT_DIR)}: {d_bytes / 1024:.1f} KB")
-        print(f"\nDONE in {time.time() - t_start:.1f}s! Total buildings+roads+canopy = {total_bytes / (1024 * 1024):.2f} MB")
+        print(f"\nDONE in {time.time() - t_start:.1f}s! Total buildings+roads = {total_bytes / (1024 * 1024):.2f} MB")
 
     finally:
         elev_sampler.close()

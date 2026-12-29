@@ -33,7 +33,7 @@ export function installFloodComparison(app: AppController) {
     </details>
     <details id="exercise-panel"><summary>Simulated storm exercise</summary>
       <p>Synthetic water levels, modeled exposure and hypothetical barriers. No observed storm or weather record.
-      Live pinning stops during replay. Rain and weather remain user settings.</p>
+      Live pinning stops during the exercise. Rain and weather remain user settings.</p>
       <output id="exercise-time"></output>
       <input id="exercise-index" type="range" min="0" max="${exercise.samples.length-1}" step="1" value="0"
         aria-label="Exercise time in six-minute steps" style="width:100%">
@@ -63,7 +63,6 @@ export function installFloodComparison(app: AppController) {
   }));
   path.visible = false;
   path.renderOrder = 900;
-  path.userData.noExport = true;
   app.sceneCtx.scene.add(path);
   let selected: BuildingRecord | null = null;
   let lastPath: [number,number][] = [];
@@ -157,7 +156,6 @@ export function installFloodComparison(app: AppController) {
       return;
     }
     if (index < 0) {
-      window.dispatchEvent(new Event("storm-replay-start"));
       unpin();
       env.applyDateIso(exercise.startUTC.slice(0,10));
     }
@@ -191,7 +189,6 @@ export function installFloodComparison(app: AppController) {
       if (!clock.playing) pause();
     }, 100);
   };
-  window.addEventListener("harbor-replay-start", leave);
   document.getElementById("btn-live")?.addEventListener("click", leave);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 

@@ -1,16 +1,10 @@
-"""Check on-demand town data, failed analysis recovery and direct asset entry."""
+"""Check early orbit, failed analysis recovery and direct asset entry."""
 import argparse
 import asyncio
 import re
 from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright, expect
-
-
-OPTIONAL = re.compile(
-    r"/data/(buildings/|roads/|canopy/|flood/|marine/|pier/infra_)"
-    r"|/assets/(routing|roiExport|search|floodEngine|marineOps|pierInfra)-"
-)
 
 
 def assert_priority(requests, suffix):
@@ -40,17 +34,12 @@ async def verify(page, base_url):
 
     await page.route("**/data/flood/manifest.json", intercept)
     await page.goto(base_url + "?mode=desktop")
-    await expect(page.locator("#load-town")).to_be_visible(timeout=30000)
-    await page.wait_for_load_state("networkidle", timeout=10000)
-    early = [path for path in requests if OPTIONAL.search(path)]
-    assert not early, f"Optional data requested before interaction: {early}"
-    assert await page.evaluate("!window.__PTOWN_APP__ && !window.__PIER_BENCH__")
+    await asyncio.wait_for(flood_requested.wait(), timeout=60)
 
-    # Keep the request pending until an actual drag rotates the early scene.
+    # The pier can be rotated while a flood request is still pending.
     await page.mouse.move(683, 384)
     await page.mouse.down()
     try:
-        await asyncio.wait_for(flood_requested.wait(), timeout=90)
         await expect(page.locator("#startup [role=status]")).to_contain_text("Flood")
         await expect(page.locator("#sc-bldgs")).to_be_hidden()
         before = await page.evaluate("document.querySelector('#compass-svg').style.transform")
@@ -128,7 +117,7 @@ async def verify(page, base_url):
     await page.wait_for_function("!!window.__PTOWN_APP__")
     assert await page.evaluate("__PTOWN_APP__.inspector.selectedId()") == "infra:elec-panel-thead"
     assert not errors, errors
-    print("Idle deferral, early orbit, flood recovery, queued controls and prioritized asset and scenario links passed.")
+    print("Early orbit, flood recovery, queued controls and prioritized asset and scenario links passed.")
 
 
 async def main():

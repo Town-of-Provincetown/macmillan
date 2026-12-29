@@ -7,7 +7,6 @@ import { resolveCatalogPath } from "../core/catalog";
 import type {
   AssetExposureData,
   BuildingRecord,
-  ClickableUserData,
   CorridorEgressStatus,
   EgressCorridorKey,
   ExposureBuilding,
@@ -24,7 +23,7 @@ import type {
   ScenarioId,
 } from "../core/types";
 import type { TownBuildingsController } from "../town/buildings";
-import type { RoadsAndCanopyController } from "../town/roadsAndCanopy";
+import type { RoadsController } from "../town/roads";
 import type { TownTerrainController } from "../town/terrain";
 import { SHARED_DEPTH_GLSL, type WaterSurfaceController } from "../town/waterShader";
 import type { InspectorController } from "../ui/inspector";
@@ -409,7 +408,7 @@ export async function createFloodEngine(params: {
   terrain: TownTerrainController;
   water: WaterSurfaceController;
   townBuildings: TownBuildingsController;
-  roadsAndCanopy: RoadsAndCanopyController;
+  roads: RoadsController;
   labels: LabelManager;
   inspector: InspectorController;
   initialWaterLevelNAVD88: number;
@@ -420,7 +419,7 @@ export async function createFloodEngine(params: {
     terrain,
     water,
     townBuildings,
-    roadsAndCanopy,
+    roads,
     labels,
     inspector,
     initialWaterLevelNAVD88,
@@ -619,7 +618,6 @@ export async function createFloodEngine(params: {
   coreOverlayMesh.name = "flood-overlay-core";
   coreOverlayMesh.renderOrder = 2;
   coreOverlayMesh.frustumCulled = false;
-  (coreOverlayMesh.userData as ClickableUserData).noExport = true;
 
   const townGeo = new THREE.PlaneGeometry(
     townSpec.xMax - townSpec.xMin,
@@ -637,7 +635,6 @@ export async function createFloodEngine(params: {
   townOverlayMesh.name = "flood-overlay-town";
   townOverlayMesh.renderOrder = 2;
   townOverlayMesh.frustumCulled = false;
-  (townOverlayMesh.userData as ClickableUserData).noExport = true;
 
   const overlayGroup = new THREE.Group();
   overlayGroup.name = "flood-depth-overlays";
@@ -805,7 +802,6 @@ export async function createFloodEngine(params: {
         mesh.name = `fema-zone-${zk}`;
         mesh.renderOrder = 2;
         mesh.frustumCulled = false;
-        (mesh.userData as ClickableUserData).noExport = true;
         femaGroup.add(mesh);
       }
 
@@ -831,7 +827,6 @@ export async function createFloodEngine(params: {
         lines.name = `fema-outline-${zk}`;
         lines.renderOrder = 3;
         lines.frustumCulled = false;
-        (lines.userData as ClickableUserData).noExport = true;
         femaGroup.add(lines);
       }
     });
@@ -1103,7 +1098,7 @@ export async function createFloodEngine(params: {
       { shadeParts: true }
     );
 
-    roadsAndCanopy.setRoadTint((seg) => {
+    roads.setRoadTint((seg) => {
       const d = roadFloodedDepth.get(seg.id);
       if (d !== undefined) {
         return d > 2.0 ? 0xef4444 : 0xfb7185;
@@ -1349,7 +1344,7 @@ export async function createFloodEngine(params: {
   inspector.registerHandler("townRoad", (payload, ctx) => {
     const seg =
       (payload.customData as RoadSegment | undefined) ??
-      roadsAndCanopy.getRoadFromHit(payload.hitObject!, payload.faceIndex) ??
+      roads.getRoadFromHit(payload.hitObject!, payload.faceIndex) ??
       null;
     if (!seg) return null;
 

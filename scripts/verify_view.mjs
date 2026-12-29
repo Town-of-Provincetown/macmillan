@@ -3,9 +3,9 @@ import {layers,readView,viewUrl} from "../src/core/viewState.ts";
 const base = new URL("https://example.org/macmillan/?relay=private&token=secret&asset=elsewhere#staff");
 const state = {target:[2.55,3.5,-12], tide:9.5, scenarios:["ryder_dune"], rain:1,
   datum:"MLW", feature:"lm:town_hall", orbit:[250,1.23,0.89],
-  sky:["2024-02-29",15,"rain",6,350], section:{station:122}, replay:{second:28800}};
-// Legacy chapter links still open the stored camera position.
-const legacy = new URL("?view=1."+btoa(JSON.stringify({...state,chapter:4})),base);
+  sky:["2024-02-29",15,"rain",6,350], section:{station:122}};
+// Old links with a chapter or a harbor replay still open the stored camera position.
+const legacy = new URL("?view=1."+btoa(JSON.stringify({...state,chapter:4,replay:{second:28800}})),base);
 assert.deepEqual(JSON.parse(JSON.stringify(readView(legacy))), state);
 // A saved v1 view can set retired bits without shifting later layers.
 const visibility = "0".repeat(10)+"11"+"0".repeat(15)+"11";

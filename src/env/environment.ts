@@ -223,13 +223,6 @@ export function computeSolarPosition(isoDate: string, clockHour: number): SolarP
   return { altDeg, azDeg, sunriseHr, sunsetHr, tzAbbr, doy };
 }
 
-function markNoExport<T extends THREE.Object3D>(obj: T): T {
-  obj.traverse((node) => {
-    node.userData.noExport = true;
-  });
-  return obj;
-}
-
 async function fetchJsonWithTimeout(url: string, ms = 12000): Promise<unknown> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ms);
@@ -426,9 +419,7 @@ export function createEnvironment(
     fog: false,
     toneMapped: true,
   });
-  const skyDomeMesh = markNoExport(
-    new THREE.Mesh(new THREE.SphereGeometry(56000, 32, 18), skyDomeMat)
-  );
+  const skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(56000, 32, 18), skyDomeMat);
   skyDomeMesh.name = "camera-sky-dome";
   skyDomeMesh.frustumCulled = false;
   skyDomeMesh.renderOrder = -10;
@@ -436,9 +427,7 @@ export function createEnvironment(
 
   // Camera-anchored Sun / Moon sky disc at 44,000 ft horizon distance
   const skyDiscMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false });
-  const skyDiscMesh = markNoExport(
-    new THREE.Mesh(new THREE.SphereGeometry(480, 16, 12), skyDiscMat)
-  );
+  const skyDiscMesh = new THREE.Mesh(new THREE.SphereGeometry(480, 16, 12), skyDiscMat);
   skyDiscMesh.frustumCulled = false;
   scene.add(skyDiscMesh);
 
@@ -467,7 +456,6 @@ export function createEnvironment(
     cloudPlanes.push({ mesh: cm, speed: 0.45 + (i % 4) * 0.2 });
     cloudGroup.add(cm);
   }
-  markNoExport(cloudGroup);
   scene.add(cloudGroup);
 
   // 3D Rain / Snow precipitation particle system (camera-anchored 1,600' x 500' x 1,600' volume)
@@ -491,7 +479,7 @@ export function createEnvironment(
     opacity: 0.72,
     depthWrite: false,
   });
-  const precipPoints = markNoExport(new THREE.Points(precipGeo, precipMat));
+  const precipPoints = new THREE.Points(precipGeo, precipMat);
   precipPoints.visible = false;
   precipPoints.frustumCulled = false;
   scene.add(precipPoints);

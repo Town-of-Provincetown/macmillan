@@ -69,12 +69,10 @@ export function initSection(
       controls.phi = controls.tPhi = 1.49;
     }
     inspect.onclick = () => inspector.open({ inspKey: frame.zone }, app.state);
-    // Reuse the normal asset inspector and its current source / heartbeat.
-    // Opening evidence must never trigger a camera move, write or simulation.
+    // Opening the record must never move the camera.
     let nearest = "";
     let distance = Infinity;
     for (const asset of infra.getAssets()) {
-      if (!asset.sensorId && asset.telemetryMode === "manual") continue;
       const p = infra.getAssetWorldPosition(asset.assetId);
       if (!p || plane.distanceToPoint(p) < 0) continue;
       const d = target.distanceTo(p);
@@ -86,7 +84,7 @@ export function initSection(
     equipment.disabled = !nearest;
     equipment.textContent = nearest
       ? `Equipment · ${nearest} (${Math.round(distance)} ft away)`
-      : "No telemetry asset on this side";
+      : "No equipment on this side";
     equipment.onclick = () => {
       const asset = infra.getAssetById(nearest);
       if (asset) inspector.open({ inspKey: "pierInfra", customData: asset }, app.state);

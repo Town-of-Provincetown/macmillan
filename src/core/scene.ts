@@ -1,5 +1,4 @@
 import { QualityGovernor } from "./quality";
-import { startBenchmark } from "./benchmark";
 import * as THREE from "three";
 import { CSM } from "three/addons/csm/CSM.js";
 import {
@@ -48,18 +47,6 @@ export const CAM_PRESETS: Record<string, CameraPreset> = {
 
 export const PLAN_PHI = 0.01;
 export const TILT_THRESHOLD_PHI = 0.25;
-export const HANDOFF_ENTER_RADIUS_FT = 14500;
-export const HANDOFF_MIN_RADIUS_FT = 5500;
-export const HANDOFF_EXIT_RADIUS_FT = 15500;
-export const REFERENCE_VIEWPORT_HEIGHT_PX = 768;
-
-export function normalizeGroundRadiusFt(
-  groundRadiusFt: number,
-  viewportHeight = typeof window !== "undefined" ? window.innerHeight : REFERENCE_VIEWPORT_HEIGHT_PX
-): number {
-  return groundRadiusFt * (REFERENCE_VIEWPORT_HEIGHT_PX / Math.max(1, viewportHeight));
-}
-
 export interface SunProxy {
   position: THREE.Vector3;
   targetPosition: THREE.Vector3;
@@ -87,7 +74,6 @@ export interface OrbitControlsState {
   updateCamera: (dt?: number) => void;
   setTouchDragMode: (mode: TouchDragMode) => void;
   getTouchDragMode: () => TouchDragMode;
-  onZoomOut?: () => void;
   zoomBy: (factor: number) => void;
   resetNorth: () => void;
   togglePlanView: () => void;
@@ -97,9 +83,6 @@ export interface OrbitControlsState {
 
 export interface SceneContext {
   beforeDraw(callback: (pressure: number) => void): void;
-  markReady(): void;
-  markScorecard(): void;
-  trackTideInput?: () => () => void;
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -438,14 +421,6 @@ export function initScene(
     },
     zoomBy(factor: number) {
       this.tRadius = Math.max(35, Math.min(36000, this.tRadius * factor));
-      if (factor > 1) {
-        const normRadius = normalizeGroundRadiusFt(this.tRadius);
-        if (this.tPhi < TILT_THRESHOLD_PHI && normRadius >= HANDOFF_EXIT_RADIUS_FT) {
-          this.onZoomOut?.();
-        } else if (this.tPhi >= TILT_THRESHOLD_PHI && this.tRadius >= 19000) {
-          this.onZoomOut?.();
-        }
-      }
     },
     resetNorth() {
       this.tTheta = Math.round(this.tTheta / (Math.PI * 2)) * Math.PI * 2;
@@ -555,13 +530,6 @@ export function initScene(
     return [p1, p2];
   }
 
-  function overheadMap() {
-    return controls.tPhi < 0.1 && document.body.classList.contains("minimal-twin");
-  }
-  function panFactor() {
-    const h = Math.max(1, renderer.domElement.clientHeight);
-    return (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / h;
-  }
   function applyGroundPan(dx: number, dy: number, factor = 0.0014, useTargetScale = false): void {
     const r = useTargetScale ? controls.tRadius : controls.radius;
     const th = useTargetScale ? controls.tTheta : controls.theta;
@@ -571,24 +539,6 @@ export function initScene(
     controls.tTarget.addScaledVector(panRightVec, -dx * scale);
     controls.tTarget.addScaledVector(panFwdVec, dy * scale);
   }
-  function zoomAtScreenPoint(factor: number, clientX: number, clientY: number): void {
-    if (overheadMap()) {
-      const rect = renderer.domElement.getBoundingClientRect();
-      const cx = rect.left + rect.width * 0.5;
-      const cy = rect.top + rect.height * 0.5;
-      const prevRadius = controls.tRadius;
-      const nextRadius = Math.max(35, Math.min(36000, prevRadius * factor));
-      const offset = (nextRadius - prevRadius) * panFactor();
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      panRightVec.set(Math.cos(controls.tTheta), 0, -Math.sin(controls.tTheta));
-      panFwdVec.set(-Math.sin(controls.tTheta), 0, -Math.cos(controls.tTheta));
-      controls.tTarget.addScaledVector(panRightVec, -dx * offset);
-      controls.tTarget.addScaledVector(panFwdVec, dy * offset);
-    }
-    controls.zoomBy(factor);
-  }
-
   renderer.domElement.addEventListener("pointerdown", (e) => {
     try {
       renderer.domElement.setPointerCapture(e.pointerId);
@@ -650,7 +600,6 @@ export function initScene(
         Math.hypot(ptr.x - ptr.downX, ptr.y - ptr.downY)
       );
       const isPan =
-        overheadMap() ||
         ptr.button === 2 ||
         ptr.shiftKey ||
         e.shiftKey ||
@@ -661,8 +610,6 @@ export function initScene(
           PLAN_PHI,
           Math.min(Math.PI * 0.495, controls.tPhi - dy * 0.0055)
         );
-      } else if (overheadMap()) {
-        applyGroundPan(dx, dy, panFactor(), true);
       } else {
         applyGroundPan(dx, dy, 0.0014, false);
       }
@@ -676,14 +623,10 @@ export function initScene(
 
       if (prevPinchDist > 8 && dist > 8 && prevPinchMid) {
         const ratio = Math.max(0.7, Math.min(1.4, prevPinchDist / dist));
-        zoomAtScreenPoint(ratio, midX, midY);
+        controls.zoomBy(ratio);
         const mdx = midX - prevPinchMid.x;
         const mdy = midY - prevPinchMid.y;
-        if (overheadMap()) {
-          applyGroundPan(mdx, mdy, panFactor(), true);
-        } else {
-          applyGroundPan(mdx, mdy, 0.0015, false);
-        }
+        applyGroundPan(mdx, mdy, 0.0015);
       }
       prevPinchDist = dist;
       prevPinchMid = { x: midX, y: midY };
@@ -778,7 +721,7 @@ export function initScene(
     (e) => {
       e.preventDefault();
       const factor = Math.exp(THREE.MathUtils.clamp(e.deltaY * 0.0011, -1, 1));
-      zoomAtScreenPoint(factor, e.clientX, e.clientY);
+      controls.zoomBy(factor);
     },
     { passive: false }
   );
@@ -879,14 +822,9 @@ export function initScene(
       renderer.shadowMap.needsUpdate = true;
     }
   };
-  const benchmark = startBenchmark(renderer, gpuRenderer, isSoftwareRenderer, controls);
-  if (benchmark) scene.onAfterRender = benchmark.frame;
 
   return {
     beforeDraw: callback => drawHooks.push(callback),
-    markReady: () => benchmark?.ready(),
-    markScorecard: () => benchmark?.scorecard(),
-    trackTideInput: benchmark?.tideInput,
     renderer,
     scene,
     camera,

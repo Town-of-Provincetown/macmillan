@@ -658,7 +658,6 @@ export async function createWaterSurface(
   mesh.name = "provincetown-ocean-water";
   mesh.renderOrder = 1;
   mesh.frustumCulled = false;
-  mesh.userData.noExport = true;
   sceneCtx.scene.add(mesh);
 
   const scaleInv = 1.0 / manifest.conventions.heightmapBinary.scaleFt;

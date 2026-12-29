@@ -754,7 +754,6 @@ export async function initTownTerrain(
       mesh.receiveShadow = true;
       mesh.castShadow = false;
       mesh.renderOrder = xrayModeActive ? 1 : 0;
-      mesh.userData.noExport = true;
       mesh.userData.isTownTerrain = true;
       tile.mesh = mesh;
       terrainMeshes.add(mesh);
@@ -953,15 +952,6 @@ export async function initTownTerrain(
   function isTransitionActive(): boolean {
     if (transitionOverride !== null) return transitionOverride;
     if (!fullStream) return true;
-    const worldEl =
-      typeof document !== "undefined" && typeof document.getElementById === "function"
-        ? document.getElementById("world-map")
-        : null;
-    if (worldEl && worldEl.style?.visibility !== "hidden") {
-      const op = parseFloat(worldEl.style?.opacity || "1");
-      if (op > 0.01 && op < 0.999) return true;
-      if (document.body?.classList?.contains("world-globe-ui")) return true;
-    }
     const ctrl = sceneCtx.controls;
     if (ctrl && ctrl.phi < TILT_THRESHOLD_PHI && ctrl.radius > 5000 && ctrl.radius <= 16000) {
       return true;
@@ -970,7 +960,7 @@ export async function initTownTerrain(
   }
 
   function releaseFarTiles(): number {
-    // Abort any in-flight LOD2 loads when returning to distant globe
+    // Abort any in-flight LOD2 loads when the camera is far away
     for (const t of tilesByLod.lod2) {
       const ac = inflightAborts.get(t.id);
       if (ac) ac.abort();
@@ -1004,12 +994,6 @@ export async function initTownTerrain(
       syncVisibilityAndMasks(lastCamPos, true);
     }
     return released;
-  }
-
-  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-    window.addEventListener("ptown-far-globe", () => {
-      releaseFarTiles();
-    });
   }
 
   function pumpStreamQueue(): void {

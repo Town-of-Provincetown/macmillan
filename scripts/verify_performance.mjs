@@ -4,12 +4,10 @@ import fs from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import * as T from "three";
-import { cullCanopy } from "../src/town/cullCanopy.ts";
 import { QualityGovernor } from "../src/core/quality.ts";
 import { pierPresetToTown } from "../src/core/coords.ts";
 import { installPierDetail } from "../src/pier/detail.ts";
 import { preDetectBoardConfig } from "../src/ui/boardMode.ts";
-import { startBenchmark } from "../src/core/benchmark.ts";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -27,9 +25,6 @@ registerHooks({
   },
 });
 
-const { startWorldBenchmark, resetWorldBenchmarkForTests } = await import(
-  "../src/core/worldBenchmark.ts"
-);
 const { initTownTerrain } = await import("../src/town/terrain.ts");
 
 const body = {classList:{contains:()=>false}};
@@ -54,17 +49,6 @@ window.matchMedia=query=>({matches:query.includes("coarse")});
 assert(preDetectBoardConfig().initialBoardMode);
 location.search="?mode=desktop";
 assert(!preDetectBoardConfig().initialBoardMode);
-assert(!startBenchmark());
-location.search="?benchmark=1";
-Object.assign(globalThis,{innerWidth:1366,innerHeight:768,devicePixelRatio:1});
-const mock = {domElement:document,info:{render:{calls:11,triangles:444},memory:{textures:3}},getPixelRatio:()=>1};
-const monitor = startBenchmark(mock, "software", true);
-monitor.frame();
-monitor.ready();
-window.__PIER_BENCH__.begin("overview");
-monitor.frame();
-assert.equal(window.__PIER_BENCH__.report().route.calls, 11);
-
 const quality = new QualityGovernor();
 let now=100;
 for (let i=0;i<120;i++) quality.sample(now+=50,true);
@@ -76,49 +60,15 @@ assert.equal(quality.level,0);
 
 const camera = new T.PerspectiveCamera(46,1366/768,2,115000);
 const ctx = {camera,raycaster:new T.Raycaster(),renderer:{clippingPlanes:[]},
-  beforeDraw:fn=>ctx.draw=fn,layers:{isVisible:key=>key==="canopy"}};
-const trees = fs.readFileSync("public/data/canopy/trees.bin");
-const mesh = new T.InstancedMesh(new T.SphereGeometry(.6),new T.MeshBasicMaterial(),trees.length/10);
-const cellBounds=new Map();
-for(let i=0; i<mesh.count; i++){
-  const [x,y,z,h,sp]=[0,2,4,6,8].map(off=>trees.readInt16LE(i*10+off));
-  mesh.setMatrixAt(i,new T.Matrix4().makeScale(h,h,h).setPosition(x,y+h/2,z));
-  mesh.setColorAt(i,new T.Color(i));
-  for(const kind of ["trunk",sp===1||sp===3?"deciduous":"evergreen"]){
-    const key=[kind,Math.floor(x/1000),Math.floor(z/1000)].join();
-    const entry=cellBounds.get(key)??{box:new T.Box3(),count:0};
-    entry.box.expandByPoint(new T.Vector3(x,y+h/2,z));
-    entry.count++;
-    cellBounds.set(key,entry);
-  }
-}
-cullCanopy(ctx,[mesh]);
-const preset=pierPresetToTown({target:[140,12,790],radius:1120,theta:-.78,phi:1.02});
-const target=new T.Vector3(...preset.target);
-camera.position.setFromSphericalCoords(preset.radius,preset.phi,preset.theta).add(target);
-camera.lookAt(target);
-camera.updateMatrixWorld();
-ctx.draw();
-const count=mesh.count;
-assert(count>0 && count<500);
-const view=new T.Frustum().setFromProjectionMatrix(camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse));
-const cells=[...cellBounds.values()].filter(c=>view.intersectsBox(c.box.expandByScalar(110)));
-console.log("Overview, estimated crowns with conservative margin",count,"of",trees.length/10,
-  "vs 1,000-ft cells",cells.length,"draws and",cells.reduce((a,c)=>a+c.count,0),"trunk/crown instances");
-camera.position.set(0,100000,0);
-camera.lookAt(0,0,0);
-camera.updateMatrixWorld();
-ctx.draw();
-assert.equal(mesh.count,trees.length/10);
-
+  beforeDraw:fn=>ctx.draw=fn,layers:{isVisible:()=>false}};
 const deck=new T.Group(), supports=new T.Group(), mat=new T.MeshBasicMaterial();
 for(let i=0;i<3;i++) deck.add(new T.Mesh(new T.BoxGeometry(),mat));
+camera.position.set(0,100000,0);
 const piles=new T.InstancedMesh(new T.BoxGeometry(),mat,1);
 supports.add(piles);
 installPierDetail(ctx,deck,supports);
 ctx.draw();
 assert.equal(deck.children.length,4);
-assert(deck.children[3].userData.noExport);
 assert(!piles.layers.test(camera.layers));
 assert(ctx.raycaster.layers.test(deck.children[0].layers));
 for(const [d,visible] of [[3400,false],[2900,true],[3500,true],[4000,false]]){
@@ -151,66 +101,6 @@ assert(deck.children[1].layers.test(camera.layers));
   // Settled at 34 ms (< 42 ms settled threshold) stays at level 0
   for (let i = 0; i < 90; i++) q.sample((t += 34), false);
   assert.equal(q.level, 0, "Settled 34 ms should not degrade quality");
-}
-
-// --- Memory separation (measured vs estimated + unavailable) ---
-{
-  resetWorldBenchmarkForTests();
-  const prevSearch = location.search;
-  const prevPerfMem = performance.memory;
-  try {
-    Object.defineProperty(performance, "memory", { value: undefined, configurable: true });
-    location.search = "?worldBenchmark=1";
-    const wb = startWorldBenchmark();
-    assert(wb, "Expected worldBenchmark monitor with ?worldBenchmark=1");
-
-    const beforeScene = wb.report();
-    assert.equal(beforeScene.memory.jsHeapBytes, null);
-    assert.equal(beforeScene.memory.texturesCount, null);
-    assert.equal(beforeScene.memory.geometriesCount, null);
-    assert(beforeScene.memory.unavailable.includes("jsHeapBytes"));
-    assert(beforeScene.memory.unavailable.includes("texturesCount"));
-    assert(beforeScene.memory.unavailable.includes("geometriesCount"));
-    assert(beforeScene.memory.unavailable.includes("gpuRenderer"));
-
-    wb.registerExternalTexture("globe:approach:town_r0_c0", 1024, 768);
-    assert.equal(wb.report().memory.estimatedGpuTextureBytes, 1024 * 768 * 4);
-    wb.unregisterExternalTexture("globe:approach:town_r0_c0");
-    assert.equal(wb.report().memory.estimatedGpuTextureBytes, 0);
-
-    const testScene = new T.Scene();
-    const tex = new T.DataTexture(new Uint8Array(64 * 64 * 4), 64, 64);
-    const mat = new T.MeshBasicMaterial({ map: tex });
-    const geo = new T.BoxGeometry(10, 10, 10);
-    testScene.add(new T.Mesh(geo, mat));
-    wb.attachScene({
-      scene: testScene,
-      camera,
-      csm: { lights: [] },
-      gpuRenderer: "Mock GPU",
-      isSoftwareRenderer: false,
-      renderer: {
-        domElement: document,
-        info: { render: { calls: 1, triangles: 12 }, memory: { textures: 1, geometries: 1 } },
-        getPixelRatio: () => 1,
-      },
-      controls: { isInteracting: () => false },
-    });
-    const afterScene = wb.report();
-    assert.equal(afterScene.memory.texturesCount, 1);
-    assert.equal(afterScene.memory.geometriesCount, 1);
-    assert(afterScene.memory.estimatedGpuTextureBytes >= 64 * 64 * 4);
-    assert(afterScene.memory.estimatedGpuBufferBytes > 0);
-    assert(!afterScene.memory.unavailable.includes("texturesCount"));
-    assert(!afterScene.memory.unavailable.includes("geometriesCount"));
-    assert(afterScene.memory.unavailable.includes("jsHeapBytes"));
-  } finally {
-    location.search = prevSearch;
-    if (prevPerfMem !== undefined) {
-      Object.defineProperty(performance, "memory", { value: prevPerfMem, configurable: true });
-    }
-    resetWorldBenchmarkForTests();
-  }
 }
 
 // --- Terrain releaseFarTiles() GPU disposal + elevFt retention + reload skip ---
@@ -410,4 +300,4 @@ assert(deck.children[1].layers.test(camera.layers));
   }
 }
 
-console.log("Performance instrumentation, profiles, batching, compaction and hysteresis passed.");
+console.log("Board detection, quality steps, pier batching and terrain release passed.");

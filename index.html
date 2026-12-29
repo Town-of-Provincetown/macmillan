@@ -22,11 +22,11 @@
     return section ? short(section + '/' + now.get(section)) : 'home'
   }
   if (!query.has('embed')) {
-    // The plain address, an asset and a close-up move to WoodBlock. Shared views,
-    // the board, the 2D map, marks after # and a saved offline copy stay here.
+    // The plain address, an asset, a close-up and the retired 2D map, board and
+    // relay addresses move to WoodBlock. Shared views stay here for now.
     const path = route()
-    if ([...query].length === (path === 'home' ? 0 : 1) && !location.hash && top === window &&
-        navigator.onLine && !navigator.serviceWorker?.controller &&
+    const known = [...query.keys()].every(k => [...sections, 'map', 'mode', 'relay'].includes(k))
+    if (known && !location.hash && top === window && navigator.onLine &&
         location.hostname === 'town-of-provincetown.github.io' && location.pathname === '/macmillan/') {
       location.replace('/woodblock/#/digital-twin' + (path === 'home' ? '' : '/' + path))
     }
@@ -97,18 +97,12 @@
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
 
-<nav id="local-actions" aria-label="Map">
-  <button id="local-earth">Earth</button>
-  <button id="local-pier">MacMillan Pier</button>
-  <button id="local-tilt" title="Switch between overhead and angled views">3D</button>
-  <button id="local-tools" aria-label="Show tools">Tools</button>
-</nav>
 <header class="topbar">
   <div class="brand">
     <div class="brand-badge">PT</div>
     <div>
       <h1>Digital Twin</h1>
-      <div class="sub"><span id="session-state">Simulation</span> · Cape Cod, MA</div>
+      <div class="sub">MacMillan Pier and Provincetown Harbor</div>
     </div>
   </div>
 
@@ -117,7 +111,6 @@
     <button data-workspace="simulate" aria-pressed="false" aria-controls="drawer">Simulate</button>
     <button data-workspace="inspect" aria-pressed="false" aria-controls="drawer">Inspect</button>
   </nav>
-  <button id="hide-tools" class="mini-btn" aria-label="Hide tools">✕</button>
   <button id="btn-views" aria-expanded="false" aria-controls="board-views-popover">Views ▾</button>
 
   <div class="topbar-right">
@@ -365,10 +358,10 @@
       </div>
     </div>
 
-    <!-- Town Planning, Routing & X-Ray -->
+    <!-- Town Planning -->
     <div class="section" id="town-planning-section" data-drawer-tab="plan">
       <div class="section-title">
-        <span>Town Planning, Routing &amp; X-Ray</span>
+        <span>Town Planning</span>
       </div>
 
       <!-- Solar Shadow Study -->
@@ -463,34 +456,6 @@
         </div>
         <div class="sub-readout" id="massing-exposure-readout">Massing elevation &amp; FEMA readout</div>
       </div>
-
-      <!-- Flood-Aware Emergency & Evacuation Routing -->
-      <div class="subpanel" id="routing-subpanel">
-        <div class="subpanel-head">
-          <span>Emergency &amp; Evac Routing</span>
-          <span id="routing-summary-badge" style="font-family:var(--mono);font-size:9.5px;color:#4ade80">ALL CLEAR</span>
-        </div>
-        <div class="layer-list" style="margin-bottom:5px">
-          <label class="chk"><span class="chk-left"><input type="checkbox" id="chk-emergency-routes" checked><span class="swatch" style="background:#22c55e"></span>Show 3D Route Corridors</span></label>
-          <label class="chk"><span class="chk-left"><input type="checkbox" id="chk-routing-override"><span class="swatch" style="background:#f59e0b"></span>Emergency Override (Ignore 1-Way)</span></label>
-        </div>
-        <div class="routing-list" id="routing-lifelines"></div>
-      </div>
-
-      <!-- Town X-Ray Underground Utilities -->
-      <div class="subpanel" id="xray-subpanel">
-        <div class="subpanel-head">
-          <span>Town X-Ray Underground</span>
-        </div>
-        <label class="chk" style="margin-bottom:5px">
-          <span class="chk-left"><input type="checkbox" id="chk-town-xray"><span class="swatch" style="background:#e879f9"></span>Underground Sewer, Outfalls &amp; Porous</span>
-        </label>
-        <div class="xray-import-row">
-          <label class="action-btn file-btn" for="input-xray-geojson">📂 Load Utilities GeoJSON</label>
-          <input type="file" id="input-xray-geojson" accept=".geojson,.json" hidden>
-        </div>
-        <div class="sub-readout" id="xray-import-status">Open Schema · Click pipes/outfalls to inspect</div>
-      </div>
     </div>
 
     <!-- Display Mode -->
@@ -525,12 +490,9 @@
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="townBuildings" checked><span class="swatch" style="background:#e2d6c3"></span>Town Buildings (3,282)</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="landmarks" checked><span class="swatch" style="background:#fb923c"></span>Hero Landmarks (11)</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="roads" checked><span class="swatch" style="background:#64748b"></span>Roads, Trails &amp; Runway</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="canopy" checked><span class="swatch" style="background:#16a34a"></span>Tree Canopy (7,767)</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="modernization"><span class="swatch" style="background:#06b6d4"></span>Foth Phase 1 Proposal (2026)</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="femaZones"><span class="swatch" style="background:#f97316"></span>FEMA Flood Zones (VE/AE/AO)</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="adaptationBarriers"><span class="swatch" style="background:#10b981"></span>Proposed Flood Barriers</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="emergencyRoutes" checked><span class="swatch" style="background:#22c55e"></span>Emergency &amp; Evac Routes</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="townXray"><span class="swatch" style="background:#e879f9"></span>Town Underground Utilities (X-Ray)</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="moorings" checked><span class="swatch" style="background:#38bdf8"></span>Mooring Fields &amp; Swing Circles</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="eelgrass"><span class="swatch" style="background:#10b981"></span>MassDEP Eelgrass Beds</span></label>
         <label class="chk"><span class="chk-left"><input type="checkbox" data-layer="navAids" checked><span class="swatch" style="background:#4ade80"></span>Nav Aids &amp; Flashing Buoys</span></label>
@@ -548,76 +510,11 @@
       </div>
     </div>
 
-    <!-- Tools & ROI 3D Exporter -->
+    <!-- Tools -->
     <div class="section" data-drawer-tab="tools">
       <div class="section-title"><span>Engineering Tools</span></div>
       <div class="tool-row">
         <button class="action-btn" id="btn-measure" type="button">📏 Measure 3D</button>
-        <button class="action-btn" id="btn-export-roi" type="button">⬇ Export 3D ROI</button>
-      </div>
-      <div class="roi-panel" id="roi-export-panel">
-        <label class="env-sub-lbl" for="roi-scope">Region of Interest Scope</label>
-        <select id="roi-scope" class="roi-select">
-          <option value="pier">MacMillan Pier Hero</option>
-          <option value="camera">Camera View (1,000' Radius)</option>
-          <option value="center">Town Center</option>
-          <option value="west">West End</option>
-          <option value="east">East End</option>
-          <option value="peninsula">Whole Peninsula (Buildings + Landmarks)</option>
-        </select>
-        <label class="chk" style="margin:2px 0">
-          <span class="chk-left"><input type="checkbox" id="chk-roi-terrain" checked>Include Terrain &amp; Roads in ROI</span>
-        </label>
-        <div class="tool-row">
-          <button class="action-btn" id="btn-roi-glb" type="button">⬇ Export .GLB</button>
-          <button class="action-btn" id="btn-roi-obj" type="button">⬇ Export .OBJ</button>
-        </div>
-        <div class="sub-readout" id="roi-export-status">Select ROI scope and format (.glb / .obj)</div>
-      </div>
-
-      <!-- Pier Infrastructure GIS & Alerts Tools -->
-      <div class="subpanel" id="pier-infra-tools-subpanel" style="margin-top:9px">
-        <div class="subpanel-head">
-          <span>Pier Infrastructure &amp; Alerts</span>
-        </div>
-        <div class="xray-import-row">
-          <label class="action-btn file-btn" for="input-infra-geojson">📂 Load Infra GeoJSON</label>
-          <input type="file" id="input-infra-geojson" accept=".geojson,.json" hidden>
-        </div>
-        <div class="tool-row" style="margin-top:5px">
-          <button class="action-btn" id="btn-infra-export-pts" type="button">⬇ Export Points</button>
-          <button class="action-btn" id="btn-infra-export-lines" type="button">⬇ Export Lines</button>
-        </div>
-        <div class="sub-readout" id="infra-geojson-status">Pier GeoJSON registry (EPSG:4326)</div>
-        <div class="env-row-head" style="margin-top:7px">
-          <span class="env-sub-lbl">Fault Simulator (Test Alerts)</span>
-        </div>
-        <div class="fault-sim-grid" id="fault-sim-grid">
-          <button class="mini-btn" data-fault-scenario="trip_thead_panel" type="button">Trip T-Head Panel</button>
-          <button class="mini-btn" data-fault-scenario="ice_machine_fault" type="button">Ice Machine Fault</button>
-          <button class="mini-btn" data-fault-scenario="water_main_shutoff" type="button">Water Shutoff</button>
-          <button class="mini-btn" data-fault-scenario="sewer_high_level" type="button">Sewer High Level</button>
-          <button class="mini-btn" data-fault-scenario="comm_loss_panel" type="button">Comm Loss</button>
-          <button class="mini-btn" data-fault-scenario="reset_all" type="button">Reset All</button>
-        </div>
-        <div class="live-relay-panel" id="live-relay-panel">
-          <div class="env-row-head">
-            <span class="env-sub-lbl">Live Telemetry Relay (Phase 4D)</span>
-          </div>
-          <div class="live-relay-inputs">
-            <input type="url" id="relay-url-input" placeholder="http://127.0.0.1:8787 or relay URL" autocomplete="off" spellcheck="false">
-            <input type="password" id="relay-staff-token" placeholder="Staff Token (optional read-only if empty)" autocomplete="off">
-            <input type="text" id="relay-staff-actor" placeholder="Operator name (e.g. Harbormaster)" autocomplete="off">
-            <label class="chk live-relay-remember">
-              <span class="chk-left"><input type="checkbox" id="relay-remember-token">Remember token across reloads</span>
-            </label>
-          </div>
-          <div class="live-relay-row">
-            <button class="action-btn" id="btn-relay-connect" type="button">Connect Live</button>
-            <button class="mini-btn active" id="btn-relay-disconnect" type="button">Simulated</button>
-          </div>
-          <div class="sub-readout" id="relay-status-readout">Simulated Mode · Fault Sim active</div>
-        </div>
       </div>
 
       <!-- Board & Display Profile -->
@@ -690,7 +587,6 @@
   <div class="views-pop-section">
     <div class="views-pop-title">Town Views</div>
     <div class="views-pop-grid">
-      <button type="button" class="mini-btn" id="btn-world">World map</button>
       <button type="button" class="mini-btn" data-cam="townOverview">Whole Town</button>
       <button type="button" class="mini-btn" data-cam="waterfront">Waterfront</button>
       <button type="button" class="mini-btn" data-cam="westEnd">West End</button>

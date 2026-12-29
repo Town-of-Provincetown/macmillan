@@ -125,7 +125,6 @@ export async function createSearchBar(params: {
   const resultsEl = document.getElementById("town-search-results") as HTMLDivElement | null;
   const wrapEl = document.getElementById("town-search-wrap") as HTMLDivElement | null;
 
-  // Subtle temporary highlight marker group (noExport)
   const highlightGroup = new THREE.Group();
   highlightGroup.name = "search-highlight-marker";
   highlightGroup.visible = false;
@@ -140,7 +139,6 @@ export async function createSearchBar(params: {
   });
   const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.0, 36), ringMat);
   ringMesh.rotation.x = -Math.PI * 0.5;
-  ringMesh.userData.noExport = true;
 
   const beaconMat = new THREE.MeshBasicMaterial({
     color: 0xfacc15,
@@ -149,7 +147,6 @@ export async function createSearchBar(params: {
     depthWrite: false,
   });
   const beaconMesh = new THREE.Mesh(new THREE.OctahedronGeometry(4.5, 0), beaconMat);
-  beaconMesh.userData.noExport = true;
 
   highlightGroup.add(ringMesh, beaconMesh);
 

@@ -29,7 +29,6 @@ registerHooks({
 
 const { installPierDetail } = await import("../src/pier/detail.ts");
 const { buildTownBuildings } = await import("../src/town/buildings.ts");
-const { cullCanopy } = await import("../src/town/cullCanopy.ts");
 const {
   installProgressiveLod,
   LOD_THRESHOLDS,
@@ -58,10 +57,8 @@ function createMockSceneContext(initialPos = new THREE.Vector3(0, 2500, 0)) {
 
   const scene = new THREE.Scene();
   const visibleLayers = new Map([
-    ["canopy", true],
     ["townBuildings", true],
     ["coastalStructures", true],
-    ["townXray", false],
   ]);
 
   const ctx = {
@@ -110,8 +107,8 @@ async function runUnitChecks() {
   assert.equal(parseLodMode("?mode=desktop"), "progressive");
   assert.equal(parseLodMode("?lod=progressive"), "progressive");
   assert.equal(parseLodMode("?lod=full"), "full");
-  assert.equal(parseLodMode("?worldBenchmark=1&lod=FULL"), "full");
-  assert.equal(parseLodMode("?worldBenchmark=1&lod=invalid"), "progressive");
+  assert.equal(parseLodMode("?mode=desktop&lod=FULL"), "full");
+  assert.equal(parseLodMode("?mode=desktop&lod=invalid"), "progressive");
   console.log("  PASS: parseLodMode defaults to progressive and honors ?lod=full");
 
   console.log("=== 2. Hysteresis & Reversal Stability ===");
@@ -124,7 +121,6 @@ async function runUnitChecks() {
   assert.equal(stepHysteresis(true, 8999, 9000, 11000, true), false);
 
   let proxyState = false;
-  let canopyCulled = false;
   let pilesCulled = false;
   const mockBuildings = {
     setUseProxy(v) {
@@ -138,29 +134,15 @@ async function runUnitChecks() {
     },
     arePilesCulled: () => pilesCulled,
   };
-  let canopyDistEnabled = false;
-  const mockRoadsCanopy = {
-    setCanopyDistanceCullingEnabled(v) {
-      canopyDistEnabled = v;
-    },
-    setCanopyDistanceCulled(v) {
-      canopyCulled = Boolean(v);
-    },
-    isCanopyDistanceCulled: () => canopyCulled,
-  };
-
   const ctx = createMockSceneContext(new THREE.Vector3(0, 2500, 0));
   const lod = installProgressiveLod({
     sceneCtx: ctx,
     townBuildings: mockBuildings,
     coastalStructures: mockCoastal,
-    roadsAndCanopy: mockRoadsCanopy,
     initialMode: "progressive",
   });
-  assert.equal(canopyDistEnabled, true);
   assert.equal(lod.mode, "progressive");
   assert.equal(proxyState, false);
-  assert.equal(canopyCulled, false);
   assert.equal(pilesCulled, false);
 
   // Sweep outward 2500 -> 13000
@@ -178,30 +160,23 @@ async function runUnitChecks() {
 
   lod.update(10999);
   assert.equal(proxyState, false);
-  assert.equal(canopyCulled, false);
 
   lod.update(11000);
   assert.equal(proxyState, true);
-  assert.equal(canopyCulled, false);
 
   lod.update(11500);
-  assert.equal(canopyCulled, false);
   lod.update(11501);
-  assert.equal(canopyCulled, true);
 
-  // Slow oscillation inside buildings/canopy deadbands -> zero flicker
+  // Slow oscillation inside the buildings deadband -> zero flicker
   const tBeforeBldgOsc = lod.getMetrics().transitions;
   for (const d of [10900, 9500, 10800, 9600, 10500]) {
     lod.update(d);
     assert.equal(proxyState, true);
-    assert.equal(canopyCulled, true);
   }
   assert.equal(lod.getMetrics().transitions, tBeforeBldgOsc);
 
   // Sweep back inward
   lod.update(9499);
-  assert.equal(canopyCulled, true ? false : true);
-  assert.equal(canopyCulled, false);
   assert.equal(proxyState, true);
   lod.update(8999);
   assert.equal(proxyState, false);
@@ -223,9 +198,7 @@ async function runUnitChecks() {
   lod.setMode("full");
   lod.update(13000);
   assert.equal(proxyState, false);
-  assert.equal(canopyCulled, false);
   assert.equal(pilesCulled, false);
-  assert.equal(canopyDistEnabled, false);
   console.log("  PASS: Hysteresis bands, reversal cancellation, and ?lod=full verified");
 
   console.log("=== 3. Pier Detail (Substructure >3800/<3000 + Furniture >4800/<4000) ===");
@@ -265,7 +238,6 @@ async function runUnitChecks() {
   assert.equal(detailCtrl.getState().farFurniture, false);
   assert.equal(piles.layers.test(pierCtx.camera.layers), true);
   assert.equal(rail.layers.test(pierCtx.camera.layers), true);
-  assert.equal(utilities.children.at(-1).userData.noExport, true);
   assert.equal(utilities.children.at(-1).visible, true);
 
   // At 4200 ft: substructure culled (>3800), furniture STILL visible (<=4800)
@@ -302,17 +274,17 @@ async function runUnitChecks() {
 
   // Section / X-ray keeps both visible even at 6000 ft
   pierCtx.camera.position.set(100, 10 + 6000, 750);
-  pierCtx.layers.setVisible("townXray", true);
+  pierCtx.scene.userData.xray = true;
   pierCtx.runDraw();
   assert.equal(detailCtrl.getState().farSubstructure, false);
   assert.equal(detailCtrl.getState().farFurniture, false);
-  pierCtx.layers.setVisible("townXray", false);
+  pierCtx.scene.userData.xray = false;
 
   // ?lod=full keeps furniture visible at 6000 ft
   pierProgressive = false;
   pierCtx.runDraw();
   assert.equal(detailCtrl.getState().farFurniture, false);
-  console.log("  PASS: Pier detail substructure & furniture hysteresis + layer 1 picking + noExport verified");
+  console.log("  PASS: Pier detail substructure & furniture hysteresis + layer 1 picking verified");
 
   console.log("=== 4. Town Buildings Proxy Mesh, Raycast Picking & Flood Color Sync ===");
   const prevFetch = globalThis.fetch;
@@ -344,7 +316,6 @@ async function runUnitChecks() {
     const proxyPos = ch.proxyMesh.geometry.getAttribute("position");
     fullTris += fullPos.count / 3;
     proxyTris += proxyPos.count / 3;
-    assert.equal(ch.proxyMesh.userData.noExport, true);
     assert.equal(ch.proxyMesh.visible, false);
   }
   assert.equal(proxyTris, 3282 * 12);
@@ -392,38 +363,7 @@ async function runUnitChecks() {
   assert(Math.abs(proxyCol.getX(pr0.roofVStart) - firstChunk.proxyBaseColors[pr0.roofVStart * 3]) < 1e-5);
   console.log("  PASS: Buildings proxy triangles, layer 1 picking, getById/getBuildingFromHit, and color sync verified");
 
-  console.log("=== 5. Canopy Cull Distance Integration ===");
-  const cCtx = createMockSceneContext(new THREE.Vector3(0, 2500, 0));
-  const cMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 4);
-  for (let i = 0; i < 4; i++) {
-    cMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 10, 10, 0));
-    cMesh.setColorAt(i, new THREE.Color(0x22c55e));
-  }
-  const cCtrl = cullCanopy(cCtx, [cMesh], {
-    distanceCulling: true,
-    enterBelowFt: LOD_THRESHOLDS.canopy.enterBelowFt,
-    exitAboveFt: LOD_THRESHOLDS.canopy.exitAboveFt,
-  });
-  cCtx.runDraw();
-  assert.equal(cMesh.visible, true);
-  assert.equal(cCtrl.isDistanceCulled(), false);
-
-  cCtx.camera.position.set(0, 12000, 0);
-  cCtx.runDraw();
-  assert.equal(cMesh.visible, false);
-  assert.equal(cCtrl.isDistanceCulled(), true);
-
-  cCtx.camera.position.set(0, 10000, 0);
-  cCtx.runDraw();
-  assert.equal(cMesh.visible, false);
-
-  cCtx.camera.position.set(0, 9000, 0);
-  cCtx.runDraw();
-  assert.equal(cMesh.visible, true);
-  assert.equal(cCtrl.isDistanceCulled(), false);
-  console.log("  PASS: Canopy distance hysteresis verified");
-
-  console.log("=== 6. Viewshed Occlusion Invariance (Layer 1 Building Proxy Active) ===");
+  console.log("=== 5. Viewshed Occlusion Invariance (Layer 1 Building Proxy Active) ===");
   const prevDoc = globalThis.document;
   globalThis.document = {
     getElementById: () => null,
@@ -517,25 +457,13 @@ async function runBrowserAB(args) {
   }
 
   const pyScript = `
-import json, struct, sys, time
+import json, sys, time
 from playwright.sync_api import sync_playwright
 
 base_url = sys.argv[1]
 chrome_bin = sys.argv[2]
 altitudes = [13000, 10000, 6000, 2500]
 
-def verify_pier_glb(download):
-    # Read the exported file itself. Matching counts alone cannot catch lost CRS metadata.
-    with download.path().open("rb") as f:
-        magic, version, size, length, chunk = struct.unpack("<4sIII4s", f.read(20))
-        assert (magic, version, chunk) == (b"glTF", 2, b"JSON")
-        assert size == download.path().stat().st_size
-        doc = json.loads(f.read(length))
-    refs = [n["extras"]["georeference"] for n in doc["nodes"]
-            if "georeference" in n.get("extras", {})]
-    assert refs == [dict(crs="EPSG:2249", originStatePlaneFtUS=dict(E0=1013485.78, N0=2846356.57),
-                         verticalDatum="NAVD88", units="US_survey_feet",
-                         axes="+X East, +Y Up (ft NAVD88), -Z North", scope="pier")], refs
 
 def measure_session(p, lod_mode):
     browser = p.chromium.launch(executable_path=chrome_bin, args=["--enable-unsafe-swiftshader"])
@@ -547,7 +475,6 @@ def measure_session(p, lod_mode):
 
     url = f"{base_url}?mode=desktop&lod={lod_mode}"
     page.goto(url, wait_until="commit")
-    page.click("#load-town")
     page.wait_for_function("() => Boolean(window.__PTOWN_APP__)", timeout=180000, polling=200)
 
     #Wait for terrain tiles & initial settle
@@ -598,9 +525,7 @@ def measure_session(p, lod_mode):
         }""", alt)
         by_alt[str(alt)] = res
 
-    downloads = []
-    page.on("download", downloads.append)
-    # Picking, zoom roundtrip, tide float height, Ryder flood, and ROI export invariance
+    # Picking, zoom roundtrip, tide float height, Ryder flood invariance
     invariance = page.evaluate("""async () => {
       const app = window.__PTOWN_APP__;
       const { controls, raycaster, camera, renderer, scene } = app.sceneCtx;
@@ -748,19 +673,6 @@ def measure_session(p, lod_mode):
       const vsStats = app.viewshed.runViewshedPreset("commercial_harbor");
       app.viewshed.clearViewshed();
 
-      // 6. ROI Export GLB & OBJ parity at 13000 ft vs 2500 ft
-      setCam(0, 0, 0, 13000, 0.01);
-      const roiCenterGlbFar = await app.roiExport.exportRoi("center", "glb", { includeTerrainRoads: false });
-      const roiCenterObjFar = await app.roiExport.exportRoi("center", "obj", { includeTerrainRoads: false });
-      const roiPierGlbFar = await app.roiExport.exportRoi("pier", "glb", { includeTerrainRoads: false });
-      const roiPierObjFar = await app.roiExport.exportRoi("pier", "obj", { includeTerrainRoads: false });
-
-      setCam(0, 0, 0, 2500, 0.01);
-      const roiCenterGlbNear = await app.roiExport.exportRoi("center", "glb", { includeTerrainRoads: false });
-      const roiCenterObjNear = await app.roiExport.exportRoi("center", "obj", { includeTerrainRoads: false });
-      const roiPierGlbNear = await app.roiExport.exportRoi("pier", "glb", { includeTerrainRoads: false });
-      const roiPierObjNear = await app.roiExport.exportRoi("pier", "obj", { includeTerrainRoads: false });
-
       return {
         b0Id: b0.id,
         hitNearId,
@@ -781,23 +693,9 @@ def measure_session(p, lod_mode):
           targetSightlineClear: vsStats.targetSightlineClear,
           targetOccluderName: vsStats.targetOccluderName,
         },
-        roi: {
-          centerGlbFar: roiCenterGlbFar,
-          centerGlbNear: roiCenterGlbNear,
-          centerObjFar: roiCenterObjFar,
-          centerObjNear: roiCenterObjNear,
-          pierGlbFar: roiPierGlbFar,
-          pierGlbNear: roiPierGlbNear,
-          pierObjFar: roiPierObjFar,
-          pierObjNear: roiPierObjNear,
-        },
       };
     }""")
 
-    files = [d for d in downloads if d.suggested_filename == "Provincetown_MacMillan_Pier_Hero_ROI.glb"]
-    assert len(files) == 2, [d.suggested_filename for d in downloads]
-    for download in files:
-        verify_pier_glb(download)
     browser.close()
     assert not errors, f"Page errors in {lod_mode}: {errors}"
     return {"byAlt": by_alt, "invariance": invariance}
@@ -892,25 +790,12 @@ print("AB_RESULT_JSON=" + json.dumps({"full": full_res, "progressive": prog_res}
     assert(invP.vsStats.occludedRays > 0, "Expected building-occluded rays in viewshed");
     assert.deepEqual(invP.vsStats, invF.vsStats, "Viewshed stats must match between progressive and full at 13000 ft");
 
-    // ROI Export GLB & OBJ parity (far vs near, progressive vs full)
-    for (const key of ["centerGlb", "centerObj", "pierGlb", "pierObj"]) {
-      const pFar = invP.roi[`${key}Far`];
-      const pNear = invP.roi[`${key}Near`];
-      const fFar = invF.roi[`${key}Far`];
-      assert.equal(pFar.triangleCount, pNear.triangleCount, `${key} far/near tri mismatch`);
-      assert.equal(pFar.meshCount, pNear.meshCount, `${key} far/near mesh mismatch`);
-      assert.equal(pFar.byteLength, pNear.byteLength, `${key} far/near byteLength mismatch`);
-      assert.equal(pFar.triangleCount, fFar.triangleCount, `${key} prog/full tri mismatch`);
-      assert.equal(pFar.byteLength, fFar.byteLength, `${key} prog/full byteLength mismatch`);
-    }
     console.log(
       `  Invariance: building=${invP.b0Id} (insp="${invP.inspNearTitle}"), pier=${invP.pierFarKey}/${invP.supportFarKey}, ` +
-        `ferryBargeY=${invP.floatY.ferryBarge.toFixed(2)}, ryder=${JSON.stringify(invP.scores.map((s) => s.slice(0, 2)))}, ` +
-        `roiCenterGLB=${invP.roi.centerGlbFar.byteLength}B/${invP.roi.centerGlbFar.triangleCount}tris, ` +
-        `roiPierGLB=${invP.roi.pierGlbFar.byteLength}B/${invP.roi.pierGlbFar.triangleCount}tris`
+        `ferryBargeY=${invP.floatY.ferryBarge.toFixed(2)}, ryder=${JSON.stringify(invP.scores.map((s) => s.slice(0, 2)))}`
     );
-    console.log("  PASS: Pier hysteresis, T-Head selection and condition color, shadow pass, float travel and GLB georeference verified.");
-    console.log("  PASS: Browser A/B draw/triangle reduction, picking, tide float, Ryder flood scorecard, and ROI GLB/OBJ parity verified!");
+    console.log("  PASS: Pier hysteresis, T-Head selection and condition color, shadow pass and float travel verified.");
+    console.log("  PASS: Browser A/B draw/triangle reduction, picking, tide float, and Ryder flood scorecard verified!");
   } finally {
     if (serverProc) {
       serverProc.kill("SIGTERM");

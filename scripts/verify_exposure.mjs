@@ -180,7 +180,7 @@ try {
       getSeabedUniforms: () => ({ uWaterLevel: { value: 0 }, uSeabedTex: { value: null } }),
     },
     townBuildings: { setBuildingColors() {} },
-    roadsAndCanopy: { setRoadTint() {} },
+    roads: { setRoadTint() {} },
     labels: { addLabelWorld() {} },
     inspector: { registerHandler() {} },
     initialWaterLevelNAVD88: 4.35,

@@ -23,16 +23,12 @@ const pinPath = path.join(rootDir, "public", "data", "catalog-pin.json");
 const distDir = path.join(rootDir, "dist");
 
 const EXPECTED_CONSUMERS = [
-  "world",
   "terrain",
   "built",
   "flood",
   "marine",
   "weather",
-  "replay",
   "pier",
-  "relay",
-  "pack",
 ];
 
 const METADATA_ONLY_IDS = [

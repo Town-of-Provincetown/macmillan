@@ -5,7 +5,7 @@ interface Extension {
   snapshot(): unknown;
   restore(value: unknown): unknown;
 }
-type Extensions = Record<"section" | "comparison" | "replay", Extension>;
+type Extensions = Record<"section" | "comparison", Extension>;
 
 function layerCheckbox(id: string) {
   return document.querySelector<HTMLInputElement>(`#layer-list input[data-layer="${id}"]`);
@@ -30,7 +30,7 @@ function snapshot(app: AppController, extra: Extensions): PublicView {
         sceneCtx.layers.getLayer(id)?.visible ?? layerCheckbox(id)?.checked;
       return visible ? "1" : "0";
     }).join(""),
-    section: extra.section.snapshot(), comparison: extra.comparison.snapshot(), replay: extra.replay.snapshot(),
+    section: extra.section.snapshot(), comparison: extra.comparison.snapshot(),
   };
 }
 
@@ -75,7 +75,7 @@ export async function installShare(app: AppController, extra: Extensions) {
 
   const params = new URLSearchParams(location.search);
   if (params.has("asset")) {
-    if (!app.infraAlerts.openAssetFromUrlParam()) notice("Asset unavailable in this build");
+    if (!app.pierInfra.openAsset(params.get("asset")!.trim())) notice("Asset unavailable in this build");
     return;
   }
   if (!params.has("view")) return;
@@ -105,7 +105,7 @@ export async function installShare(app: AppController, extra: Extensions) {
         box.dispatchEvent(new Event("change",{bubbles:true}));
       }
     });
-    for (const key of ["comparison","section","replay"] as const) {
+    for (const key of ["comparison","section"] as const) {
       if (view[key] != null) await extra[key].restore(view[key]);
     }
     if (view.captured) notice("Frozen conditions from " + view.captured);

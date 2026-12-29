@@ -1,6 +1,4 @@
-import { cullCanopy } from "./cullCanopy";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { SceneContext } from "../core/scene";
 import { resolveCatalogPath } from "../core/catalog";
 import type { ClickableUserData, RoadSegment } from "../core/types";
@@ -24,32 +22,17 @@ export interface RoadsFile {
   segments: RoadSegment[];
 }
 
-export interface CanopyManifest {
-  version: number;
-  file: string;
-  count: number;
-  dtype: string;
-  endianness: string;
-  strideBytes: number;
-  speciesCounts: Record<string, number>;
-}
-
-export interface RoadsAndCanopyController {
+export interface RoadsController {
   roadsGroup: THREE.Group;
-  canopyGroup: THREE.Group;
   roadMesh: THREE.Mesh;
   markingsMesh: THREE.Mesh;
   segments: RoadSegment[];
   roadVertRanges: RoadVertRange[];
-  treeCount: number;
   setRoadTint: (colorFn: RoadColorFn) => void;
   resetRoadTints: () => void;
   setXrayMode: (enabled: boolean) => void;
   conformToTerrain: (terrain: TownTerrainController, dirtyBounds?: TerrainBounds[] | null) => void;
   getRoadFromHit: (obj: THREE.Object3D, faceIndex?: number | null) => RoadSegment | null;
-  setCanopyDistanceCullingEnabled: (enabled: boolean) => void;
-  setCanopyDistanceCulled: (culled: boolean | null) => void;
-  isCanopyDistanceCulled: () => boolean;
 }
 
 interface SegmentRibbonMeta {
@@ -435,7 +418,6 @@ function makeRoadRibbons(segments: RoadSegment[]): {
   );
   const roadUd = roadMesh.userData as ClickableUserData;
   roadUd.inspKey = "townRoad";
-  roadUd.noExport = true;
 
   const markGeo = new THREE.BufferGeometry();
   markGeo.setAttribute("position", new THREE.Float32BufferAttribute(markPos, 3));
@@ -455,7 +437,6 @@ function makeRoadRibbons(segments: RoadSegment[]): {
   const markingsMesh = new THREE.Mesh(markGeo, markMat);
   markingsMesh.name = "town-road-markings";
   markingsMesh.receiveShadow = true;
-  (markingsMesh.userData as ClickableUserData).noExport = true;
 
   return {
     roadMesh,
@@ -569,60 +550,15 @@ function addCorridorLabels(
   }
 }
 
-function buildEvergreenCrownGeometry(): THREE.BufferGeometry {
-  // Normalized unit height (0.28..1.0 above tree base), radius ~0.32
-  const lower = new THREE.ConeGeometry(0.32, 0.46, 6, 1, true);
-  lower.translate(0, 0.51, 0);
-  const upper = new THREE.ConeGeometry(0.24, 0.46, 6, 1, true);
-  upper.translate(0, 0.77, 0);
-  const merged = mergeGeometries([lower, upper], false);
-  lower.dispose();
-  upper.dispose();
-  merged.computeVertexNormals();
-  return merged;
-}
-
-function buildDeciduousCrownGeometry(): THREE.BufferGeometry {
-  // Multi-lobe stylized Cape coastal canopy (0.30..1.0 above tree base)
-  const mainLobe = new THREE.IcosahedronGeometry(0.36, 0);
-  mainLobe.scale(1.08, 0.86, 1.08);
-  mainLobe.translate(0, 0.68, 0);
-
-  const sideA = new THREE.IcosahedronGeometry(0.24, 0);
-  sideA.translate(0.16, 0.58, 0.11);
-
-  const merged = mergeGeometries([mainLobe, sideA], false);
-  mainLobe.dispose();
-  sideA.dispose();
-  merged.computeVertexNormals();
-  return merged;
-}
-
-export async function buildRoadsAndCanopy(
+export async function buildRoads(
   sceneCtx: SceneContext,
   labels: LabelManager
-): Promise<RoadsAndCanopyController> {
+): Promise<RoadsController> {
   const base = import.meta.env.BASE_URL;
   const roadsUrl = resolveCatalogPath("infrastructure.roads", base, "data/roads/roads.json");
-  const canopyManifestUrl = resolveCatalogPath("environment.canopy", base, "data/canopy/manifest.json");
-  const canopyBase = canopyManifestUrl.replace(/manifest\.json$/, "");
-  const [roadsRes, canopyManifestRes, treesBinRes] = await Promise.all([
-    fetch(roadsUrl),
-    fetch(canopyManifestUrl),
-    fetch(`${canopyBase}trees.bin`),
-  ]);
-
+  const roadsRes = await fetch(roadsUrl);
   if (!roadsRes.ok) throw new Error(`Failed to fetch roads.json (${roadsRes.status})`);
-  if (!canopyManifestRes.ok) {
-    throw new Error(`Failed to fetch canopy/manifest.json (${canopyManifestRes.status})`);
-  }
-  if (!treesBinRes.ok) throw new Error(`Failed to fetch canopy/trees.bin (${treesBinRes.status})`);
-
-  const [roadsData, canopyManifest, treesBuf] = await Promise.all([
-    roadsRes.json() as Promise<RoadsFile>,
-    canopyManifestRes.json() as Promise<CanopyManifest>,
-    treesBinRes.arrayBuffer(),
-  ]);
+  const roadsData = (await roadsRes.json()) as RoadsFile;
 
   // 1. Roads Layer
   const roadsGroup = new THREE.Group();
@@ -698,145 +634,6 @@ export async function buildRoadsAndCanopy(
     (attr.array as Float32Array).set(baseColors);
     attr.needsUpdate = true;
   }
-
-  // 2. Tree Canopy Layer (7,767 Int16 records: [x, y_navd88, z, height_ft, species_code])
-  const canopyGroup = new THREE.Group();
-  canopyGroup.name = "town-canopy";
-  sceneCtx.layers.registerLayer("canopy", canopyGroup, true);
-  sceneCtx.scene.add(canopyGroup);
-
-  const dv = new DataView(treesBuf);
-  const stride = canopyManifest.strideBytes || 10;
-  const count = Math.min(canopyManifest.count, Math.floor(treesBuf.byteLength / stride));
-
-  let evergreenCount = 0;
-  let deciduousCount = 0;
-  for (let i = 0; i < count; i++) {
-    const sp = dv.getInt16(i * stride + 8, true);
-    if (sp === 1 || sp === 3) deciduousCount++;
-    else evergreenCount++;
-  }
-
-  const trunkGeo = new THREE.CylinderGeometry(0.32, 0.52, 1.0, 5, 1, true);
-  trunkGeo.translate(0, 0.4, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.94,
-    flatShading: true,
-  });
-
-  const evergreenGeo = buildEvergreenCrownGeometry();
-  const deciduousGeo = buildDeciduousCrownGeometry();
-  const foliageMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.88,
-    metalness: 0.01,
-    flatShading: true,
-  });
-
-  const trunkIm = new THREE.InstancedMesh(trunkGeo, trunkMat, count);
-  trunkIm.name = "canopy-trunks";
-  trunkIm.receiveShadow = true;
-  (trunkIm.userData as ClickableUserData).noExport = true;
-
-  const everIm = new THREE.InstancedMesh(evergreenGeo, foliageMat, Math.max(1, evergreenCount));
-  everIm.name = "canopy-evergreen";
-  everIm.castShadow = !sceneCtx.isLowPowerGpu;
-  everIm.receiveShadow = true;
-  everIm.count = evergreenCount;
-  (everIm.userData as ClickableUserData).noExport = true;
-
-  const decIm = new THREE.InstancedMesh(deciduousGeo, foliageMat, Math.max(1, deciduousCount));
-  decIm.name = "canopy-deciduous";
-  decIm.castShadow = !sceneCtx.isLowPowerGpu;
-  decIm.receiveShadow = true;
-  decIm.count = deciduousCount;
-  (decIm.userData as ClickableUserData).noExport = true;
-
-  const m4 = new THREE.Matrix4();
-  const posVec = new THREE.Vector3();
-  const quat = new THREE.Quaternion();
-  const euler = new THREE.Euler();
-  const sclVec = new THREE.Vector3();
-  const colTmp = new THREE.Color();
-
-  // Species palettes
-  const PINE_PALETTE = [0x2b4e31, 0x335937, 0x3b633d, 0x26462b];
-  const BEECH_PALETTE = [0x546e3b, 0x627c42, 0x6c8648, 0x4b6435];
-  const SCRUB_PALETTE = [0x4c613e, 0x586b45, 0x61734b, 0x445638];
-  const SHADE_PALETTE = [0x3e6d37, 0x49793f, 0x538446, 0x376131];
-  const BARK_PALETTE = [0x4e3e30, 0x5a4838, 0x45372b];
-
-  let eIdx = 0;
-  let dIdx = 0;
-
-  for (let i = 0; i < count; i++) {
-    const off = i * stride;
-    const tx = dv.getInt16(off, true);
-    const ty = dv.getInt16(off + 2, true);
-    const tz = dv.getInt16(off + 4, true);
-    const th = Math.max(8, dv.getInt16(off + 6, true));
-    const sp = dv.getInt16(off + 8, true);
-
-    // Deterministic yaw & width jitter from integer position
-    const seed = ((tx * 73856093) ^ (tz * 19349663) ^ (i * 83492791)) >>> 0;
-    const u0 = (seed & 0xff) / 255;
-    const u1 = ((seed >> 8) & 0xff) / 255;
-    const yaw = u0 * Math.PI * 2;
-    const spread = 0.88 + u1 * 0.28;
-
-    // Trunk placement (sink base slightly into ground so zero float on slopes)
-    const trunkH = th * 0.42;
-    const trunkRad = Math.max(0.55, th * 0.032);
-    posVec.set(tx, ty - 1.0, tz);
-    euler.set(0, yaw, 0);
-    quat.setFromEuler(euler);
-    sclVec.set(trunkRad, trunkH, trunkRad);
-    m4.compose(posVec, quat, sclVec);
-    trunkIm.setMatrixAt(i, m4);
-    colTmp.setHex(BARK_PALETTE[seed % BARK_PALETTE.length]);
-    trunkIm.setColorAt(i, colTmp);
-
-    // Crown placement
-    posVec.set(tx, ty - 0.8, tz);
-    sclVec.set(th * spread, th, th * spread);
-    m4.compose(posVec, quat, sclVec);
-
-    if (sp === 1 || sp === 3) {
-      decIm.setMatrixAt(dIdx, m4);
-      const pal = sp === 1 ? BEECH_PALETTE : SHADE_PALETTE;
-      colTmp.setHex(pal[(seed >> 4) % pal.length]);
-      decIm.setColorAt(dIdx, colTmp);
-      dIdx++;
-    } else {
-      everIm.setMatrixAt(eIdx, m4);
-      const pal = sp === 0 ? PINE_PALETTE : SCRUB_PALETTE;
-      colTmp.setHex(pal[(seed >> 4) % pal.length]);
-      everIm.setColorAt(eIdx, colTmp);
-      eIdx++;
-    }
-  }
-
-  trunkIm.instanceMatrix.needsUpdate = true;
-  if (trunkIm.instanceColor) trunkIm.instanceColor.needsUpdate = true;
-  trunkIm.computeBoundingBox();
-  trunkIm.computeBoundingSphere();
-
-  everIm.instanceMatrix.needsUpdate = true;
-  if (everIm.instanceColor) everIm.instanceColor.needsUpdate = true;
-  everIm.computeBoundingBox();
-  everIm.computeBoundingSphere();
-
-  decIm.instanceMatrix.needsUpdate = true;
-  if (decIm.instanceColor) decIm.instanceColor.needsUpdate = true;
-  decIm.computeBoundingBox();
-  decIm.computeBoundingSphere();
-
-  canopyGroup.add(trunkIm);
-  if (evergreenCount > 0) canopyGroup.add(everIm);
-  if (deciduousCount > 0) canopyGroup.add(decIm);
-  sceneCtx.setupCsmObject(canopyGroup);
-  const canopyCull = cullCanopy(sceneCtx, [trunkIm, everIm, decIm]);
 
   function getRoadFromHit(
     obj: THREE.Object3D,
@@ -1148,19 +945,14 @@ export async function buildRoadsAndCanopy(
 
   return {
     roadsGroup,
-    canopyGroup,
     roadMesh,
     markingsMesh,
     segments: roadsData.segments,
     roadVertRanges,
-    treeCount: count,
     setRoadTint,
     resetRoadTints,
     setXrayMode,
     conformToTerrain,
     getRoadFromHit,
-    setCanopyDistanceCullingEnabled: canopyCull.setDistanceCullingEnabled,
-    setCanopyDistanceCulled: canopyCull.setDistanceCulled,
-    isCanopyDistanceCulled: canopyCull.isDistanceCulled,
   };
 }

@@ -13,7 +13,7 @@ On the f4dd461 data at +9.50 ft NAVD88 without rain, summing per building yielde
 | Baseline | 352 | $878,131,780 |
 | Ryder | 255 | $618,294,780 |
 
-The baseline includes 343 matched structures on 247 parcels and nine unmatched structures. Two- and three-project selections approximate the maximum of individual reach thresholds. Single projects and the all-four configuration use dedicated runs. MC-FRM probabilities exclude barrier effects. If a grid cannot be loaded, the controls return to the connected baseline and allow a retry. The prepared offline pack includes Ryder.
+The baseline includes 343 matched structures on 247 parcels and nine unmatched structures. Two- and three-project selections approximate the maximum of individual reach thresholds. Single projects and the all-four configuration use dedicated runs. MC-FRM probabilities exclude barrier effects. If a grid cannot be loaded, the controls return to the connected baseline and allow a retry.
 
 The illustrative trace searches four adjacent neighbors per cell in the active reach and terrain grids. Each visited cell must be wet at the structure's threshold within grid rounding, and at the current water level. The trace ends at a cell connected to the sea at −3 ft NAVD88. It is omitted where that connection cannot be demonstrated in one grid, in approximated project combinations, for rain alone and for MC-FRM. Cells measure 31.25 ft in the core and 62.5 ft outside it. The building center and modeled grade give a screening threshold. The model cannot determine arrival time, surveyed floor height or safe routes.
 

@@ -308,13 +308,11 @@ export function createAdaptationScenarioManager(params: {
       const ud = mesh.userData as ClickableUserData;
       ud.inspKey = "adaptationBarrier";
       ud.customData = spec;
-      ud.noExport = true;
       scGroup.add(mesh);
       clickableObjects.push(mesh);
 
       const line = new THREE.LineSegments(crestLineGeo, lineMat);
       line.renderOrder = 4;
-      (line.userData as ClickableUserData).noExport = true;
       scGroup.add(line);
     }
 

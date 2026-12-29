@@ -356,7 +356,6 @@ export async function buildLandmarks(
     lmGroup.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh) return;
-      if ((mesh.userData as ClickableUserData).noExport) return;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       const ud = mesh.userData as ClickableUserData;
@@ -421,7 +420,6 @@ export async function buildLandmarks(
     });
     const lens = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 3.2, 10), lensMat);
     lens.position.set(x, yLantern, z);
-    lens.userData.noExport = true;
     parent.add(lens);
 
     const haloMat = new THREE.MeshBasicMaterial({
@@ -433,7 +431,6 @@ export async function buildLandmarks(
     });
     const halo = new THREE.Mesh(new THREE.SphereGeometry(7.5, 12, 10), haloMat);
     halo.position.set(x, yLantern, z);
-    halo.userData.noExport = true;
     parent.add(halo);
 
     const pivot = new THREE.Group();
@@ -456,7 +453,6 @@ export async function buildLandmarks(
       const cone = new THREE.Mesh(beamGeo, beamMat);
       cone.rotation.z = dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
       cone.position.set(dir * (beamLen * 0.5), 0, 0);
-      cone.userData.noExport = true;
       pivot.add(cone);
     }
 
@@ -579,7 +575,6 @@ export async function buildLandmarks(
       });
       const monBeacon = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 8), monGlowMat);
       monBeacon.position.set(cx, yGround + 252.2, cz);
-      monBeacon.userData.noExport = true;
       lmGroup.add(monBeacon);
 
       const monHaloMat = new THREE.MeshBasicMaterial({
@@ -591,7 +586,6 @@ export async function buildLandmarks(
       });
       const monHalo = new THREE.Mesh(new THREE.SphereGeometry(5.5, 10, 8), monHaloMat);
       monHalo.position.set(cx, yGround + 252.2, cz);
-      monHalo.userData.noExport = true;
       lmGroup.add(monHalo);
 
       animatedBeacons.push({

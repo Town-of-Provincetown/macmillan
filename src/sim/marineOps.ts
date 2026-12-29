@@ -989,7 +989,6 @@ export async function createMarineOps(params: {
   waveHeatMesh.name = "marine-wave-exposure-heatmap";
   waveHeatMesh.renderOrder = 3;
   waveHeatMesh.frustumCulled = false;
-  (waveHeatMesh.userData as ClickableUserData).noExport = true;
   waveExposureGroup.add(waveHeatMesh);
 
   // 2. UKC Grounding Overlay Mesh (world-XZ LOD2/LOD1 seabed evaluation + marine mask)
@@ -1020,7 +1019,6 @@ export async function createMarineOps(params: {
   ukcMesh.name = "marine-ukc-grounding-overlay";
   ukcMesh.renderOrder = 2;
   ukcMesh.frustumCulled = false;
-  (ukcMesh.userData as ClickableUserData).noExport = true;
   ukcOverlayGroup.add(ukcMesh);
 
   // -------------------------------------------------------------------------
@@ -1201,7 +1199,6 @@ export async function createMarineOps(params: {
         mesh.name = `eelgrass-${bed.id}`;
         mesh.renderOrder = 2;
         mesh.frustumCulled = false;
-        (mesh.userData as ClickableUserData).noExport = true;
         registerClick(mesh, "eelgrassBed", bed);
         eelgrassGroup.add(mesh);
       }
@@ -1234,7 +1231,6 @@ export async function createMarineOps(params: {
         lines.name = `eelgrass-outline-${bed.id}`;
         lines.renderOrder = 3;
         lines.frustumCulled = false;
-        (lines.userData as ClickableUserData).noExport = true;
         eelgrassGroup.add(lines);
       }
     }
@@ -1288,7 +1284,6 @@ export async function createMarineOps(params: {
       lanternLocalY = aid.focalNavd88Ft - aid.seabedNavd88Ft;
       const optic = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 8), lensMat);
       optic.position.y = lanternLocalY;
-      optic.userData.noExport = true;
       registerClick(optic, "navAid", aid);
       root.add(optic);
     } else if (aid.kind === "breakwater_light" || aid.kind === "beacon") {
@@ -1319,7 +1314,6 @@ export async function createMarineOps(params: {
       lanternLocalY = towerH + 2.2;
       const optic = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.2, 10), lensMat);
       optic.position.y = lanternLocalY;
-      optic.userData.noExport = true;
       root.add(base, mast, dayboard, optic);
       registerClick(base, "navAid", aid);
       registerClick(mast, "navAid", aid);
@@ -1340,7 +1334,6 @@ export async function createMarineOps(params: {
       lanternLocalY = 11.2;
       const optic = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.0, 10), lensMat);
       optic.position.y = lanternLocalY;
-      optic.userData.noExport = true;
       root.add(skirt, tower, topPlate, optic);
       registerClick(skirt, "navAid", aid);
       registerClick(tower, "navAid", aid);
@@ -1353,7 +1346,6 @@ export async function createMarineOps(params: {
       haloMat
     );
     haloMesh.position.y = lanternLocalY;
-    haloMesh.userData.noExport = true;
     root.add(haloMesh);
 
     let ptLight: THREE.PointLight | null = null;

@@ -157,7 +157,6 @@ export type PierLayerKey =
   | "townBuildings"
   | "landmarks"
   | "roads"
-  | "canopy"
   | "modernization"
   | "coastalStructures"
   | "femaZones"
@@ -167,8 +166,6 @@ export type PierLayerKey =
   | "moorings"
   | "eelgrass"
   | "navAids"
-  | "emergencyRoutes"
-  | "townXray"
   | "pierInfra";
 
 export interface LayerRegistry {
@@ -202,7 +199,6 @@ export interface ConditionMeshEntry {
 export interface ClickableUserData {
   inspKey?: string;
   customData?: unknown;
-  noExport?: boolean;
   condMat?: THREE.MeshStandardMaterial;
 }
 
@@ -710,16 +706,6 @@ export type InfraAssetType =
 
 export type InfraMountKind = "deck" | "under_deck" | "buried" | "float" | "building";
 
-export type InfraTelemetryMode = "auto" | "manual" | "hybrid";
-
-export type OperationalStatus =
-  | "good"
-  | "warning"
-  | "not_working"
-  | "alarm"
-  | "comm_lost"
-  | "unknown";
-
 export interface PierInfraAsset {
   assetId: string;
   name: string;
@@ -740,72 +726,8 @@ export interface PierInfraAsset {
   headingRad: number;
   floatGroupId: string | null;
   upstreamId: string | null;
-  telemetryMode: InfraTelemetryMode;
-  sensorId: string | null;
   asBuiltRef: string | null;
   notes: string | null;
   source: string;
   rawProperties: Record<string, unknown>;
 }
-
-export interface InfraEventEntry {
-  timestampIso: string;
-  status: OperationalStatus;
-  message: string;
-  actor: string;
-}
-
-export interface InfraAssetRuntimeState {
-  assetId: string;
-  status: OperationalStatus;
-  metrics: Record<string, string | number | boolean>;
-  message: string;
-  acknowledged: boolean;
-  acknowledgedBy?: string;
-  lastHeartbeatAt: number;
-  updatedAt: number;
-  manualOverride: boolean;
-  manualNote?: string;
-  history: InfraEventEntry[];
-}
-
-export type InfraConnectionMode =
-  | "simulated"
-  | "connecting"
-  | "live_sse"
-  | "live_poll"
-  | "error";
-
-export interface InfraFeedStatus {
-  mode: InfraConnectionMode;
-  sourceName: string;
-  isLive: boolean;
-  endpointUrl: string | null;
-  hasStaffToken: boolean;
-  lastSyncAt: number | null;
-  lastError: string | null;
-}
-
-export interface InfraFeedAdapter {
-  readonly sourceName: string;
-  readonly isLive: boolean;
-  start?: (
-    onUpdate: (
-      updates: Array<
-        Partial<InfraAssetRuntimeState> & {
-          assetId: string;
-          authoritative?: boolean;
-        }
-      >
-    ) => void
-  ) => void;
-  stop?: () => void;
-  updateAsset?: (
-    assetId: string,
-    patch: Partial<InfraAssetRuntimeState> & { clearOverride?: boolean }
-  ) => Promise<void> | void;
-  getStatus?: () => InfraFeedStatus;
-  onStatusChange?: (cb: (status: InfraFeedStatus) => void) => () => void;
-}
-
-

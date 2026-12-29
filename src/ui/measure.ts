@@ -21,7 +21,6 @@ export function createMeasureTool(
   let lastDatum: Datum = "MLW";
   const measureGroup = new THREE.Group();
   measureGroup.name = "measure-tool-markers";
-  measureGroup.userData.noExport = true;
   scene.add(measureGroup);
 
   const btnMeasure = document.getElementById("btn-measure");
@@ -85,7 +84,6 @@ export function createMeasureTool(
       new THREE.SphereGeometry(2.2, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xf59e0b })
     );
-    dot.userData.noExport = true;
     dot.position.copy(worldPt);
     measureGroup.add(dot);
 
@@ -98,7 +96,6 @@ export function createMeasureTool(
         lineGeo,
         new THREE.LineBasicMaterial({ color: 0xfacc15 })
       );
-      line.userData.noExport = true;
       measureGroup.add(line);
       const d3 = a.distanceTo(b);
       const dh = Math.hypot(b.x - a.x, b.z - a.z);

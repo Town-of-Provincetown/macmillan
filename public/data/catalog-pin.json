@@ -13,20 +13,6 @@
     "strategy": "revert-catalog-pin"
   },
   "consumers": {
-    "world": {
-      "v2_issue": "#46",
-      "access_class": "mixed",
-      "reads": [
-        {
-          "id": "imagery.satellite",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "imagery.aerial",
-          "edition": "2026-12-14.1"
-        }
-      ]
-    },
     "terrain": {
       "v2_issue": "#48",
       "access_class": "reference-only",
@@ -90,10 +76,6 @@
         },
         {
           "id": "infrastructure.roads",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "environment.canopy",
           "edition": "2026-12-14.1"
         }
       ]
@@ -225,20 +207,6 @@
         }
       ]
     },
-    "replay": {
-      "v2_issue": "#58",
-      "access_class": "public",
-      "reads": [
-        {
-          "id": "water.astronomical",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "wind.observed",
-          "edition": "2026-12-14.1"
-        }
-      ]
-    },
     "pier": {
       "v2_issue": "#62",
       "access_class": "public",
@@ -252,121 +220,6 @@
           "id": "harbor.float-layout",
           "edition": "2026-12-14.1",
           "sha256": "17904960784c8156efd08d6d4d78167ab4e57b30d0952099b634b568fda3fc7e"
-        }
-      ]
-    },
-    "relay": {
-      "v2_issue": "#64",
-      "access_class": "restricted",
-      "reads": [
-        {
-          "id": "infrastructure.asset-registry",
-          "edition": "2026-12-14.1"
-        }
-      ]
-    },
-    "pack": {
-      "v2_issue": "#66",
-      "access_class": "public",
-      "reads": [
-        {
-          "id": "imagery.satellite",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "imagery.aerial",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "terrain.elevation",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "terrain.topobathy",
-          "edition": "2026-12-14.1",
-          "sha256": "8124d4a908a948d65aa4d66e9c1e466ce167da170d3d724d87c4cd8edbfa14a6"
-        },
-        {
-          "id": "coast.structures",
-          "edition": "2026-12-14.1",
-          "sha256": "037c162292ed21410332dea55a41882659cfb8c04dda6f68632bb93e5157143d"
-        },
-        {
-          "id": "property.buildings",
-          "edition": "2026-12-14.1",
-          "sha256": "53a46f5f87cbecb4c274237d9576d34cf73fdc42139105f5f6aa25404d165281"
-        },
-        {
-          "id": "property.landmarks",
-          "edition": "2026-12-14.1",
-          "sha256": "d213aeb663f31dc6ca7c6944dd0f553f5ae2f64458bca2835229750ed30ff584"
-        },
-        {
-          "id": "infrastructure.roads",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "environment.canopy",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "flood.reach",
-          "edition": "2026-12-14.1",
-          "sha256": "dc0765a3b1d08ba82f593562f5b4ab7f13d5fb3b636790465198e33c35ad5677"
-        },
-        {
-          "id": "flood.scenarios",
-          "edition": "2026-12-14.1",
-          "sha256": "dcb9b0e28515be51b3017b3b0b7d13036fa09c3bfbea19be94593812c2ac1ce7"
-        },
-        {
-          "id": "flood.exposure",
-          "edition": "2026-12-14.1",
-          "sha256": "ceb12609c9c760971c6e93a2f8c1cebe3c2893a1408d087a6f30442b7439dcc8"
-        },
-        {
-          "id": "flood.reference",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "marine.harbor-depth",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "marine.navigation",
-          "edition": "2026-12-14.1",
-          "sha256": "082b59da57f2de1db4b64808403a2a467733fe9c2cdc502666841608c3a81480"
-        },
-        {
-          "id": "coast.eelgrass-state",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "weather.current",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "coast.shoreline",
-          "edition": "2026-12-14.1",
-          "sha256": "e9a71a520dd2ea37aa962d35fe89ce635e2ae9b253ed2e20449d033c33944242"
-        },
-        {
-          "id": "harbor.replay",
-          "edition": "2026-12-14.1",
-          "sha256": "8722d80f9e9180fef7778ae2e658586285bb2cc0f4606519af3c60ec143aa429"
-        },
-        {
-          "id": "infrastructure.pier",
-          "edition": "2026-12-14.1",
-          "sha256": "60c9e7bc34a091afc76e08cf31d1572932c4ff6dc59fd98b2ca98cfd3c2fd89e"
-        },
-        {
-          "id": "infrastructure.asset-registry",
-          "edition": "2026-12-14.1"
-        },
-        {
-          "id": "operations.asset-status",
-          "edition": "2026-12-14.1"
         }
       ]
     }
@@ -413,27 +266,6 @@
         "reason": "Local CCS 2025 eelgrass boundary shapefile held in controlled Town GIS storage pending public vector export clearance; distinct from MassDEP statewide polygons (coast.eelgrass-state)."
       }
     },
-    "coast.shoreline": {
-      "id": "coast.shoreline",
-      "edition": "2026-12-14.1",
-      "title": "Long Point historical high-water shoreline comparison (1933, 1994, 2018)",
-      "status": "approved",
-      "synthetic": false,
-      "access": "public",
-      "redistribution": "permitted",
-      "attribution": "Commonwealth of Massachusetts, EEA / CZM and USGS",
-      "license": "Commonwealth of Massachusetts EEA / CZM planning use permission (supplied as is for planning)",
-      "provider": "Massachusetts Office of Coastal Zone Management (CZM) and U.S. Geological Survey (USGS)",
-      "steward": "Town of Provincetown Harbormaster Office",
-      "role": "source",
-      "metadata_only": false,
-      "max_age_seconds": null,
-      "distribution": {
-        "kind": "file",
-        "format": "geojson"
-      },
-      "local_path": "data/replay/shore.json"
-    },
     "coast.structures": {
       "id": "coast.structures",
       "edition": "2026-12-14.1",
@@ -454,27 +286,6 @@
         "format": "geojson"
       },
       "local_path": "data/terrain/coastal_structures.json"
-    },
-    "environment.canopy": {
-      "id": "environment.canopy",
-      "edition": "2026-12-14.1",
-      "title": "Ortho-derived tree canopy placements and species proxy grid (trees.bin)",
-      "status": "approved",
-      "synthetic": false,
-      "access": "public",
-      "redistribution": "permitted",
-      "attribution": "MassGIS \u00b7 OpenStreetMap contributors \u00b7 USGS 3DEP \u00b7 Town of Provincetown",
-      "license": "MassGIS Public Open Data + ODbL 1.0 (OSM landcover) + Public Domain (USGS 3DEP)",
-      "provider": "Town of Provincetown (derived from MassGIS Spring 2023 Orthos, OSM landcover, & USGS 3DEP)",
-      "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
-      "role": "derived",
-      "metadata_only": false,
-      "max_age_seconds": null,
-      "distribution": {
-        "kind": "reference",
-        "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer"
-      },
-      "local_path": "data/canopy/manifest.json"
     },
     "flood.exposure": {
       "id": "flood.exposure",
@@ -602,27 +413,6 @@
       },
       "local_path": "data/pier/macmillan_pier.json"
     },
-    "harbor.replay": {
-      "id": "harbor.replay",
-      "edition": "2026-12-14.1",
-      "title": "Provincetown Harbor deterministic 24-hour replay fixture (July 15 and December 21, 2024)",
-      "status": "approved",
-      "synthetic": false,
-      "access": "public",
-      "redistribution": "permitted",
-      "attribution": "NOAA CO-OPS 8446121; Iowa Environmental Mesonet (KPVC ASOS)",
-      "license": "U.S. Government public domain (NOAA CO-OPS) and IEM public domain ASOS archive",
-      "provider": "NOAA CO-OPS (station 8446121) and Iowa Environmental Mesonet (KPVC ASOS archive)",
-      "steward": "Town of Provincetown Harbormaster Office",
-      "role": "derived",
-      "metadata_only": false,
-      "max_age_seconds": null,
-      "distribution": {
-        "kind": "file",
-        "format": "csv"
-      },
-      "local_path": "data/replay/manifest.json"
-    },
     "imagery.aerial": {
       "id": "imagery.aerial",
       "edition": "2026-12-14.1",
@@ -642,28 +432,7 @@
         "kind": "reference",
         "url": "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer"
       },
-      "local_path": "data/earth/"
-    },
-    "imagery.satellite": {
-      "id": "imagery.satellite",
-      "edition": "2026-12-14.1",
-      "title": "Global and Cape-scale satellite and relief basemap tiles for MacMillan globe",
-      "status": "approved",
-      "synthetic": false,
-      "access": "public",
-      "redistribution": "prohibited",
-      "attribution": "NASA Blue Marble (GIBS); EOxCloudless by EOX IT Services GmbH (CC BY 4.0) / EOX::Maps",
-      "license": "NASA Earthdata public domain (Blue Marble); CC BY 4.0 (EOxCloudless Sentinel-2 by EOX IT Services GmbH)",
-      "provider": "NASA Earthdata GIBS & EOX IT Services GmbH",
-      "steward": "Town of Provincetown MacMillan Digital Twin Stewards",
-      "role": "service",
-      "metadata_only": false,
-      "max_age_seconds": 2592000,
-      "distribution": {
-        "kind": "service",
-        "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8"
-      },
-      "local_path": "data/earth/"
+      "local_path": "data/terrain/"
     },
     "infrastructure.asset-registry": {
       "id": "infrastructure.asset-registry",

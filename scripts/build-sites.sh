@@ -10,7 +10,6 @@ for ref in HEAD origin/production origin/staging; do
   (
     cd "$work"
     npm ci --no-audit --no-fund
-    node --check relay/server.mjs
     npm run build
     test -s dist/index.html
     echo "$sha" > dist/revision.txt
