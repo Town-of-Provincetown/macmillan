@@ -7,6 +7,10 @@ const { outputFiles } = await build({
   entryPoints: ["src/focus/bargeShape.ts"], bundle: true, format: "esm", write: false,
 });
 const b = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+const { outputFiles: floatFiles } = await build({
+  entryPoints: ["src/focus/bargeFloat.ts"], bundle: true, format: "esm", write: false,
+});
+const f = await import("data:text/javascript;base64," + Buffer.from(floatFiles[0].contents).toString("base64"));
 const near = (x, y, tol = 1e-6) => assert.ok(Math.abs(x - y) < tol, `${x} is not ${y}`);
 
 // Dimensions written on sheet 35.
@@ -48,4 +52,25 @@ for (const bad of ["", "%%%", btoa("{}"), btoa('[{"c":9,"f":"deck","a":1,"b":1}]
 assert.equal(b.feetInches(12.52), `12' 6"`);
 assert.equal(b.feetInches(3.999), `4' 0"`);
 assert.equal(fs.readFileSync("public/data/pier/drawings/steel-ferry-barge.pdf").subarray(0, 5).toString(), "%PDF-");
+
+// Floating: dry matches the drawing, and flooding lowers the flooded corner most.
+const freeboards = (...wet) => {
+  const p = f.floatPlane(new Set(wet));
+  return p && f.corners.map(c => f.aboveWater(p, c.x, b.deckY(c.x), c.z));
+};
+assert.deepEqual(freeboards(), [4, 5, 4, 5]);
+const lowest = r => r.indexOf(Math.min(...r));
+assert.equal(lowest(freeboards(1)), 0);
+assert.equal(lowest(freeboards(3)), 1);
+assert.equal(lowest(freeboards(4)), 2);
+assert.equal(lowest(freeboards(6)), 3);
+// Mirror images across the centerline, and no lean when a middle pair floods.
+const [p1, s1, p2, s2] = freeboards(4), [q1, r1, q2, r2] = freeboards(1);
+[[p1, q2], [s1, r2], [p2, q1], [s2, r1]].forEach(([u, w]) => near(u, w, .02));
+const pair = f.floatPlane(new Set([2, 5]));
+near(pair.c, 0, 1e-4);
+assert.ok(pair.a > 1);
+// No balance exists with an end pair or everything open.
+assert.equal(f.floatPlane(new Set([1, 4])), null);
+assert.equal(f.floatPlane(new Set([1, 2, 3, 4, 5, 6])), null);
 console.log("Close-up checks passed");

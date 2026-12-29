@@ -16,7 +16,15 @@ Sources: [the drawings](../public/data/pier/drawings/steel-ferry-barge.pdf), TP-
 | Frames and ballast | Shape from the typical section, which is not to scale. Four frames per container is an assumption |
 | Container numbers 1 to 6 | Ours. The drawings don't number them |
 
-Capacity is the gross volume up to the deck. Frames and ballast are not subtracted. The flooded view fills a container to the design waterline. It doesn't calculate how the barge sinks or lists.
+Capacity is the gross volume up to the deck. Frames and ballast are not subtracted. 
+**Floating.** **Show flooded** opens a container to the sea and works out how the barge settles and leans (`bargeFloat.ts`). The barge's weight, about 315 tons, comes from the level dry freeboard on sheet 35 and the scaled hull shape. A flooded container has water inside at the same level as outside.
+
+- Assumed: water fills 95% of a flooded container, the center of gravity is at the dry waterline, and the walls between containers are tight.
+- Left out: friction or jamming at the pile guides, the pull of the access float, changes in gangway load, tide and waves.
+- Changing the hull depth to 7', or those assumptions, moves the lowest corner by up to about 1.5'. Treat the corners as good to a foot or two.
+- With an end pair, two neighbors on one side, or more flooded, no level balance exists and the view says so.
+
+**Keys.** W A S D or the arrow keys move along the water, Q and E move down and up, and Shift is faster. The mouse orbits and zooms.
 
 **Damage marks.** Choose **Mark damage** and tap the steel, or type tape measurements to move a mark. Marks stay in that browser and in the copied link, after the `#`, which browsers don't send to the server. Anyone with the link can read them.
 

@@ -66,6 +66,13 @@
 .fv-field { display:block; font-size:13px; color:var(--wb-overlay-muted); margin-bottom:10px }
 .fv-field input { margin-top:3px; font-size:16px; color:var(--wb-overlay-text) }
 .fv-pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:end }
+.fv-corners { width:100%; border-collapse:collapse; margin-bottom:12px }
+.fv-corners th { text-align:left; font-weight:400 }
+.fv-corners td { text-align:right; white-space:nowrap; padding:3px 0 3px 10px; color:var(--wb-overlay-muted) }
+.fv-corners td:last-child { color:var(--wb-overlay-text); font-weight:650 }
+.fv-corners .low td:last-child { color:#fca5a5 }
+.fv-alarm { padding:8px 10px; border-radius:var(--wb-radius); background:#7f1d1d; color:#fff }
+@media (hover:none) { .fv-keys { display:none } }
 .fv-readout b { color:#fde68a }
 .fv-bar { position:absolute; left:12px; bottom:12px; right:344px; display:flex; flex-wrap:wrap; gap:8px }
 .fv-row { display:flex; gap:4px; padding:6px; background:var(--wb-overlay-panel); border-radius:var(--wb-radius) }

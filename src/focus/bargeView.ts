@@ -6,6 +6,7 @@ import {
   findings2016, grossVolume, measure, piles, pointOnFace,
   type ContainerId, type FaceId, type Mark, type Vec3,
 } from "./bargeShape";
+import { LEVEL, aboveWater, corners, floatPlane, type Plane } from "./bargeFloat";
 import type { FocusHandle } from "./index";
 import "./focus.css";
 
@@ -81,6 +82,12 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   let placing = false;
   let active = -1;
   const flooded = new Set<ContainerId>();
+  /** Where the barge floats now, where it is heading, and whether it can float at all. */
+  let plane: Plane = LEVEL;
+  let goal: Plane = LEVEL;
+  let sinks = false;
+  let settleT = 1;
+  let settleFrom: Plane = LEVEL;
   let marks: Mark[] = [];
   let fromLink = false;
 
@@ -116,6 +123,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     url.hash = hash();
     return url.href;
   }
+  const height = (ft: number) => `${feetInches(Math.abs(ft))} ${ft < -.04 ? "under water" : "above water"}`;
   const markPoint = (m: Mark) => V(pointOnFace(container(m.c)!, m.f, m.a, m.b));
 
   // ---- Labels ------------------------------------------------------------
@@ -132,34 +140,50 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     return { el, at, visible };
   }
   const whole = () => !alone;
+  /** Barge frame to the scene, after the barge settles. */
+  const onHull = (p: THREE.Vector3) => model.hull.localToWorld(p);
   for (const c of containers) {
     const l = label("fv-num", String(c.id), () =>
-      V([(c.x0 + c.x1) / 2, deckY((c.x0 + c.x1) / 2) + .4, (c.z0 + c.z1) / 2]).add(offset(c.id)),
+      onHull(V([(c.x0 + c.x1) / 2, deckY((c.x0 + c.x1) / 2) + .4, (c.z0 + c.z1) / 2]).add(offset(c.id))),
       () => whole(), () => select(c.id));
     l.el.setAttribute("aria-label", `Container ${c.id}: ${c.name}`);
     l.el.dataset.container = String(c.id);
     fixed.push(l);
   }
   for (const p of piles) fixed.push(label("fv-tag", p.id, () => V([p.x, 24.5, p.z]), () => show.surroundings && whole() && pull < .02));
-  findings2016.forEach((f, i) => fixed.push(label("fv-found", String(i + 1), () => V(f.at).add(offset(f.in)),
+  findings2016.forEach((f, i) => fixed.push(label("fv-found", String(i + 1), () => (f.at[2] < -10 ? V(f.at) : onHull(V(f.at).add(offset(f.in)))),
     () => show.findings && (whole() ? f.in !== undefined || pull < .02 : f.in === selected))));
-  const size = (text: string, a: Vec3, b: Vec3) => {
+  for (const c of corners) {
+    const l = label("fv-size", "", () => onHull(V([c.x, deckY(c.x) + .3, c.z])),
+      () => flooded.size > 0 && !sinks && whole() && pull < .02 && show.sea);
+    fixed.push({ ...l, visible: () => {
+      const on = l.visible();
+      if (on) {
+        const y = aboveWater(plane, c.x, deckY(c.x), c.z);
+        l.el.textContent = innerW < 700 ? `${feetInches(Math.abs(y))}${y < -.04 ? " under" : ""}` : height(y);
+      }
+      return on;
+    } });
+  }
+  const size = (text: string, a: Vec3, b: Vec3, dry = false) => {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(a), V(b)]),
       new THREE.LineBasicMaterial({ color: 0xfde68a, depthTest: false }));
     line.renderOrder = 5;
     sizes.add(line);
-    fixed.push(label("fv-size", text, () => V(a).add(V(b)).multiplyScalar(.5), () => sizes.visible));
+    fixed.push(label("fv-size", text, () => onHull(V(a).add(V(b)).multiplyScalar(.5)), () => sizes.visible && line.visible));
+    if (dry) dryLines.push(line);
   };
+  const dryLines: THREE.Line[] = [];
   const sizes = new THREE.Group();
-  scene.add(sizes);
+  model.hull.add(sizes);
   size("87'", [0, 5, 41], [87, 5, 41]);
   size("29' (scaled)", [0, 5, 33], [29, 5, 33]);
   size("29' (scaled)", [29, 5, 33], [58, 5, 33]);
   size("29' (scaled)", [58, 5, 33], [87, 5, 33]);
   size("30'", [91, 5, 0], [91, 5, 30]);
-  size("4' above water", [-1.5, 0, 31.5], [-1.5, 4, 31.5]);
-  size("5' above water", [88.5, 0, 31.5], [88.5, 5, 31.5]);
-  size("about 4' below (scaled)", [-1.5, -4, 31.5], [-1.5, 0, 31.5]);
+  size("4' above water", [-1.5, 0, 31.5], [-1.5, 4, 31.5], true);
+  size("5' above water", [88.5, 0, 31.5], [88.5, 5, 31.5], true);
+  size("about 4' below (scaled)", [-1.5, -4, 31.5], [-1.5, 0, 31.5], true);
 
   // ---- Camera ------------------------------------------------------------
   let tween: { t: number; from: [THREE.Vector3, THREE.Vector3]; to: [THREE.Vector3, THREE.Vector3] } | null = null;
@@ -234,6 +258,15 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
       if (tween.t === 1) tween = null;
       draw();
     }
+    if (settleT < 1) {
+      settleT = calm.matches ? 1 : Math.min(1, settleT + dt / 1.6);
+      const k = settleT * settleT * (3 - 2 * settleT);
+      const mix = (key: keyof Plane) => settleFrom[key] + (goal[key] - settleFrom[key]) * k;
+      plane = { a: mix("a"), b: mix("b"), c: mix("c") };
+      model.settle(plane, flooded);
+      draw();
+    }
+    moveByKeys(dt);
     controls.update();
     renderer.render(scene, camera);
     for (const { el, at, visible } of [...fixed, ...markLabels]) {
@@ -243,6 +276,63 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     }
   }
   controls.addEventListener("change", draw);
+
+  /** Work out where the barge will float, and ease it there. */
+  function refloat() {
+    const next = floatPlane(flooded);
+    sinks = next === null;
+    settleFrom = plane;
+    goal = next ?? LEVEL;
+    settleT = 0;
+    model.settle(plane, flooded);
+    draw();
+  }
+
+  // ---- Keyboard ----------------------------------------------------------
+  const moves: Record<string, Vec3> = {
+    KeyW: [0, 0, 1], ArrowUp: [0, 0, 1], KeyS: [0, 0, -1], ArrowDown: [0, 0, -1],
+    KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0],
+    KeyE: [0, 1, 0], KeyQ: [0, -1, 0],
+  };
+  const held = new Set<string>();
+  let fast = false;
+  function onKeyDown(e: KeyboardEvent) {
+    fast = e.shiftKey;
+    if (!moves[e.code] || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest?.("input")) return;
+    e.preventDefault();
+    held.add(e.code);
+    tween = null;
+    draw();
+  }
+  function onKeyUp(e: KeyboardEvent) {
+    fast = e.shiftKey;
+    held.delete(e.code);
+  }
+  const letGo = () => held.clear();
+  /** Slide the camera and the point it orbits together, along the water. */
+  function moveByKeys(dt: number) {
+    if (!held.size) return;
+    const sum = new THREE.Vector3();
+    for (const code of held) sum.add(V(moves[code]));
+    const ahead = controls.target.clone().sub(camera.position).setY(0);
+    // Looking straight down, "ahead" is the top of the screen.
+    if (ahead.length() < .01 * camera.position.distanceTo(controls.target)) {
+      ahead.set(0, 1, 0).applyQuaternion(camera.quaternion).setY(0);
+    }
+    ahead.normalize();
+    const right = new THREE.Vector3().crossVectors(ahead, new THREE.Vector3(0, 1, 0));
+    const speed = Math.max(8, camera.position.distanceTo(controls.target) * .55) * (fast ? 2.5 : 1) * dt;
+    const step = right.multiplyScalar(sum.x).addScaledVector(ahead, sum.z).add(new THREE.Vector3(0, sum.y, 0));
+    if (step.lengthSq() > 0) step.setLength(speed);
+    // Stay within reach of the barge.
+    const target = controls.target.clone().add(step).clamp(new THREE.Vector3(-60, -20, -70), new THREE.Vector3(150, 40, 90));
+    camera.position.add(target.clone().sub(controls.target));
+    controls.target.copy(target);
+    draw();
+  }
+  window.addEventListener("keydown", onKeyDown, true);
+  window.addEventListener("keyup", onKeyUp, true);
+  window.addEventListener("blur", letGo);
 
   function apply() {
     for (const [id, m] of model.containers) {
@@ -269,6 +359,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     model.trim.visible = !alone && pull < .02;
     model.surroundings.visible = show.surroundings && !alone && pull < .02;
     model.sea.visible = show.sea && !alone;
+    for (const l of dryLines) l.visible = flooded.size === 0;
     sizes.visible = show.sizes && !alone && pull < .02;
     for (const b of host.querySelectorAll<HTMLElement>("[data-show]")) b.setAttribute("aria-pressed", String(show[b.dataset.show as Show]));
     for (const b of host.querySelectorAll<HTMLElement>(".fv-num")) b.classList.toggle("on", Number(b.dataset.container) === selected);
@@ -290,7 +381,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   function render() {
     for (const { el } of markLabels) el.remove();
     markLabels = marks.map((m, i) => {
-      const l = label("fv-mark", String.fromCharCode(65 + i % 26), () => markPoint(m).add(offset(m.c)),
+      const l = label("fv-mark", String.fromCharCode(65 + i % 26), () => onHull(markPoint(m).add(offset(m.c))),
         () => whole() || m.c === selected, () => { selected = m.c; active = i; apply(); render(); });
       l.el.setAttribute("aria-label", `Damage mark ${String.fromCharCode(65 + i % 26)}`);
       l.el.classList.toggle("on", i === active);
@@ -304,6 +395,25 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     return items.length ? `<h3>Damage marks</h3><ul class="fv-list">${items.map(({ m, i }) =>
       `<li><button type="button" data-mark="${i}"><b>${String.fromCharCode(65 + i % 26)}</b> ${esc(m.n || "Damage")}, container ${m.c}</button></li>`).join("")}</ul>` : "";
   };
+  function floatReport() {
+    if (!flooded.size) return "";
+    const list = [...flooded].sort();
+    const title = `<h3>Floating with ${list.join(" and ")} flooded</h3>`;
+    if (sinks) return `${title}<p class="fv-alarm">The calculation finds no level where the barge can float. It would sink at one end or roll over. The model stays level here.</p>`;
+    const lean = Math.atan(goal.c) * 180 / Math.PI, tip = Math.atan(goal.b) * 180 / Math.PI;
+    const way = [
+      Math.abs(lean) >= .1 ? `${Math.abs(lean).toFixed(0)}° toward the ${lean > 0 ? "ferry" : "pier"} side` : "",
+      Math.abs(tip) >= .5 ? `${Math.abs(tip).toFixed(0)}° toward the ${tip > 0 ? "sea" : "shore"} end` : "",
+    ].filter(Boolean).join(" and ");
+    const near = containers.filter(c => !flooded.has(c.id) && aboveWater(goal, c.hatch[0], deckY(c.hatch[0]), c.hatch[1]) < 1);
+    return `${title}<p>${way ? `Leans about ${way}.` : "Stays nearly level."} Deck corners, dry and now:</p>
+      <table class="fv-corners">${corners.map(c => {
+        const y = aboveWater(goal, c.x, deckY(c.x), c.z);
+        return `<tr class="${y < .5 ? "low" : ""}"><th>${c.name}</th><td>${feetInches(deckY(c.x))}</td><td>${feetInches(y)}</td></tr>`;
+      }).join("")}</table>
+      ${near.length ? `<p class="fv-alarm">Water is within a foot of the hatch on container ${near.map(c => c.id).join(" and ")}, or over it. If that hatch leaks, more floods.</p>` : ""}
+      <p class="fv-note">An estimate, good to a foot or two at the corners. It assumes an open hole, tight walls between containers, and a barge free to move on its piles. Measure the real corners and compare: a big difference can mean another container is taking water.</p>`;
+  }
   const footer = `<p class="fv-note"><a href="${DRAWINGS}" target="_blank" rel="noopener">Drawings (PDF)</a> · 2003 as-built sheet 35 and 2016 inspection</p>`;
   function homePanel() {
     return `<h2>Pick a container</h2>
@@ -314,8 +424,10 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
       <button type="button" class="fv-main" data-act="place">Mark damage</button>
       ${marks.length || flooded.size ? `<button type="button" data-act="copy">Copy link with marks</button>` : ""}
       ${markList(() => true)}
+      ${floatReport()}
       ${show.findings ? `<h3>2016 inspection</h3><ol>${findings2016.map(f => `<li>${f.text}</li>`).join("")}</ol>` : ""}
-      <p class="fv-note">The numbers 1 to 6 are ours. The drawings don't number the containers.</p>${footer}`;
+      <p class="fv-note">The numbers 1 to 6 are ours. The drawings don't number the containers.</p>
+      <p class="fv-note fv-keys">Drag to orbit, scroll to zoom. W A S D or the arrow keys move, Q and E go down and up, Shift is faster.</p>${footer}`;
   }
   function containerPanel(id: ContainerId) {
     const c = container(id)!;
@@ -331,6 +443,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
         <button type="button" class="fv-main" data-act="place">Mark damage</button>
       </div>
       ${markList(m => m.c === id)}
+      ${floatReport()}
       <dl>
         <dt>Size</dt><dd>${c.x1 - c.x0}' long × 15' wide, about 8' deep</dd>
         <dt>Position</dt><dd>${c.x0}' to ${c.x1}' from the shore end</dd>
@@ -345,8 +458,10 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   function readout(m: Mark) {
     const p = pointOnFace(container(m.c)!, m.f, m.a, m.b);
     const water = `${feetInches(Math.abs(p[1]))} ${p[1] >= 0 ? "above" : "below"}`;
+    const now = aboveWater(goal, ...p);
     return axesOf(m.f).map(a => `${axisLabel[a]}: <b>${feetInches(measure(p)[a])}</b><br>`).join("") +
-      `<b>${water}</b> the normal waterline`;
+      `<b>${water}</b> the normal waterline` +
+      (flooded.size && !sinks ? `<br>As flooded: <b>${height(now)}</b>` : "");
   }
   function markPanel(m: Mark) {
     const face = facesOf(container(m.c)!).find(f => f.id === m.f)!;
@@ -380,7 +495,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     }
   }
   function zoomTo(m: Mark) {
-    const p = markPoint(m).add(offset(m.c));
+    const p = onHull(markPoint(m).add(offset(m.c)));
     const c = container(m.c)!;
     const out: Record<FaceId, Vec3> = {
       deck: [-.3, 1, .6], bottom: [-.3, -1, .5], side: [-.35, .25, c.z0 ? 1 : -1],
@@ -400,7 +515,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
     if (act === "home") select(null);
     if (act === "container") { active = -1; render(); }
     if (act === "alone") { alone = !alone; apply(); render(); look("corner"); }
-    if (act === "flood" && selected) { flooded.has(selected) ? flooded.delete(selected) : flooded.add(selected); if (flooded.has(selected)) show.deck = false; save(); apply(); render(); }
+    if (act === "flood" && selected) { flooded.has(selected) ? flooded.delete(selected) : flooded.add(selected); if (flooded.has(selected)) show.deck = false; save(); refloat(); apply(); render(); }
     if (act === "place") { placing = !placing; apply(); }
     if (act === "copy") void copy(b);
     if (act === "zoom") zoomTo(marks[active]);
@@ -437,7 +552,9 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   const ray = new THREE.Raycaster();
   let down: [number, number] | null = null;
   const canvas = renderer.domElement;
-  canvas.addEventListener("pointerdown", e => { down = e.isPrimary ? [e.clientX, e.clientY] : null; tween = null; });
+  canvas.addEventListener("pointerdown", e => { down = e.isPrimary ? [e.clientX, e.clientY] : null; tween = null;
+    // Give the arrow keys back to the model after someone uses the slider or a text field.
+    (document.activeElement as HTMLElement | null)?.blur(); });
   canvas.addEventListener("pointerup", e => {
     if (!down || !e.isPrimary || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     down = null;
@@ -467,11 +584,12 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   const onFull = () => { full.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen"; };
   document.addEventListener("fullscreenchange", onFull);
   onFull();
-  const onHash = () => { load(); active = -1; apply(); render(); };
+  const onHash = () => { load(); active = -1; refloat(); apply(); render(); };
   window.addEventListener("hashchange", onHash);
   const watcher = new ResizeObserver(resize);
   watcher.observe(host);
 
+  refloat();
   apply();
   render();
   camera.position.set(-60, 90, 130);
@@ -488,6 +606,9 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
       watcher.disconnect();
       document.removeEventListener("fullscreenchange", onFull);
       window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", letGo);
       controls.dispose();
       scene.traverse(o => {
         const m = o as THREE.Mesh;

@@ -3,6 +3,7 @@ import {
   BEAM, BILGE, BOTTOM, LENGTH, bilgeInset, bottomY, containers, deckY, facesOf, hullY, piles,
   type Container, type ContainerId, type FaceId,
 } from "./bargeShape";
+import { waterAt, type Plane } from "./bargeFloat";
 
 export interface ContainerModel {
   spec: Container;
@@ -15,6 +16,10 @@ export interface ContainerModel {
 
 export interface BargeModel {
   root: THREE.Group;
+  /** Everything that moves when the barge settles. */
+  hull: THREE.Group;
+  /** Float the barge on this water plane and refill the flooded containers to match. */
+  settle(plane: Plane, wet: ReadonlySet<ContainerId>): void;
   containers: Map<ContainerId, ContainerModel>;
   /** Fender and cleats run across containers, so they hide when the barge comes apart. */
   trim: THREE.Group;
@@ -46,9 +51,12 @@ function stations(c: Container): number[] {
   return between([p?.x0 ?? -1, 4, p?.x1 ?? -1, 45, 57, LENGTH - 4], c.x0, c.x1);
 }
 
+type Top = (x: number, z: number) => number;
+
 /** Heights of the long side from the deck (or a water level) down around the bilge. */
-function sideRow(c: Container, x: number, top: number): P[] {
+function sideRow(c: Container, x: number, topAt: Top): P[] {
   const z = (inset: number) => (c.z0 === 0 ? inset : BEAM - inset);
+  const top = topAt(x, z(0));
   const low = bottomY(x);
   const row: P[] = [[x, top, z(bilgeInset(x, top))]];
   for (let k = 0; k <= 8; k++) {
@@ -59,7 +67,7 @@ function sideRow(c: Container, x: number, top: number): P[] {
 }
 
 /** A vertical wall across the barge at x, following the rounded edge. */
-function crossWall(c: Container, x: number, top: number): THREE.BufferGeometry {
+function crossWall(c: Container, x: number, top: Top): THREE.BufferGeometry {
   const zs: number[] = [];
   for (let k = 0; k <= 8; k++) {
     const inset = BILGE * (1 - Math.cos((k / 8) * Math.PI / 2));
@@ -67,29 +75,29 @@ function crossWall(c: Container, x: number, top: number): THREE.BufferGeometry {
   }
   zs.push(15);
   return sheet([
-    zs.map((z): P => [x, top, z]),
-    zs.map((z): P => [x, Math.min(top, hullY(x, z)), z]),
+    zs.map((z): P => [x, top(x, z), z]),
+    zs.map((z): P => [x, Math.min(top(x, z), hullY(x, z)), z]),
   ]);
 }
 
-function shell(c: Container, top: (x: number) => number): Map<FaceId, THREE.BufferGeometry> {
+function shell(c: Container, top: Top): Map<FaceId, THREE.BufferGeometry> {
   const xs = stations(c);
   const p = c.pocket;
   const flat: [number, number] = c.z0 === 0 ? [BILGE, 15] : [15, BEAM - BILGE];
-  const grid = (z0: number, z1: number, y: (x: number) => number) => {
+  const grid = (z0: number, z1: number, y: Top) => {
     const zs = between(p ? [p.z0, p.z1] : [], z0, z1);
-    return sheet(xs.map(x => zs.map((z): P => [x, y(x), z])), (i, j) =>
+    return sheet(xs.map(x => zs.map((z): P => [x, y(x, z), z])), (i, j) =>
       !!p && xs[i] >= p.x0 && xs[i + 1] <= p.x1 && zs[j] >= p.z0 && zs[j + 1] <= p.z1);
   };
   const out = new Map<FaceId, THREE.BufferGeometry>();
   for (const { id } of facesOf(c)) {
     if (id === "deck") out.set(id, grid(c.z0, c.z1, top));
     if (id === "bottom") out.set(id, grid(...flat, bottomY));
-    if (id === "side") out.set(id, sheet(xs.map(x => sideRow(c, x, top(x)))));
-    if (id === "end") out.set(id, crossWall(c, c.x0 === 0 ? 0 : LENGTH, top(c.x0 === 0 ? 0 : LENGTH)));
-    if (id === "bulkX0") out.set(id, crossWall(c, c.x0, top(c.x0)));
-    if (id === "bulkX1") out.set(id, crossWall(c, c.x1, top(c.x1)));
-    if (id === "bulkZ") out.set(id, sheet(xs.map((x): P[] => [[x, top(x), 15], [x, bottomY(x), 15]])));
+    if (id === "side") out.set(id, sheet(xs.map(x => sideRow(c, x, top))));
+    if (id === "end") out.set(id, crossWall(c, c.x0 === 0 ? 0 : LENGTH, top));
+    if (id === "bulkX0") out.set(id, crossWall(c, c.x0, top));
+    if (id === "bulkX1") out.set(id, crossWall(c, c.x1, top));
+    if (id === "bulkZ") out.set(id, sheet(xs.map((x): P[] => [[x, top(x, 15), 15], [x, bottomY(x), 15]])));
   }
   return out;
 }
@@ -161,6 +169,16 @@ function buildFittings(c: Container, mats: Record<string, THREE.Material>): THRE
   return g;
 }
 
+/** Something fixed at one end whose other end rests on the barge. */
+interface Hinge { group: THREE.Group; from: P; foot: P }
+function hinge(part: THREE.Object3D, from: P, foot: P): Hinge {
+  const group = new THREE.Group();
+  group.position.set(...from);
+  part.position.sub(group.position);
+  group.add(part);
+  return { group, from, foot };
+}
+
 function truss(x: number, half: number, a: [number, number], b: [number, number], height: number, mat: THREE.Material) {
   const g = new THREE.Group();
   const n = 11;
@@ -179,8 +197,10 @@ function truss(x: number, half: number, a: [number, number], b: [number, number]
   return g;
 }
 
-function buildSurroundings(mats: Record<string, THREE.Material>): THREE.Group {
+/** Guides ride with the barge. Piles and pier stay put. Gangways and the access float hinge. */
+function buildSurroundings(mats: Record<string, THREE.Material>) {
   const g = new THREE.Group();
+  const guides = new THREE.Group();
   // Guide piles: 24 in, +23 cutoff. Shown to the harbor floor at -16.
   for (const p of piles) {
     const pile = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 39, 24), mats.pile);
@@ -191,7 +211,7 @@ function buildSurroundings(mats: Record<string, THREE.Material>): THREE.Group {
     const y = p.id === "SB3" ? 2.4 : deckY(p.x) - .6;
     if (p.pocket) continue;
     const back = p.z - 1.9, front = p.z + 2.1;
-    g.add(
+    (p.id === "SB3" ? g : guides).add(
       box(5.8, .5, .5, [p.x, y, back], mats.guide),
       box(.9, .9, front - back, [p.x - 2.3, y, (front + back) / 2], mats.guide),
       box(.9, .9, front - back, [p.x + 2.3, y, (front + back) / 2], mats.guide),
@@ -207,22 +227,25 @@ function buildSurroundings(mats: Record<string, THREE.Material>): THREE.Group {
   ].map(([a, b]) => new THREE.Vector2(a, b)));
   const float = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 16, bevelEnabled: false }), mats.float);
   float.rotation.y = Math.PI / 2;
-  g.add(float);
-  for (const x of [1.2, 14.5]) g.add(box(.9, .6, 1.4, [x, 2.7, -.5], mats.guide));
-  // Stairs and ramp from the access float up to the barge.
-  g.add(
-    box(4, .5, 2, [7, 3.4, -2.4], mats.alu), box(4, 1, 1.8, [7, 3.6, -.4], mats.alu),
-    beam([11.5, 3.1, -13], [11.5, 4.3, .8], .2, mats.alu),
+  const ramp = beam([11.5, 3.1, -13], [11.5, 4.3, .8], .2, mats.alu);
+  ramp.scale.x = 15;
+  const access = new THREE.Group().add(
+    float, box(.9, .6, 1.4, [1.2, 2.7, -.5], mats.guide), box(.9, .6, 1.4, [14.5, 2.7, -.5], mats.guide),
+    // Stairs and ramp from the access float up to the barge.
+    box(4, .5, 2, [7, 3.4, -2.4], mats.alu), box(4, 1, 1.8, [7, 3.6, -.4], mats.alu), ramp,
   );
-  (g.children[g.children.length - 1] as THREE.Mesh).scale.x = 15;
-  g.add(truss(20.3, 3, [-48.7, 17.6], [10.4, 4.7], 4, mats.alu));
-  g.add(truss(35, 3.2, [-48.7, 16.6], [4.4, 4.5], 3.4, mats.alu));
+  const hinges = [
+    hinge(access, [8, 0, -41], [8, 0, -1]),
+    hinge(truss(20.3, 3, [-48.7, 17.6], [10.4, 4.7], 4, mats.alu), [20.3, 17.6, -48.7], [20.3, 4.7, 10.4]),
+    hinge(truss(35, 3.2, [-48.7, 16.6], [4.4, 4.5], 3.4, mats.alu), [35, 16.6, -48.7], [35, 4.5, 4.4]),
+  ];
+  for (const h of hinges) g.add(h.group);
   // Edge of the pier, from the plan.
   g.add(
     box(62, 2.5, 12, [10.7, 15.3, -54.8], mats.pier),
     box(58, 2.5, 55, [70.7, 15.3, -33.4], mats.pier),
   );
-  return g;
+  return { group: g, guides, hinges };
 }
 
 function buildTrim(mats: Record<string, THREE.Material>): THREE.Group {
@@ -252,6 +275,7 @@ export function buildBarge(): BargeModel {
     pier: std(0xb8b2a6, { transparent: true, opacity: .35, depthWrite: false }), rubber: std(0x15191e),
   };
   const root = new THREE.Group();
+  const hull = new THREE.Group();
   const models = new Map<ContainerId, ContainerModel>();
   for (const spec of containers) {
     const group = new THREE.Group();
@@ -274,12 +298,7 @@ export function buildBarge(): BargeModel {
     }
     const frames = buildFrames(spec, mats);
     const fittings = buildFittings(spec, mats);
-    const parts = [...shell(spec, x => Math.max(0, bottomY(x))).values()];
-    const pos = parts.flatMap(g => Array.from(g.getAttribute("position").array));
-    const wet = new THREE.BufferGeometry();
-    wet.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    wet.computeVertexNormals();
-    const water = new THREE.Mesh(wet, std(0x1d9bf0, { transparent: true, opacity: .5, depthWrite: false }));
+    const water = new THREE.Mesh(new THREE.BufferGeometry(), std(0x1d9bf0, { transparent: true, opacity: .5, depthWrite: false }));
     // Sit just inside the plates, so the two surfaces don't flicker.
     const mx = (spec.x0 + spec.x1) / 2, mz = (spec.z0 + spec.z1) / 2;
     water.scale.set(.985, .97, .975);
@@ -287,15 +306,42 @@ export function buildBarge(): BargeModel {
     water.visible = false;
     group.add(frames, fittings, water);
     models.set(spec.id, { spec, group, faces, frames, fittings, water });
-    root.add(group);
+    hull.add(group);
   }
   const trim = buildTrim(mats);
-  const surroundings = buildSurroundings(mats);
+  const { group: surroundings, guides, hinges } = buildSurroundings(mats);
+  trim.add(guides);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(900, 48),
     std(0x2f7fa8, { transparent: true, opacity: .28, depthWrite: false }));
   sea.rotation.x = -Math.PI / 2;
   sea.position.set(43.5, 0, -8);
   sea.renderOrder = 2;
-  root.add(trim, surroundings, sea);
-  return { root, containers: models, trim, surroundings, sea };
+  hull.add(trim);
+  root.add(hull, surroundings, sea);
+
+  function settle(plane: Plane, wet: ReadonlySet<ContainerId>) {
+    const up = new THREE.Vector3(-plane.b, 1, -plane.c).normalize();
+    hull.quaternion.setFromUnitVectors(up, new THREE.Vector3(0, 1, 0));
+    // Turn about the middle, then bring the water plane to the sea surface.
+    const mid = new THREE.Vector3(LENGTH / 2, waterAt(plane, LENGTH / 2, BEAM / 2), BEAM / 2);
+    const turned = mid.clone().applyQuaternion(hull.quaternion);
+    hull.position.set(mid.x - turned.x, -turned.y, mid.z - turned.z);
+    hull.updateMatrixWorld(true);
+    for (const { group, from, foot } of hinges) {
+      const rest = hull.localToWorld(new THREE.Vector3(...foot));
+      const angle = (y: number, z: number) => Math.atan2(y - from[1], z - from[2]);
+      group.rotation.x = angle(foot[1], foot[2]) - angle(rest.y, rest.z);
+    }
+    for (const [id, m] of models) {
+      if (!wet.has(id)) continue;
+      const level: Top = (x, z) => Math.min(deckY(x), Math.max(hullY(x, z), waterAt(plane, x, z)));
+      const pos = [...shell(m.spec, level).values()].flatMap(g => Array.from(g.getAttribute("position").array));
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      geo.computeVertexNormals();
+      m.water.geometry.dispose();
+      m.water.geometry = geo;
+    }
+  }
+  return { root, hull, settle, containers: models, trim, surroundings, sea };
 }
