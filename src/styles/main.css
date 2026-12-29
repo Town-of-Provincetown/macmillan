@@ -2259,4 +2259,4 @@ body.touch:has(.inspector.open) #map-controls, body.touch:has(.inspector.open) .
   body:has(.inspector.open) :is(#map-controls, #btn-compass) { display: none; }
 }
 /* The cursor readout needs a mouse. */
-@media (hover: none), (max-width: 620px) { .topbar .telemetry { display: none; } }
+@media (hover: none), (max-width: 620px) { body #hover-readout { display: none; } }
