@@ -15,7 +15,8 @@
 The counts cover the whole town. They come from a model that uses the ground height at the center of each building.
 They do not predict damage or savings. See the [flood comparison](flood-comparison.md) for the method and its limits.
 
-To share the screen, open **Views** and choose **Copy view link**.
+To share the scenario, copy the address of the page. The address holds the water level, rain, wind, projection and projects.
+It does not hold the camera position.
 
 ## If something does not load
 

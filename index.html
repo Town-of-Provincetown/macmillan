@@ -7,14 +7,14 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230284c7'/><text x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='14' fill='white'>PT</text></svg>">
 <script>
 // Digital Twin opens inside WoodBlock. #/digital-twin/asset/<id> there is
-// ?asset=<id> here, and #/digital-twin/focus/<id> is ?focus=<id>.
+// ?asset=<id> here. The focus and scenarios sections work the same way.
 (() => {
   const query = new URLSearchParams(location.search)
-  const sections = ['asset', 'focus']
-  // A close-up in the Digital Twin menu has its own short address.
-  const closeups = {'ferry-barge': 'focus/ferryBarge'}
-  const full = path => closeups[path] || path
-  const short = path => Object.keys(closeups).find(id => closeups[id] === path) || path
+  const sections = ['asset', 'focus', 'scenarios']
+  // The screens in the Digital Twin menu have short addresses.
+  const menu = {'ferry-barge': 'focus/ferryBarge', scenarios: 'scenarios/start'}
+  const full = path => menu[path] || path
+  const short = path => Object.keys(menu).find(id => menu[id] === path) || path
   const named = id => /^[a-z0-9-]{1,90}$/i.test(id || '')
   const route = () => {
     const now = new URLSearchParams(location.search)
@@ -62,7 +62,8 @@
       const before = route()
       if (next === before) return
       show(next)
-      const sameSection = before.includes('/') && before.split('/')[0] === next.split('/')[0]
+      const section = path => full(path).split('/')[0]
+      const sameSection = before !== 'home' && section(before) === section(next)
       window.woodblock?.notify(next, sameSection ? 'replace' : 'push')
     }
   }

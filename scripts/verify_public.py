@@ -61,10 +61,5 @@ with sync_playwright() as p:
     assert result[0] == [352,255,878131780,618294780]
     assert [s[:2] for s in result[1:]] == [[1051,859],[1080,1080],[352,255]]
     page.screenshot(path=args.output/"ryder.jpg",quality=75)
-    link = page.evaluate("""() => {
-      document.getElementById('share-view').click();
-      return document.querySelector('#explore-tools input[readonly]').value;
-    }""")
-    assert "?view=1." in link
     assert not errors, errors
     browser.close()

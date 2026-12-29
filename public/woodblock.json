@@ -13,6 +13,13 @@
       "template": "full"
     },
     {
+      "id": "scenarios",
+      "name": "Scenarios",
+      "description": "Set the water level, rain, wind and proposed projects, and see what floods",
+      "keywords": ["storm surge", "flood", "tide", "wind", "waves", "sea level rise", "2030", "2050", "2070"],
+      "template": "full"
+    },
+    {
       "id": "ferry-barge",
       "name": "Ferry Barge",
       "description": "Close-up of the Steel Ferry Barge: its six containers, damage marks and how it floats when flooded",

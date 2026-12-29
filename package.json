@@ -12,7 +12,7 @@
     "verify:startup": "node --experimental-strip-types scripts/verify_startup.mjs",
     "verify:focus": "node scripts/verify_focus.mjs",
     "verify:structure": "node scripts/verify_structure.mjs",
-    "verify:view": "node --experimental-strip-types scripts/verify_view.mjs",
+    "verify:view": "node --experimental-strip-types scripts/verify_view.mjs && node --experimental-strip-types scripts/verify_scenario.mjs",
     "verify:catalog": "node --experimental-strip-types scripts/verify_catalog_pin.mjs",
     "verify:release": "${PYTHON:-python3} scripts/verify_release_flows.py",
     "typecheck": "tsc --noEmit"

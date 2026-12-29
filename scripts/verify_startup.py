@@ -77,16 +77,6 @@ async def verify(page, base_url):
     assert state[0] == 4800 and abs(state[1] - 10.05) < 1e-6, state  # Harbor, 15 ft MLW
     assert state[2] > 0, state
     assert await page.evaluate("__PTOWN_APP__.search.selectById('road:ryder')")
-    shared_url = await page.evaluate("""async () => {
-        const app = __PTOWN_APP__;
-        app.setDatum('NAVD88');
-        app.applyTideNAVD88(9.5);
-        await app.applyScenarios(['ryder_dune']);
-        document.getElementById('share-view').click();
-        return document.querySelector('#explore-tools input[readonly]').value;
-    }""")
-    assert "?view=1." in shared_url
-
     # The QR destination must start analysis and select its inspector without input.
     requests.clear()
     await page.goto(base_url + "?asset=elec-panel-thead")
@@ -97,7 +87,7 @@ async def verify(page, base_url):
     assert_priority(requests, "/pier/infra_lines.geojson")
 
     requests.clear()
-    await page.goto(shared_url)
+    await page.goto(base_url + "?scenarios=level950-ryder")
     await page.wait_for_function("!!window.__PTOWN_APP__")
     assert_priority(requests, "/flood/manifest.json")
     for grid in ("core", "town"):

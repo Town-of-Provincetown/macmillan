@@ -9,6 +9,7 @@ import { buildMacMillanPier } from "./pier/buildMacMillanPier";
 import type { MarineOpsController } from "./sim/marineOps";
 import type { ViewshedAndMassingController } from "./sim/viewshed";
 import { readView } from "./core/viewState";
+import { readScenario } from "./core/scenarioCode";
 import { startup } from "./ui/startup";
 import { handleGraphicsLoss, showGraphicsNotice, watchConnection } from "./ui/connection";
 import { initTownTerrain, type LoadedTileInfo } from "./town/terrain";
@@ -207,9 +208,10 @@ async function bootstrap(): Promise<void> {
   if (query.has("asset")) {
     const infra = await load("Infrastructure tools", () => import("./sim/pierInfra"));
     infra.prefetchPierInfra();
-  } else if (shared) {
+  } else if (shared || query.has("scenarios")) {
+    const projects = shared?.scenarios ?? readScenario(query.get("scenarios")!)?.projects ?? [];
     const flood = await load("Flood tools", () => import("./sim/floodEngine"));
-    flood.prefetchFloodData(shared.scenarios);
+    flood.prefetchFloodData(projects);
   }
   const [
     { wireUIAndInteractions },
@@ -227,7 +229,7 @@ async function bootstrap(): Promise<void> {
     { buildRoads },
     { initSection },
     { installFloodComparison },
-    { installShare },
+    { openAddress },
   ] = await load("Tools", () =>
     Promise.all([
       import("./ui/controls"),
@@ -245,7 +247,7 @@ async function bootstrap(): Promise<void> {
       import("./town/roads"),
       import("./ui/section"),
       import("./ui/floodComparison"),
-      import("./ui/share"),
+      import("./ui/openAddress"),
     ])
   );
   terrain.startTownStream();
@@ -460,7 +462,7 @@ async function bootstrap(): Promise<void> {
     search.update(tSec);
   };
   const queued = progress.finish();
-  await installShare(app, { section, comparison });
+  await openAddress(app, { section, comparison });
   if (queued.tide !== undefined) {
     app.applyTideNAVD88(queued.tide, "Custom Tide");
   }
@@ -471,13 +473,6 @@ async function bootstrap(): Promise<void> {
   if (input?.value && document.activeElement === input) {
     input.dispatchEvent(new Event("input"));
   }
-  window.addEventListener("twin-address", e => {
-    const params = new URLSearchParams(location.search);
-    const asset = params.get("asset");
-    if (asset) {
-      if (pierInfra.openAsset(asset)) e.preventDefault();
-    } else if (!params.has("focus")) inspector.closeAsset();
-  });
   Object.defineProperty(app, "lodMode", {
     get: () => progressiveLod.mode,
     enumerable: true,
@@ -503,8 +498,9 @@ document.addEventListener("click", (e) => {
   if (id) void openFocus(id);
 });
 window.addEventListener("twin-address", e => {
-  // An asset needs the full scene, which adds its own listener when it is ready.
-  if (followAddress() && !new URLSearchParams(location.search).has("asset")) e.preventDefault();
+  // An asset or a scenario needs the full scene, which adds its own listener when it is ready.
+  const params = new URLSearchParams(location.search);
+  if (followAddress() && !params.has("asset") && !params.has("scenarios")) e.preventDefault();
 });
 bootstrap().catch((err) => {
   console.error("MacMillan Pier Digital Twin failed to initialize:", err);

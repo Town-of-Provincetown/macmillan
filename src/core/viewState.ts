@@ -1,6 +1,7 @@
+// Opens the view links that people copied before scenarios had WoodBlock addresses.
 import type { Datum, FloodMode, ScenarioId, VisualizationMode } from "./types";
 
-// Reserve retired layer bits as null to keep v1 links aligned. Only built-in, public layers can be shared.
+// Reserve retired layer bits as null to keep v1 links aligned.
 export const layers = [
   "pierDeck", "substructure", "fingers", "marina", "westFloats", "watersheet",
   "buildings", "ferry", "utilities", "pierInfra", null, "ccsBathy",
@@ -62,14 +63,4 @@ export function readView(url = new URL(location.href)): PublicView | null {
     const raw = atob(values[0].slice(2).replaceAll("-","+").replaceAll("_","/"));
     return validate(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, c => c.charCodeAt(0)))));
   } catch { return null; }
-}
-
-export function viewUrl(view: PublicView, base = new URL(location.href)): URL {
-  const url = new URL(base.pathname,base.origin);
-  const clean = validate(view);
-  if (!clean) throw new Error("This view is outside the supported range.");
-  const bytes = new TextEncoder().encode(JSON.stringify(clean));
-  if (bytes.length > 3000) throw new Error("View is too large to share.");
-  url.searchParams.set("view","1."+btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,""));
-  return url;
 }

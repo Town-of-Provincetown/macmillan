@@ -6,7 +6,7 @@ Chromium/Playwright release verification suite for the Digital Twin.
   B  Graphics loss and offline notices
   C  Pier and Scenarios screens, feature checklist, layout, map controls, layer groups
   D  Lighting and water (Approach/Waterfront/T-Head x Dawn/Noon/Sunset/Night, Balanced/High, analysis)
-  E  Share view link (clipboard denied, /macmillan/ subpath, notices, ?asset=, exclusions)
+  E  Scenario addresses and old view links (/macmillan/ subpath, notices, ?asset=)
   F  All 4 barriers + all, <=200ms settle, race test, trace, storm exercise
   H  Pier cutaway presets/tides, hidden-face pick exclusion, toggle invariance/leaks, proposal, profile
 """
@@ -14,6 +14,7 @@ Chromium/Playwright release verification suite for the Digital Twin.
 from __future__ import annotations
 
 import argparse
+import base64
 import functools
 import http.server
 import json
@@ -120,6 +121,13 @@ def open_local_3d(
         "() => !!window.__PTOWN_APP__?.floodEngine && !!window.__PTOWN_APP__?.search",
         timeout=timeout_ms,
     )
+
+
+def old_view_link(base_url: str, **view: Any) -> str:
+    """A link in the format that people copied before scenarios had addresses."""
+    full = {"target": [-250, 15, 700], "tide": 9.5, "scenarios": [], "datum": "NAVD88", **view}
+    code = base64.urlsafe_b64encode(json.dumps(full).encode()).decode().rstrip("=")
+    return f"{base_url}?view=1.{code}"
 
 
 def show(page: Page, screen: str) -> None:
@@ -668,50 +676,39 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Block E (#34): Share View Link & Subpath Restoration
+# Block E (#34): Scenario Addresses & Old View Links
 # ---------------------------------------------------------------------------
 def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
-    print("\n=== Block E (#34): Clipboard-denied fallback, /macmillan/ restore, notices, ?asset= precedence, exclusions, extensions ===")
+    print("\n=== Block E (#34): Scenario addresses, old view links, notices, ?asset= precedence ===")
     ctx = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
     try:
         page = ctx.new_page()
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, subpath_url + "?token=secret")
-
-        page.evaluate("""async () => {
+        # A scenario address sets every part of the scenario.
+        settings = """() => {
             const app = __PTOWN_APP__;
-            app.setDatum('NAVD88');
-            app.applyTideNAVD88(9.5);
-            await app.applyScenarios(['ryder_dune']);
-            app.search.selectById('road:ryder');
-            navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard denied'));
-            document.getElementById('btn-views').click();
-            document.getElementById('share-view').click();
-        }""")
-        # Wait for clipboard fallback input[readonly]
-        link_input = page.locator('#explore-tools input[readonly]')
-        expect(link_input).to_be_visible(timeout=5000)
-        expect(page.locator('#explore-tools > span[role="status"]')).to_contain_text("Copy the selected link")
-        shared_url = link_input.input_value()
-        assert "/macmillan/?view=1." in shared_url, shared_url
-        assert "token" not in shared_url and "secret" not in shared_url, shared_url
+            const sc = app.floodEngine.getLastScorecard();
+            return {
+                screen: document.body.dataset.workspace,
+                level: app.state.waterLevelNAVD88, rain: app.state.rainfallInHr, flood: app.state.floodMode,
+                wind: app.marineOps.state.windPreset, projects: app.state.activeScenarios,
+                counts: [sc.baselineFloodedBuildings, sc.floodedBuildings],
+            };
+        }"""
+        open_local_3d(page, subpath_url + "?scenarios=level950-wind45x30-ryder")
+        assert page.evaluate(settings) == {"screen": "scenarios", "level": 9.5, "rain": 0, "flood": "connected",
+            "wind": "ne30", "projects": ["ryder_dune"], "counts": [352, 255]}
+        open_local_3d(page, subpath_url + "?scenarios=year2050-rain20")
+        got = page.evaluate(settings)
+        assert (got["rain"], got["flood"], got["projects"]) == (2, "mcfrm2050", []), got
+        open_local_3d(page, subpath_url + "?scenarios=level435-moat")
+        assert "This scenario address is not valid" in page.content()
 
-        # Section roundtrip
-        show(page, "pier")
-        page.click('#inspect-tools details.pier-profile summary')
-        page.click('#inspect-tools [data-bent="65"]')
-        page.evaluate("""() => {
-            const el = document.querySelector('#inspect-tools input[aria-label="Sample offset in feet"]');
-            el.value = '12';
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }""")
-        page.click('#btn-views')
-        page.click('#share-view')
-        ext_url = link_input.input_value()
-
-        # Restore on /macmillan/ in 3D: verifies exclusions + section + scenario
+        # Old links still open: they hold a place, a scenario and the pier cutaway.
+        ext_url = old_view_link(subpath_url, scenarios=["ryder_dune"], feature="road:ryder",
+            section={"bent": 65, "longitudinal": False, "reverse": False, "offset": 12, "proposed": False})
         open_local_3d(page, ext_url)
         restored_3d = page.evaluate("""() => {
             const app = __PTOWN_APP__;
@@ -740,7 +737,7 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
         assert page.evaluate("__PTOWN_APP__.inspector.selectedId()") == "infra:elec-panel-thead"
         assert not errors, errors
         print("  [Block E] PASS")
-        return {"sharedUrl": shared_url, "restored3d": restored_3d}
+        return {"restored3d": restored_3d}
     finally:
         ctx.close()
 
@@ -1085,12 +1082,12 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         out_3d = page.locator('#inspect-tools details.pier-profile output[aria-live="polite"]').inner_text()
         assert "Offset -15 ft" in out_3d, out_3d
 
-        page.click("#btn-views")
-        page.click("#share-view")
-        sec_url = page.locator("#explore-tools input[readonly]").input_value()
-
-        # Restore in 3D and compare output readings
-        open_local_3d(page, sec_url)
+        # An old link opens the same section with the same reading.
+        section = {"bent": 65, "longitudinal": False, "reverse": False, "offset": -15, "proposed": False}
+        section["bent"] = int(page.locator('#inspect-tools input[type="range"]').first.input_value())
+        tide = page.evaluate("__PTOWN_APP__.state.waterLevelNAVD88")
+        datum = page.evaluate("__PTOWN_APP__.state.datum")
+        open_local_3d(page, old_view_link(base_url, tide=tide, datum=datum, section=section))
         show(page, "pier")
         expect(page.locator('#inspect-tools details.pier-profile output[aria-live="polite"]')).to_have_text(out_3d, timeout=10000)
 

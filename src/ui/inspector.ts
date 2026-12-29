@@ -1,4 +1,5 @@
 import { drawingLink } from "../focus/drawings";
+import { place } from "./place";
 import type * as THREE from "three";
 import {
   M_TO_FT,
@@ -137,7 +138,7 @@ export function createInspector(
     const twin = window.twinAddress;
     if (!twin || new URLSearchParams(location.search).has("focus")) return;
     const id = assetOf(lastPayload);
-    twin.set(id ? `asset/${id}` : "home");
+    twin.set(id ? `asset/${id}` : place());
   }
 
   function closeAsset(): void {

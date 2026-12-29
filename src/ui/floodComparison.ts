@@ -208,10 +208,6 @@ export function installFloodComparison(app: AppController) {
   flood.onFloodChange(render);
   render();
   return {
-    snapshot() {
-      if (index < 0 && !selected) return undefined;
-      return { building: selected?.id, utc: index >= 0 ? exerciseAt(index)?.utc : undefined };
-    },
     restore(value: unknown) {
       if (!value || typeof value !== "object") return;
       const { building, utc } = value as {building?: unknown; utc?: unknown};

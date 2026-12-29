@@ -115,7 +115,6 @@ export function initSection(
     button.addEventListener("click", () => { profile.root.open = false; });
   });
   return {
-    snapshot: profile.snapshot,
     restore: profile.restore,
     update() {
       const visible = layers.isVisible("modernization");
