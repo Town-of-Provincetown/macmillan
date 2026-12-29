@@ -38,28 +38,34 @@
     history.replaceState(history.state, '', url)
   }
   const valid = path => path === 'home' || (sections.includes(path.split('/')[0]) && named(path.split('/')[1]))
-  // The frame address holds only the ID, so read the section from WoodBlock.
+  // The frame address first holds only the ID, so read the section from WoodBlock.
   // This opens the right screen at once instead of loading the pier first.
-  try {
-    const path = parent.location.hash.replace(/^#\/digital-twin\//, '')
-    if (path.includes('/') && valid(path)) show(path)
-  } catch { /* WoodBlock names the path again after the page is ready. */ }
+  const outer = () => {
+    try { return parent.location.hash.replace(/^#\/digital-twin\/?/, '') || 'home' } catch { return '' }
+  }
+  const first = location.hash.slice(1)
+  if (named(first) && outer().endsWith('/' + first) && valid(outer())) show(outer())
   const kit = document.createElement('script')
   kit.src = '/design-system/kit/v1/tool.js'
-  kit.onload = () => window.woodblockKit?.connect({
-    id: 'digital-twin',
-    route,
-    go(path) {
-      if (!valid(path)) return false
-      const before = route()
-      if (path === before) return true
-      show(path)
-      // Leaving an asset keeps the scene. Other changes open a new scene, after
-      // WoodBlock has its answer.
-      if (path !== 'home' || before.startsWith('focus/')) setTimeout(() => location.reload())
-      return true
-    }
-  })
+  kit.onload = () => {
+    if (!window.woodblockKit) return
+    window.woodblockKit.connect({
+      id: 'digital-twin',
+      route,
+      go(path) {
+        if (!valid(path)) return false
+        const before = route()
+        if (path === before) return true
+        show(path)
+        // Leaving an asset keeps the scene. Other changes open a new scene, after
+        // WoodBlock has its answer.
+        if (path !== 'home' || before.startsWith('focus/')) setTimeout(() => location.reload())
+        return true
+      }
+    })
+    // Closing a close-up opens the pier here. Tell WoodBlock, so its address follows.
+    if (valid(outer()) && outer() !== route()) window.woodblock.notify(route())
+  }
   document.head.append(kit)
 })()
 </script>
