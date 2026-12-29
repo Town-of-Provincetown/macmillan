@@ -6,7 +6,8 @@ import {
   findings2016, grossVolume, measure, piles, pointOnFace,
   type ContainerId, type FaceId, type Mark, type Vec3,
 } from "./bargeShape";
-import { LEVEL, aboveWater, corners, floatPlane, type Plane } from "./bargeFloat";
+import { LEVEL, aboveWater, type Plane } from "../structure/buoyancy";
+import { bargeStructure, floatPlane } from "./bargeFloat";
 import type { FocusHandle } from "./index";
 import "./focus.css";
 
@@ -153,13 +154,13 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   for (const p of piles) fixed.push(label("fv-tag", p.id, () => V([p.x, 24.5, p.z]), () => show.surroundings && whole() && pull < .02));
   findings2016.forEach((f, i) => fixed.push(label("fv-found", String(i + 1), () => (f.at[2] < -10 ? V(f.at) : onHull(V(f.at).add(offset(f.in)))),
     () => show.findings && (whole() ? f.in !== undefined || pull < .02 : f.in === selected))));
-  for (const c of corners) {
-    const l = label("fv-size", "", () => onHull(V([c.x, deckY(c.x) + .3, c.z])),
+  for (const { at } of bargeStructure.corners) {
+    const l = label("fv-size", "", () => onHull(V([at[0], at[1] + .3, at[2]])),
       () => flooded.size > 0 && !sinks && whole() && pull < .02 && show.sea);
     fixed.push({ ...l, visible: () => {
       const on = l.visible();
       if (on) {
-        const y = aboveWater(plane, c.x, deckY(c.x), c.z);
+        const y = aboveWater(plane, at);
         l.el.textContent = innerW < 700 ? `${feetInches(Math.abs(y))}${y < -.04 ? " under" : ""}` : height(y);
       }
       return on;
@@ -405,13 +406,13 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
       Math.abs(lean) >= .1 ? `${Math.abs(lean).toFixed(0)}° toward the ${lean > 0 ? "ferry" : "pier"} side` : "",
       Math.abs(tip) >= .5 ? `${Math.abs(tip).toFixed(0)}° toward the ${tip > 0 ? "sea" : "shore"} end` : "",
     ].filter(Boolean).join(" and ");
-    const near = containers.filter(c => !flooded.has(c.id) && aboveWater(goal, c.hatch[0], deckY(c.hatch[0]), c.hatch[1]) < 1);
+    const near = bargeStructure.openings.filter(o => !flooded.has(Number(o.compartment) as ContainerId) && aboveWater(goal, o.at) < 1);
     return `${title}<p>${way ? `Leans about ${way}.` : "Stays nearly level."} Deck corners, dry and now:</p>
-      <table class="fv-corners">${corners.map(c => {
-        const y = aboveWater(goal, c.x, deckY(c.x), c.z);
-        return `<tr class="${y < .5 ? "low" : ""}"><th>${c.name}</th><td>${feetInches(deckY(c.x))}</td><td>${feetInches(y)}</td></tr>`;
+      <table class="fv-corners">${bargeStructure.corners.map(c => {
+        const y = aboveWater(goal, c.at);
+        return `<tr class="${y < .5 ? "low" : ""}"><th>${c.name}</th><td>${feetInches(c.at[1])}</td><td>${feetInches(y)}</td></tr>`;
       }).join("")}</table>
-      ${near.length ? `<p class="fv-alarm">Water is within a foot of the hatch on container ${near.map(c => c.id).join(" and ")}, or over it. If that hatch leaks, more floods.</p>` : ""}
+      ${near.length ? `<p class="fv-alarm">Water is within a foot of the hatch on container ${near.map(o => o.compartment).join(" and ")}, or over it. If that hatch leaks, more floods.</p>` : ""}
       <p class="fv-note">An estimate, good to a foot or two at the corners. It assumes an open hole, tight walls between containers, and a barge free to move on its piles. Measure the real corners and compare: a big difference can mean another container is taking water.</p>`;
   }
   const footer = `<p class="fv-note"><a href="${DRAWINGS}" target="_blank" rel="noopener">Drawings (PDF)</a> · 2003 as-built sheet 35 and 2016 inspection</p>`;
@@ -458,7 +459,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   function readout(m: Mark) {
     const p = pointOnFace(container(m.c)!, m.f, m.a, m.b);
     const water = `${feetInches(Math.abs(p[1]))} ${p[1] >= 0 ? "above" : "below"}`;
-    const now = aboveWater(goal, ...p);
+    const now = aboveWater(goal, p);
     return axesOf(m.f).map(a => `${axisLabel[a]}: <b>${feetInches(measure(p)[a])}</b><br>`).join("") +
       `<b>${water}</b> the normal waterline` +
       (flooded.size && !sinks ? `<br>As flooded: <b>${height(now)}</b>` : "");

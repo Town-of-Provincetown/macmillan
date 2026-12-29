@@ -3,14 +3,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { build } from "esbuild";
 
-const { outputFiles } = await build({
-  entryPoints: ["src/focus/bargeShape.ts"], bundle: true, format: "esm", write: false,
-});
-const b = await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
-const { outputFiles: floatFiles } = await build({
-  entryPoints: ["src/focus/bargeFloat.ts"], bundle: true, format: "esm", write: false,
-});
-const f = await import("data:text/javascript;base64," + Buffer.from(floatFiles[0].contents).toString("base64"));
+const load = async file => {
+  const { outputFiles } = await build({ entryPoints: [file], bundle: true, format: "esm", write: false });
+  return import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
+};
+const b = await load("src/focus/bargeShape.ts");
+const f = await load("src/focus/bargeFloat.ts");
+const e = await load("src/structure/buoyancy.ts");
 const near = (x, y, tol = 1e-6) => assert.ok(Math.abs(x - y) < tol, `${x} is not ${y}`);
 
 // Dimensions written on sheet 35.
@@ -56,9 +55,10 @@ assert.equal(fs.readFileSync("public/data/pier/drawings/steel-ferry-barge.pdf").
 // Floating: dry matches the drawing, and flooding lowers the flooded corner most.
 const freeboards = (...wet) => {
   const p = f.floatPlane(new Set(wet));
-  return p && f.corners.map(c => f.aboveWater(p, c.x, b.deckY(c.x), c.z));
+  return p && f.bargeStructure.corners.map(c => e.aboveWater(p, c.at));
 };
 assert.deepEqual(freeboards(), [4, 5, 4, 5]);
+near(f.dryWeight, 315.4, .5);
 const lowest = r => r.indexOf(Math.min(...r));
 assert.equal(lowest(freeboards(1)), 0);
 assert.equal(lowest(freeboards(3)), 1);

@@ -3,7 +3,7 @@ import {
   BEAM, BILGE, BOTTOM, LENGTH, bilgeInset, bottomY, containers, deckY, facesOf, hullY, piles,
   type Container, type ContainerId, type FaceId,
 } from "./bargeShape";
-import { waterAt, type Plane } from "./bargeFloat";
+import { waterAt, type Plane } from "../structure/buoyancy";
 
 export interface ContainerModel {
   spec: Container;

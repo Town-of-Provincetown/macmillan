@@ -16,8 +16,9 @@ Sources: [the drawings](../public/data/pier/drawings/steel-ferry-barge.pdf), TP-
 | Frames and ballast | Shape from the typical section, which is not to scale. Four frames per container is an assumption |
 | Container numbers 1 to 6 | Ours. The drawings don't number them |
 
-Capacity is the gross volume up to the deck. Frames and ballast are not subtracted. 
-**Floating.** **Show flooded** opens a container to the sea and works out how the barge settles and leans (`bargeFloat.ts`). The barge's weight, about 315 tons, comes from the level dry freeboard on sheet 35 and the scaled hull shape. A flooded container has water inside at the same level as outside.
+Capacity is the gross volume up to the deck. Frames and ballast are not subtracted.
+
+**Floating.** **Show flooded** opens a container to the sea and works out how the barge settles and leans, with the [buoyancy engine](structures.md). The barge's weight, about 315 tons, comes from the level dry freeboard on sheet 35 and the scaled hull shape. A flooded container has water inside at the same level as outside.
 
 - Assumed: water fills 95% of a flooded container, the center of gravity is at the dry waterline, and the walls between containers are tight.
 - Left out: friction or jamming at the pile guides, the pull of the access float, changes in gangway load, tide and waves.
@@ -31,6 +32,7 @@ Capacity is the gross volume up to the deck. Frames and ballast are not subtract
 ## Add an asset
 
 1. Add its id and loader to `src/focus/index.ts`. Use the asset's Inspector key as the id, and its card gets the **Open close-up** button.
-2. Export `mount(host, close)` from a new module. Return `destroy()`.
-3. Record which dimensions are written on the drawings and which are scaled.
-4. Extend `scripts/verify_focus.mjs` and run `npm run verify:focus`.
+2. Describe its shape in the [structure format](structures.md). A structure that floats gets flooding from the same engine.
+3. Export `mount(host, close)` from a new module. Return `destroy()`.
+4. Record which dimensions are written on the drawings and which are scaled.
+5. Extend `scripts/verify_focus.mjs` and run `npm run verify:focus`.
