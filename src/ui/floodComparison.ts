@@ -32,8 +32,8 @@ export function installFloodComparison(app: AppController) {
       The model cannot establish surveyed floor levels, arrival times, safe routes or actual damage.
     </details>
     <details id="exercise-panel"><summary>Simulated storm exercise</summary>
-      <p>Synthetic water levels, modeled exposure and hypothetical barriers. No observed storm or weather record.
-      Live pinning stops during the exercise. Rain and weather remain user settings.</p>
+      <p>Synthetic water levels, modeled exposure and hypothetical barriers. No observed storm.
+      Live pinning stops during the exercise. Rain stays as you set it.</p>
       <output id="exercise-time"></output>
       <input id="exercise-index" type="range" min="0" max="${exercise.samples.length-1}" step="1" value="0"
         aria-label="Exercise time in six-minute steps" style="width:100%">
@@ -96,7 +96,7 @@ export function installFloodComparison(app: AppController) {
     const ground = formatElev(b.groundNavd88Ft, state.datum);
     const label = (selected.addr || b.id) + " · " + (count ? count + " structure(s) on parcel" : "no parcel match");
     if (state.floodMode !== "connected") {
-      info.textContent = label + ". Switch to Connected for threshold and path.";
+      info.textContent = label + ". Choose This level for threshold and path.";
       return;
     }
     const threshold = buildingThreshold(b, state.activeScenarios);
@@ -157,13 +157,10 @@ export function installFloodComparison(app: AppController) {
     }
     if (index < 0) {
       unpin();
-      env.applyDateIso(exercise.startUTC.slice(0,10));
     }
     index = i;
     slider.value = String(i);
     output.textContent = sample.label + " · " + sample.tide.toFixed(2) + " ft NAVD88";
-    // This January exercise runs 09:00–15:00 EST.
-    env.applySun(9 + i * exercise.intervalSec / 3600);
     app.applyTideNAVD88(sample.tide, "Simulated exercise");
   }
   function seek(i: number) {

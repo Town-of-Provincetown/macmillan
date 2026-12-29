@@ -1,8 +1,8 @@
 # Show the waterfront in a meeting
 
 1. Open [Digital Twin](https://town-of-provincetown.github.io/woodblock/#/digital-twin). Wait until the loading notice closes.
-2. Open **Views** and choose **Presentation** for large buttons. Press `Escape` to leave it.
-3. Search for `Ryder Street`. Open **Simulate**, choose **Connected** and set the rain to zero.
+2. Choose **Full screen**. A large touch display shows bigger buttons by itself.
+3. Search for `Ryder Street`. Open **Scenarios**, choose **This level** and set the rain to zero.
 4. Set the datum to **NAVD88** and the water to **+9.50 ft**.
 5. Switch between **Baseline** and **Ryder**. The camera does not move.
 

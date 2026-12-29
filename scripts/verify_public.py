@@ -32,7 +32,7 @@ with sync_playwright() as p:
       observer.observe(document.body, {subtree:true,childList:true});
     })""")
     page.on("console",lambda msg: print(msg.text,flush=True) if msg.text.startswith("Startup") else None)
-    page.goto(args.url + "?mode=desktop", wait_until="commit")
+    page.goto(args.url + "?perf=balanced", wait_until="commit")
     page.wait_for_function("!!window.__PTOWN_APP__")
     page.screenshot(path=args.output/"pier.jpg",quality=75)
     result = page.evaluate("""async () => {
@@ -45,7 +45,7 @@ with sync_playwright() as p:
         if (!app.sceneCtx.layers.getLayer(key)?.children.length) throw Error("Missing infrastructure "+key);
       }
       if (!app.search.selectById('road:ryder')) throw Error("Ryder missing");
-      document.querySelector('[data-workspace=simulate]').click();
+      document.querySelector('[data-workspace=scenarios]').click();
       app.setDatum("NAVD88");
       const scores = [];
       for (const tide of [9.5,13.5,14,9.5]) {

@@ -1,3 +1,4 @@
+import { drawingLink } from "../focus/drawings";
 import { Plane, Vector3 } from "three";
 import { PIER_ROT_Y, pierLocalToTown, townXZToPierLocal, approxStation } from "../core/coords";
 import type { SceneContext } from "../core/scene";
@@ -103,14 +104,14 @@ export function initSection(
       html: `<p>No individual assessment or inspection date available for this component.</p>
         <div class="insp-row"><div class="insp-lbl">Zone condition · ${info.title}</div>
         <span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
-        <p>${info.structure}</p><p>${info.source}</p>`
+        <p>${info.structure}</p><p>${info.source}</p>${drawingLink(zone)}`
     };
   });
   inspector.registerHandler("proposedPier", ({ customData }) => ({
     title: String(customData),
     html: "<p>Oct 2026 · Foth Phase 1 proposal. Cyan volumes illustrate approximate footprints. Final elevations, structural details and equipment are unknown. Existing geometry remains for comparison.</p>"
   }));
-  document.querySelectorAll("#public-modes [data-workspace=explore]").forEach(button => {
+  document.querySelectorAll("#public-modes [data-workspace=scenarios]").forEach(button => {
     button.addEventListener("click", () => { profile.root.open = false; });
   });
   return {

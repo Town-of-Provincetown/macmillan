@@ -1,3 +1,4 @@
+import { drawingLink } from "../focus/drawings";
 import type * as THREE from "three";
 import {
   M_TO_FT,
@@ -366,6 +367,7 @@ export function createInspector(
         <div class="insp-row"><div class="insp-lbl">Elevations</div><div>${info.elev}</div></div>
         <div class="insp-row"><div class="insp-lbl">Structural System</div><div>${info.structure}</div></div>
         <div class="insp-row"><div class="insp-lbl">Authoritative Source</div><div>${info.source}</div></div>
+        ${drawingLink(payload.inspKey)}
       `;
     }
 

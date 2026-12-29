@@ -1,4 +1,3 @@
-import { installWorkspace } from "./workspace";
 import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import {
@@ -22,12 +21,10 @@ import type {
   PierInfraAsset,
   ScenarioId,
   VisualizationMode,
-  WeatherKind,
 } from "../core/types";
 import {
-  computeSolarPosition,
+  CALM_WIND_KT,
   degToCompass,
-  doyToIso,
   type EnvironmentController,
 } from "../env/environment";
 import { CCS_BATHY_OFFSET_FT, type MacMillanPierBuild } from "../pier/buildMacMillanPier";
@@ -50,11 +47,7 @@ import type { TownTerrainController } from "../town/terrain";
 import type { WaterSurfaceController } from "../town/waterShader";
 import type { ImpactScorecardController } from "./impactScorecard";
 import type { InspectorController } from "./inspector";
-import {
-  createBoardModeController,
-  type BoardModeController,
-  type PreBoardConfig,
-} from "./boardMode";
+import { installScreen, type DisplayConfig, type ScreenController } from "./screen";
 import type { LabelManager } from "./labels";
 import type { MeasureTool } from "./measure";
 import type { SearchController } from "./search";
@@ -92,7 +85,7 @@ export interface AppController {
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
   pierInfra: PierInfraController;
-  boardMode: BoardModeController;
+  screen: ScreenController;
   applyTideNAVD88: (valNAVD88: number, labelName?: string | null) => void;
   setDatum: (datum: Datum) => void;
   applyMode: (mode: VisualizationMode) => void;
@@ -124,7 +117,7 @@ export function wireUIAndInteractions(params: {
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
   pierInfra: PierInfraController;
-  preBoard: PreBoardConfig;
+  display: DisplayConfig;
 }): AppController {
   const {
     pierData,
@@ -147,7 +140,7 @@ export function wireUIAndInteractions(params: {
     solarAnalysis,
     viewshed,
     pierInfra,
-    preBoard,
+    display,
   } = params;
 
   inspector.setBuildingResolver((obj, faceIndex) =>
@@ -215,7 +208,6 @@ export function wireUIAndInteractions(params: {
     return sceneCtx.raycaster.intersectObjects(targets, false).filter(hit => !sectionClips(hit.point));
   }
 
-  let hasTelemetryReading = false;
 
   function updateTelemetryFromHits(hits: THREE.Intersection[]): void {
     if (!hits.length) return;
@@ -287,7 +279,6 @@ export function wireUIAndInteractions(params: {
     const hoverEl = document.getElementById("hover-readout");
     if (hoverEl) {
       hoverEl.textContent = `${locPrefix} | El ${elevDetail}${depthTxt}${marineTxt} | E ${spE.toFixed(0)} N ${spN.toFixed(0)}`;
-      hasTelemetryReading = true;
     }
   }
 
@@ -369,7 +360,7 @@ export function wireUIAndInteractions(params: {
     }
   }
 
-  let boardMode!: BoardModeController;
+  let screen!: ScreenController;
 
   function handleDoubleTap(e: PointerEvent): void {
     if (measure.isActive() || viewshed.isPickMode()) return;
@@ -381,7 +372,7 @@ export function wireUIAndInteractions(params: {
       120,
       Math.min(36000, sceneCtx.controls.tRadius * 0.55)
     );
-    boardMode.syncCamActive(null);
+    screen.syncCamActive(null);
     updateTelemetryFromHits(hits);
   }
 
@@ -544,7 +535,7 @@ export function wireUIAndInteractions(params: {
     if (windLbl) {
       windLbl.textContent =
         ms.windPreset === "live"
-          ? "Live/Wx"
+          ? "Live"
           : MARINE_WIND_PRESETS[ms.windPreset].label;
     }
     document
@@ -852,101 +843,6 @@ export function wireUIAndInteractions(params: {
     });
   });
 
-  document.getElementById("sun-slider")?.addEventListener("input", (e) => {
-    solarAnalysis.pause();
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll("#tod-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
-    env.applySun(parseFloat((e.target as HTMLInputElement).value));
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("tod-presets")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-tod]");
-    if (!btn?.dataset.tod) return;
-    solarAnalysis.pause();
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll<HTMLElement>("#tod-presets .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b === btn));
-    const sol = computeSolarPosition(env.state.isoDate, 12);
-    const hrs: Record<string, number> = {
-      dawn: Math.max(4.5, sol.sunriseHr + 0.25),
-      noon: 12.0,
-      sunset: Math.min(21.5, sol.sunsetHr - 0.25),
-      night: 22.0,
-    };
-    env.applySun(hrs[btn.dataset.tod] ?? 12.0);
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("doy-slider")?.addEventListener("input", (e) => {
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll("#season-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
-    const yr = parseInt(env.state.isoDate.slice(0, 4), 10) || 2026;
-    env.applyDateIso(
-      doyToIso(yr, parseInt((e.target as HTMLInputElement).value, 10))
-    );
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("date-picker")?.addEventListener("change", (e) => {
-    const val = (e.target as HTMLInputElement).value;
-    if (!val) return;
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll("#season-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
-    env.applyDateIso(val);
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("season-presets")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-doy]");
-    if (!btn?.dataset.doy) return;
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll<HTMLElement>("#season-presets .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b === btn));
-    const yr = parseInt(env.state.isoDate.slice(0, 4), 10) || 2026;
-    env.applyDateIso(doyToIso(yr, parseInt(btn.dataset.doy, 10)));
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("weather-grid")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-weather]");
-    if (!btn?.dataset.weather) return;
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    env.state.windCustom = false;
-    env.applyWeather(btn.dataset.weather as WeatherKind);
-  });
-
   document.getElementById("flood-mode-grid")?.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-flood-mode]");
     const mode = btn?.dataset.floodMode as FloodMode | undefined;
@@ -989,15 +885,14 @@ export function wireUIAndInteractions(params: {
     if (!preset) return;
     if (preset === "live") {
       marineOps.setWindPreset("live");
-      env.state.windCustom = false;
-      env.applyWeather(env.state.weather, null, 225);
+      env.applyWind(CALM_WIND_KT, 225);
       if (env.isLivePinned()) {
         void env.refreshLiveConditions();
       }
     } else {
       const cfg = MARINE_WIND_PRESETS[preset];
       marineOps.setWindPreset(preset);
-      env.applyWeather(env.state.weather, cfg.kt, cfg.dirDeg);
+      env.applyWind(cfg.kt, cfg.dirDeg);
     }
     renderMarineOpsUI();
     inspector.refresh({ datum: state.datum, waterLevelNAVD88: state.waterLevelNAVD88 });
@@ -1016,6 +911,7 @@ export function wireUIAndInteractions(params: {
   document.getElementById("mode-grid")?.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-mode]");
     if (btn?.dataset.mode) applyMode(btn.dataset.mode as VisualizationMode);
+    screen.syncLayerGroups();
   });
 
   document.getElementById("layer-list")?.addEventListener("change", (e) => {
@@ -1056,13 +952,6 @@ export function wireUIAndInteractions(params: {
     if (state.mode !== "bathy") water.setOpacity(v);
   });
 
-  document.getElementById("btn-collapse")?.addEventListener("click", () => {
-    document.getElementById("drawer")?.classList.add("collapsed");
-  });
-  document.getElementById("btn-expand")?.addEventListener("click", () => {
-    document.getElementById("drawer")?.classList.remove("collapsed");
-  });
-
   let layoutObserversAttached = false;
   function attachLayoutObservers(): void {
     if (layoutObserversAttached) return;
@@ -1071,7 +960,6 @@ export function wireUIAndInteractions(params: {
     const dr = document.getElementById("drawer");
     const sc = document.getElementById("impact-scorecard");
     const inspEl = document.getElementById("inspector");
-    const dockEl = document.getElementById("board-nav-dock");
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(() => {
         syncLayoutOffsets();
@@ -1080,7 +968,6 @@ export function wireUIAndInteractions(params: {
       if (dr) ro.observe(dr);
       if (sc) ro.observe(sc);
       if (inspEl) ro.observe(inspEl);
-      if (dockEl) ro.observe(dockEl);
     }
     if (typeof MutationObserver !== "undefined") {
       const mo = new MutationObserver(() => {
@@ -1097,80 +984,15 @@ export function wireUIAndInteractions(params: {
 
   function syncLayoutOffsets(): void {
     attachLayoutObservers();
-    const isBoard = document.body.classList.contains("board-mode");
-    const isAnnotate = document.body.classList.contains("annotate-mode");
-    if (isAnnotate) {
-      labels.setViewportInsets({ top: 16, bottom: 16 });
-      return;
-    }
-
+    const touch = document.body.classList.contains("touch");
     const tb = document.querySelector(".topbar");
     const topOffset = tb ? tb.getBoundingClientRect().bottom + 8 : 66;
-    const drawer = document.getElementById("drawer");
     const insp = document.getElementById("inspector");
-    const expand = document.getElementById("btn-expand");
-    const pickBanner = document.getElementById("pick-banner");
-    const measureHud = document.getElementById("measure-hud");
-    const dock = document.getElementById("board-nav-dock");
-    const viewsPopover = document.getElementById("board-views-popover");
-
     document.documentElement.style.setProperty("--views-top", `${topOffset}px`);
-    if (drawer) drawer.style.top = `${topOffset}px`;
-    if (insp) {
-      insp.style.top = `${topOffset}px`;
-      insp.style.maxHeight = `calc(100vh - ${topOffset + (isBoard ? 144 : 82)}px)`;
-    }
-    if (expand) expand.style.top = `${topOffset + 4}px`;
-    if (pickBanner) pickBanner.style.top = `${topOffset + 6}px`;
-    if (measureHud) {
-      if (isBoard) {
-        measureHud.style.top = `${topOffset + 6}px`;
-        measureHud.style.bottom = "auto";
-      } else {
-        measureHud.style.top = "";
-        measureHud.style.bottom = "";
-      }
-    }
-
-    if (dock) {
-      if (isBoard) {
-        const drawerCollapsed = drawer?.classList.contains("collapsed") ?? false;
-        const dockRect = dock.getBoundingClientRect();
-        const dockW = dockRect.width > 0 ? dockRect.width : 680;
-        const drawerW = drawer ? drawer.getBoundingClientRect().width : 392;
-        const minLeft = drawerCollapsed ? 24 : Math.round(24 + drawerW + 14);
-        const maxRight = window.innerWidth - 112;
-        const centeredLeft = (window.innerWidth - dockW) * 0.5;
-        const clampedLeft = Math.max(
-          minLeft,
-          Math.min(centeredLeft, Math.max(minLeft, maxRight - dockW))
-        );
-        const centerX = clampedLeft + dockW * 0.5;
-        dock.style.left = `${centerX.toFixed(0)}px`;
-        dock.style.transform = "translateX(-50%)";
-        if (viewsPopover) {
-          const popW = Math.min(540, window.innerWidth - 48);
-          const popCenter = Math.max(
-            popW * 0.5 + 24,
-            Math.min(centerX, window.innerWidth - popW * 0.5 - 24)
-          );
-          viewsPopover.style.left = `${popCenter.toFixed(0)}px`;
-          viewsPopover.style.transform = "translateX(-50%)";
-        }
-      } else {
-        dock.style.left = "";
-        dock.style.transform = "";
-        if (viewsPopover) {
-          viewsPopover.style.left = "";
-          viewsPopover.style.transform = "";
-        }
-      }
-    }
-
-    labels.setViewportInsets({
-      top: topOffset + (isBoard ? 36 : 26),
-      bottom: isBoard ? 96 : 8,
-    });
+    for (const id of ["drawer", "inspector"]) document.getElementById(id)!.style.top = `${topOffset}px`;
+    document.getElementById("pick-banner")!.style.top = `${topOffset + 6}px`;
+    if (insp) insp.style.maxHeight = `calc(100vh - ${topOffset + (touch ? 120 : 82)}px)`;
+    labels.setViewportInsets({ top: topOffset + (touch ? 36 : 26), bottom: 8 });
   }
 
   window.addEventListener("keydown", (e) => {
@@ -1185,32 +1007,15 @@ export function wireUIAndInteractions(params: {
       measure.setActive(false);
       return;
     }
-    const viewsPop = document.getElementById("board-views-popover");
-    if (viewsPop?.classList.contains("open")) {
-      viewsPop.classList.remove("open");
-      const viewsBtn = document.getElementById("btn-dock-views");
-      viewsBtn?.classList.remove("active");
-      viewsBtn?.setAttribute("aria-expanded", "false");
-    }
   });
 
-  boardMode = createBoardModeController({
+  screen = installScreen({
     sceneCtx,
-    labels,
-    impactScorecard,
-    preConfig: preBoard,
+    config: display,
     onLayoutChange: syncLayoutOffsets,
-    onUiModeChange: (uiMode) => {
-      if (!hasTelemetryReading) {
-        const hoverEl = document.getElementById("hover-readout");
-        if (hoverEl) {
-          hoverEl.textContent =
-            uiMode === "board"
-              ? "Tap town / pier / harbor"
-              : "Move cursor over town / pier / harbor";
-        }
-      }
-      measure.refreshPrompt();
+    onSelect(workspace) {
+      // The shadow study moves the sun. The pier screen always has plain daylight.
+      if (workspace === "pier") solarAnalysis.reset();
     },
   });
 
@@ -1219,7 +1024,6 @@ export function wireUIAndInteractions(params: {
   window.addEventListener("resize", () => {
     sceneCtx.handleResize();
     syncLayoutOffsets();
-    boardMode.refreshStatusReadout();
   });
 
   // Initial sync
@@ -1232,10 +1036,9 @@ export function wireUIAndInteractions(params: {
   applyTideNAVD88(9.3 - NAVD88_IN_MLW, "MHW");
   env.applyDateIso(env.state.isoDate);
   env.applySun(10.5);
-  env.applyWeather("clear");
+  env.applyWind(CALM_WIND_KT, 225);
   solarAnalysis.refreshReadout();
   viewshed.refreshFloodExposure();
-  installWorkspace({boardMode});
 
   return {
     state,
@@ -1258,7 +1061,7 @@ export function wireUIAndInteractions(params: {
     solarAnalysis,
     viewshed,
     pierInfra,
-    boardMode,
+    screen,
     applyTideNAVD88,
     setDatum,
     applyMode,

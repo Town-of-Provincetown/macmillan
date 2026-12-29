@@ -13,7 +13,7 @@ function layerCheckbox(id: string) {
 
 function snapshot(app: AppController, extra: Extensions): PublicView {
   const { state, sceneCtx, env } = app;
-  const { isoDate, hour, weather, windKt, windDirDeg } = env.state;
+  const { isoDate, hour, windKt, windDirDeg } = env.state;
   const { target, radius, theta, phi } = sceneCtx.controls;
   const feet = (n: number) => Math.round(n*100)/100;
   return {
@@ -21,7 +21,7 @@ function snapshot(app: AppController, extra: Extensions): PublicView {
     orbit: [feet(radius), theta % (2*Math.PI), phi],
     datum: state.datum, tide: state.waterLevelNAVD88, rain: state.rainfallInHr,
     scenarios: state.activeScenarios, mode: state.mode, flood: state.floodMode,
-    sky: [isoDate, hour, weather, windKt, windDirDeg],
+    sky: [isoDate, hour, "clear", windKt, windDirDeg],
     feature: app.search.selectedId(),
     captured: env.isLivePinned() ? new Date().toISOString() : undefined,
     visibility: layers.map(id => {
@@ -83,12 +83,7 @@ export async function installShare(app: AppController, extra: Extensions) {
   if (!view) return notice("Invalid or unsupported view. Showing the pier");
   const {env, sceneCtx} = app;
   try {
-    if (view.sky) {
-      const [date, hour, weather, speed, direction] = view.sky;
-      env.applyDateIso(date);
-      env.applySun(hour);
-      env.applyWeather(weather, speed, direction);
-    }
+    if (view.sky) env.applyWind(view.sky[3], view.sky[4]);
     if (view.mode) app.applyMode(view.mode);
     app.setDatum(view.datum ?? "NAVD88");
     app.applyTideNAVD88(view.tide, "Shared view");

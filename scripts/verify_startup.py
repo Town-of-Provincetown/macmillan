@@ -56,10 +56,10 @@ async def verify(page, base_url):
     await expect(retry).to_be_visible(timeout=15000)
     await expect(page.locator("#sc-bldgs")).to_be_hidden()
     assert not await page.evaluate("!!window.__PTOWN_APP__")
-    await page.get_by_role("button", name="Simulate", exact=True).click()
+    await page.get_by_role("button", name="Scenarios", exact=True).click()
     pending = page.locator("#pending-tide")
     await expect(pending).to_be_visible()
-    for camera, tide in [("marina", "10"), ("thead", "15")]:
+    for camera, tide in [("marina", "10"), ("waterfront", "15")]:
         await page.locator("#btn-views").click(timeout=5000)
         await page.locator(f'[data-cam="{camera}"]').click(timeout=5000)
         await pending.fill(tide)
@@ -68,13 +68,13 @@ async def verify(page, base_url):
     await page.wait_for_function("!!window.__PTOWN_APP__")
     await expect(page.locator("#startup")).to_have_count(0)
     assert attempts == 2, attempts
-    await expect(page.locator("body")).to_have_attribute("data-workspace", "simulate")
+    await expect(page.locator("body")).to_have_attribute("data-workspace", "scenarios")
     state = await page.evaluate("""() => {
         const app = __PTOWN_APP__;
         return [app.sceneCtx.controls.tRadius, app.state.waterLevelNAVD88,
                 app.floodEngine.getLastScorecard().floodedBuildings];
     }""")
-    assert state[0] == 360 and abs(state[1] - 10.05) < 1e-6, state  # T-Head, 15 ft MLW
+    assert state[0] == 4800 and abs(state[1] - 10.05) < 1e-6, state  # Harbor, 15 ft MLW
     assert state[2] > 0, state
     assert await page.evaluate("__PTOWN_APP__.search.selectById('road:ryder')")
     shared_url = await page.evaluate("""async () => {

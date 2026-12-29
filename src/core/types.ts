@@ -4,14 +4,6 @@ export type Datum = "NAVD88" | "MLW" | "MLLW";
 
 export type VisualizationMode = "realistic" | "xray" | "condition" | "bathy";
 
-export type WeatherKind =
-  | "clear"
-  | "partly_cloudy"
-  | "overcast"
-  | "fog"
-  | "rain"
-  | "snow";
-
 export interface PierCurve {
   R: number;
   PC: number;
@@ -321,10 +313,8 @@ export interface CameraPreset {
 export interface EnvState {
   hour: number;
   isoDate: string;
-  weather: WeatherKind;
   windKt: number;
   windDirDeg: number;
-  windCustom: boolean;
 }
 
 export type FloodMode = "connected" | "mcfrm2030" | "mcfrm2050" | "mcfrm2070";

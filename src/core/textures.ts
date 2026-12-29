@@ -10,7 +10,6 @@ export interface PierTextures {
   roof: THREE.CanvasTexture;
   eastFacade16m: THREE.CanvasTexture;
   cedarWindows16m: THREE.CanvasTexture;
-  cloud: THREE.CanvasTexture;
 }
 
 function makeRng(seed: number): () => number {
@@ -232,21 +231,6 @@ export function createPierTextures(): PierTextures {
     1
   );
 
-  const cloud = makeCanvasTex(
-    256,
-    256,
-    (ctx, w, h) => {
-      const g = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
-      g.addColorStop(0, "rgba(255,255,255,0.85)");
-      g.addColorStop(0.55, "rgba(241,245,249,0.45)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    },
-    1,
-    1
-  );
-
   return {
     asphalt,
     timber,
@@ -257,6 +241,5 @@ export function createPierTextures(): PierTextures {
     roof,
     eastFacade16m,
     cedarWindows16m,
-    cloud,
   };
 }

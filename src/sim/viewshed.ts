@@ -758,8 +758,8 @@ export function createViewshedAndMassing(params: {
       if (mode === null) {
         pickBannerEl.classList.remove("open");
       } else {
-        const isBoard = document.body.classList.contains("board-mode");
-        const verb = isBoard ? "Tap" : "Click";
+        const touch = document.body.classList.contains("touch");
+        const verb = touch ? "Tap" : "Click";
         pickBannerTextEl.textContent =
           mode === "viewshed"
             ? `Viewshed Vantage: ${verb} anywhere in 3D scene…`

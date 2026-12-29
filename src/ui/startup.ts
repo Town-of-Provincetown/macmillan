@@ -18,7 +18,7 @@ export function startup() {
   let queuedButton: HTMLElement | undefined;
   let camera: HTMLElement | undefined;
   let tide: number | undefined;
-  // The full Simulate drawer needs analysis. Expose only its tide range until
+  // The Scenarios panel needs analysis. Expose only its tide range until
   // the actual scorecard and scenario controls can be shown together.
   const slider = document.getElementById("tide-slider") as HTMLInputElement | null;
   let pendingTide: HTMLLabelElement | undefined;
@@ -43,9 +43,7 @@ export function startup() {
   const views = document.getElementById("board-views-popover");
   function setViews(open: boolean) {
     views?.classList.toggle("open", open);
-    for (const id of ["btn-views", "btn-dock-views"]) {
-      document.getElementById(id)?.setAttribute("aria-expanded", String(open));
-    }
+    document.getElementById("btn-views")?.setAttribute("aria-expanded", String(open));
   }
   for (const event of ["pointerdown", "keydown", "wheel", "input"]) {
     document.addEventListener(event, e => {
@@ -55,7 +53,7 @@ export function startup() {
            !(e.target instanceof HTMLInputElement))) camera = undefined;
       if (views?.classList.contains("open") &&
           ((e instanceof KeyboardEvent && e.key === "Escape") ||
-           (event === "pointerdown" && !(e.target as Element).closest("#board-views-popover,#btn-views,#btn-dock-views")))) {
+           (event === "pointerdown" && !(e.target as Element).closest("#board-views-popover,#btn-views")))) {
         setViews(false);
       }
     }, {signal, passive:true, capture:true});
@@ -63,7 +61,7 @@ export function startup() {
   document.addEventListener("click", e => {
     const button = (e.target as Element).closest<HTMLElement>("button");
     if (!button || tray.contains(button)) return;
-    if (button.matches("#btn-views,#btn-dock-views")) {
+    if (button.matches("#btn-views")) {
       // Once the workspace has its own handler, a second toggle would close the menu.
       if (!button.onclick) setViews(!views?.classList.contains("open"));
     } else if (button.dataset.cam) {
@@ -72,10 +70,10 @@ export function startup() {
       setViews(false);
     } else if (button.dataset.tideMlw) {
       tide = Number(button.dataset.tideMlw) - NAVD88_IN_MLW;
-    } else if (button.matches(".topbar button,[data-tab-btn]")) {
+    } else if (button.matches(".topbar button")) {
       queuedButton = button;
-      if (button.dataset.workspace === "simulate") showTideQueue();
-      if (pendingTide) pendingTide.style.display = button.dataset.workspace === "simulate" ? "block" : "none";
+      if (button.dataset.workspace === "scenarios") showTideQueue();
+      if (pendingTide) pendingTide.style.display = button.dataset.workspace === "scenarios" ? "block" : "none";
     }
   }, {signal,capture:true});
   slider?.addEventListener("input", e => {

@@ -14,7 +14,7 @@ import { handleGraphicsLoss, showGraphicsNotice, watchConnection } from "./ui/co
 import { initTownTerrain, type LoadedTileInfo } from "./town/terrain";
 import { createWaterSurface, type WaterSurfaceController } from "./town/waterShader";
 import type { AppController } from "./ui/controls";
-import { preDetectBoardConfig } from "./ui/boardMode";
+import { detectDisplay } from "./ui/screen";
 import { createLabelManager } from "./ui/labels";
 import { createInspector } from "./ui/inspector";
 import { focusIsOpen, focusName, followAddress, openFocus } from "./focus";
@@ -62,12 +62,11 @@ async function bootstrap(): Promise<void> {
   }
 
   const progress = startup();
-  const preBoard = preDetectBoardConfig();
+  const display = detectDisplay();
   let sceneCtx: SceneContext;
   try {
     sceneCtx = initScene(wrap, {
-      initialBoardMode: preBoard.initialBoardMode,
-      initialPerfPref: preBoard.urlPerfOverride ?? preBoard.perfPreference,
+      initialPerfPref: display.urlPerfOverride ?? display.perfPreference,
     });
   } catch (error) {
     console.error("3D graphics unavailable", error);
@@ -342,15 +341,7 @@ async function bootstrap(): Promise<void> {
           waterLevelNAVD88: 9.3 - NAVD88_IN_MLW,
         };
 
-  const solarAnalysis = createSolarAnalysis({
-    env,
-    onStopLive() {
-      if (env.isLivePinned()) {
-        if (app) app.state.livePinned = false;
-        env.setLivePinned(false);
-      }
-    },
-  });
+  const solarAnalysis = createSolarAnalysis(env);
 
   const viewshed = createViewshedAndMassing({
     sceneCtx,
@@ -453,7 +444,7 @@ async function bootstrap(): Promise<void> {
     solarAnalysis,
     viewshed,
     pierInfra,
-    preBoard,
+    display,
   });
 
   impactScorecard.element.style.removeProperty("display");

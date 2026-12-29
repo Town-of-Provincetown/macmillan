@@ -1,6 +1,6 @@
 # Flood comparison and simulated storm
 
-In Simulate, set rain to zero, choose Connected, set +9.50 ft NAVD88 and switch between Baseline and Ryder. The proposal is a hypothetical dune and floodgate at Ryder Street and Lopes Square. The camera stays fixed. Select a building by search or by clicking its footprint. On parcels with several structures, the structure selector shows each building ID separately.
+In Scenarios, set rain to zero, choose This level, set +9.50 ft NAVD88 and switch between Baseline and Ryder. The proposal is a hypothetical dune and floodgate at Ryder Street and Lopes Square. The camera stays fixed. Select a building by search or by clicking its footprint. On parcels with several structures, the structure selector shows each building ID separately.
 
 ## Assessed value of affected parcels
 

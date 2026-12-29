@@ -58,7 +58,6 @@ export type PerfProfile = "high" | "balanced";
 export type TouchDragMode = "orbit" | "pan";
 
 export interface SceneInitOptions {
-  initialBoardMode?: boolean;
   initialPerfPref?: "auto" | "balanced" | "high";
 }
 
@@ -509,13 +508,9 @@ export function initScene(
       if (compassSvg) {
         compassSvg.style.transform = rotStyle;
       }
-      const dockCompassSvg = document.getElementById("dock-compass-svg");
-      if (dockCompassSvg) {
-        dockCompassSvg.style.transform = rotStyle;
-      }
-      const tiltBtn = document.getElementById("btn-dock-tilt");
+      const tiltBtn = document.getElementById("btn-tilt");
       if (tiltBtn) {
-        tiltBtn.classList.toggle("active", this.tPhi < 0.3);
+        tiltBtn.setAttribute("aria-pressed", String(this.tPhi < 0.3));
       }
 
       csm.update();
@@ -660,7 +655,7 @@ export function initScene(
         const isTouchLike =
           ptr.pointerType === "touch" ||
           ptr.pointerType === "pen" ||
-          document.body.classList.contains("board-mode");
+          document.body.classList.contains("touch");
         const tapSlop = isTouchLike ? 15 : 5;
         const moved = Math.max(
           singleMovedMax,

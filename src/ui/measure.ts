@@ -30,7 +30,7 @@ export function createMeasureTool(
   const exitBtn = document.getElementById("measure-exit");
 
   function idlePromptText(): string {
-    return document.body.classList.contains("board-mode")
+    return document.body.classList.contains("touch")
       ? "Tap first point in 3D scene…"
       : "Click first point in 3D scene…";
   }
@@ -41,7 +41,7 @@ export function createMeasureTool(
       textEl.textContent = idlePromptText();
     } else if (measurePts.length === 1) {
       const p1Elev = convertElevation(measurePts[0].y, lastDatum);
-      const verb = document.body.classList.contains("board-mode")
+      const verb = document.body.classList.contains("touch")
         ? "Tap"
         : "Click";
       textEl.textContent = `P1 (${p1Elev >= 0 ? "+" : ""}${p1Elev.toFixed(1)}' ${lastDatum}) — ${verb} second point…`;

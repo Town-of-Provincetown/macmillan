@@ -1,4 +1,4 @@
-import type { Datum, FloodMode, ScenarioId, VisualizationMode, WeatherKind } from "./types";
+import type { Datum, FloodMode, ScenarioId, VisualizationMode } from "./types";
 
 // Reserve retired layer bits as null to keep v1 links aligned. Only built-in, public layers can be shared.
 export const layers = [
@@ -20,7 +20,8 @@ export interface PublicView {
   mode?: VisualizationMode;
   flood?: FloodMode;
   visibility?: string;
-  sky?: [string, number, WeatherKind, number, number];
+  /** Date, hour, sky, wind in knots, direction. Only the wind still applies. */
+  sky?: [string, number, string, number, number];
   captured?: string;
   comparison?: unknown;
   section?: unknown;

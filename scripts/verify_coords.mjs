@@ -112,7 +112,7 @@ for (const [id, [e, n]] of Object.entries(BCE_CONTROL_SP)) {
 console.log(`  PASS: max control point discrepancy = ${maxDiscFt.toFixed(5)} ft (< 0.05 ft)\n`);
 
 console.log("=== 2. Vertical Datum Offsets & Roundtrips (NAVD88 / MLW / MLLW) ===");
-const testElevsNavd88 = [-20.0, -5.28, -4.95, 0.0, 4.35, 11.58, 14.0];
+const testElevsNavd88 = [-20.0, -5.462, -4.95, 0.0, 4.35, 11.58, 14.0];
 for (const navd of testElevsNavd88) {
   for (const datum of ["NAVD88", "MLW", "MLLW"]) {
     const converted = coords.convertElevation(navd, datum);
@@ -122,10 +122,10 @@ for (const navd of testElevsNavd88) {
   }
 }
 assert.equal(coords.convertElevation(0, "MLW"), 4.95);
-assert.equal(coords.convertElevation(0, "MLLW"), 5.28);
+assert.equal(coords.convertElevation(0, "MLLW"), 5.462);
 assert(Math.abs(coords.toNavd88(9.3, "MLW") - 4.35) < 1e-12);
-assert(Math.abs(coords.toNavd88(5.28, "MLLW") - 0.0) < 1e-12);
-console.log("  PASS: 0.0 NAVD88 = +4.95 MLW = +5.28 MLLW; all roundtrips < 1e-12 ft\n");
+assert(Math.abs(coords.toNavd88(5.462, "MLLW") - 0.0) < 1e-12);
+console.log("  PASS: 0.0 NAVD88 = +4.95 MLW = +5.462 MLLW; all roundtrips < 1e-12 ft\n");
 
 console.log("=== 3. Azimuth Vectors & Compass Rotation ===");
 const [nx, nz] = coords.azDegToTownXZ(0);

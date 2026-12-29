@@ -4,7 +4,7 @@ Chromium/Playwright release verification suite for the Digital Twin.
 
   A  Adaptive layout and graphics detection, localStorage, URL overrides, zoom non-oscillation
   B  Graphics loss and offline notices
-  C  Explore/Simulate/Inspect flow, feature checklist, layout, Presentation Mode
+  C  Pier and Scenarios screens, feature checklist, layout, map controls, layer groups
   D  Lighting and water (Approach/Waterfront/T-Head x Dawn/Noon/Sunset/Night, Balanced/High, analysis)
   E  Share view link (clipboard denied, /macmillan/ subpath, notices, ?asset=, exclusions)
   F  All 4 barriers + all, <=200ms settle, race test, trace, storm exercise
@@ -33,6 +33,7 @@ from playwright.sync_api import Browser, Page, sync_playwright, expect
 
 DEFAULT_URL = "http://127.0.0.1:4173/"
 SUBPATH_PREFIX = "/macmillan"
+SUN_HOURS = {"dawn": 6.0, "noon": 12.0, "sunset": 18.5, "night": 22.0}
 
 
 class _ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
@@ -119,6 +120,13 @@ def open_local_3d(
         "() => !!window.__PTOWN_APP__?.floodEngine && !!window.__PTOWN_APP__?.search",
         timeout=timeout_ms,
     )
+
+
+def show(page: Page, screen: str) -> None:
+    """Open a screen and its panel. A second press on the current screen hides the panel."""
+    button = page.locator(f'#public-modes [data-workspace="{screen}"]')
+    if button.get_attribute("aria-expanded") != "true":
+        button.click()
 
 
 def sample_frame_times(page: Page, frames: int = 36) -> dict[str, float]:
@@ -229,7 +237,7 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         });
     })"""
 
-    # 1. Touch CrOS laptop (1366x768 coarse + fine) -> must stay Desktop
+    # 1. Touch CrOS laptop (1366x768 coarse + fine) -> must keep the normal button size
     ctx_cros = browser.new_context(
         viewport={"width": 1366, "height": 768},
         has_touch=True,
@@ -243,11 +251,10 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         page.add_init_script(media_mock_js + "({ coarse: true, fineHover: true, screenW: 1366, screenH: 768, reducedMotion: true });")
         open_local_3d(page, base_url)
         cros_state = page.evaluate("""() => ({
-            uiMode: __PTOWN_APP__.boardMode.state.uiMode,
-            autoDetectedBoard: __PTOWN_APP__.boardMode.state.autoDetectedBoard,
-            hasBoardClass: document.body.classList.contains('board-mode'),
+            touch: __PTOWN_APP__.screen.state.touch,
+            touchClass: document.body.classList.contains('touch'),
         })""")
-        assert cros_state["uiMode"] == "desktop" and not cros_state["autoDetectedBoard"] and not cros_state["hasBoardClass"], cros_state
+        assert cros_state == {"touch": False, "touchClass": False}, cros_state
         assert not errors, errors
     finally:
         ctx_cros.close()
@@ -259,26 +266,16 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
         open_local_3d(page, base_url)
-        assert page.evaluate("__PTOWN_APP__.boardMode.state.uiMode") == "desktop"
+        assert not page.evaluate("__PTOWN_APP__.screen.state.touch")
 
-        # Toggle Board ON + Balanced perf via UI -> verify localStorage persistence across reload
-        page.click("#btn-board-mode")
-        page.wait_for_function("() => document.body.classList.contains('board-mode')")
-        page.click('#public-modes [data-workspace="inspect"]')
-        page.click('[data-tab-btn="tools"]')
+        # The picture quality choice stays after a reload, and the address wins over it.
         page.click('#perf-profile-grid [data-perf-pref="balanced"]')
-        stored = page.evaluate("""() => [localStorage.getItem('ptown.uiMode'), localStorage.getItem('ptown.perfMode')]""")
-        assert stored == ["board", "balanced"], stored
-
         page.reload(wait_until="domcontentloaded")
         page.wait_for_function("() => !!window.__PTOWN_APP__")
-        assert page.evaluate("__PTOWN_APP__.boardMode.state.uiMode") == "board"
-        assert page.evaluate("document.body.classList.contains('board-mode')")
-
-        # URL ?mode=desktop overrides saved localStorage["ptown.uiMode"] === "board"
-        open_local_3d(page, base_url + "?mode=desktop&perf=balanced")
-        assert page.evaluate("__PTOWN_APP__.boardMode.state.uiMode") == "desktop"
-        assert page.evaluate("localStorage.getItem('ptown.uiMode')") == "board"
+        assert page.evaluate("__PTOWN_APP__.screen.state.perfPreference") == "balanced"
+        page.evaluate("localStorage.setItem('ptown.perfMode', 'high')")
+        open_local_3d(page, base_url + "?perf=balanced")
+        assert page.evaluate("__PTOWN_APP__.screen.state.perfProfile") == "balanced"
 
         # Zoom quality non-oscillation across repeated zoom-in / zoom-out steps
         levels = []
@@ -313,11 +310,10 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         page.add_init_script(media_mock_js + "({ coarse: true, fineHover: false, screenW: 3840, screenH: 2160, reducedMotion: true });")
         open_local_3d(page, base_url)
         board_state = page.evaluate("""() => ({
-            uiMode: __PTOWN_APP__.boardMode.state.uiMode,
-            autoDetectedBoard: __PTOWN_APP__.boardMode.state.autoDetectedBoard,
-            hasBoardClass: document.body.classList.contains('board-mode'),
+            touch: __PTOWN_APP__.screen.state.touch,
+            touchClass: document.body.classList.contains('touch'),
         })""")
-        assert board_state == {"uiMode": "board", "autoDetectedBoard": True, "hasBoardClass": True}, board_state
+        assert board_state == {"touch": True, "touchClass": True}, board_state
 
         # Redetection on orientation/size & pointer change while preference is auto
         page.set_viewport_size({"width": 1024, "height": 768})
@@ -327,7 +323,7 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
             window.dispatchEvent(new Event('orientationchange'));
             window.dispatchEvent(new Event('resize'));
         }""")
-        page.wait_for_function("() => __PTOWN_APP__.boardMode.state.uiMode === 'desktop'")
+        page.wait_for_function("() => !__PTOWN_APP__.screen.state.touch")
 
         page.set_viewport_size({"width": 1366, "height": 768})
         page.evaluate("""() => {
@@ -335,11 +331,11 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
             window.__MQ_CFG__.screenH = 768;
             window.dispatchEvent(new Event('orientationchange'));
         }""")
-        page.wait_for_function("() => __PTOWN_APP__.boardMode.state.uiMode === 'board'")
+        page.wait_for_function("() => __PTOWN_APP__.screen.state.touch")
 
         # Fine hover attached -> redetects back to desktop
         page.evaluate("() => window.__triggerMqChange__({ fineHover: true })")
-        page.wait_for_function("() => __PTOWN_APP__.boardMode.state.uiMode === 'desktop'")
+        page.wait_for_function("() => !__PTOWN_APP__.screen.state.touch")
         assert not errors, errors
     finally:
         ctx_board.close()
@@ -387,13 +383,13 @@ def run_block_b(browser: Browser, base_url: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Block C (#31, #33): Workspaces, Checklist, A11y, Presentation Mode
+# Block C (#31, #33): Screens, checklist, keyboard, map controls
 # ---------------------------------------------------------------------------
 def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
-    print("\n=== Block C (#31, #33): Explore/Simulate/Inspect, checklist, layout/a11y, Presentation Mode ===")
+    print("\n=== Block C (#31, #33): Pier and Scenarios, checklist, layout, map controls ===")
     frame_metrics: dict[str, Any] = {}
 
-    # 1. Main desktop flow, checklist, Presentation Mode, layout/a11y at 1280x720 and 200% zoom (640x360)
+    # Main desktop flow, checklist and layout at 1280x720 and 200% zoom (640x360)
     ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
     try:
         page = ctx.new_page()
@@ -402,19 +398,19 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
 
         open_local_3d(page, base_url)
 
-        # Explore -> Places quick jump -> Pilgrim Monument
-        page.click("#btn-quick-jump")
+        # An empty search lists places
+        page.click("#town-search-input")
         page.click('[data-quick-id="pilgrim_monument"]')
         expect(page.locator("#inspector")).to_be_visible()
 
-        # Simulate tide change
-        page.click('#public-modes [data-workspace="simulate"]')
-        expect(page.locator("body")).to_have_attribute("data-workspace", "simulate")
+        # Change the tide in Scenarios
+        show(page, "scenarios")
+        expect(page.locator("body")).to_have_attribute("data-workspace", "scenarios")
         page.evaluate("__PTOWN_APP__.applyTideNAVD88(9.5)")
 
-        # Inspect pier asset -> record camera -> return to Explore preserving camera
-        page.click('#public-modes [data-workspace="inspect"]')
-        expect(page.locator("body")).to_have_attribute("data-workspace", "inspect")
+        # Open a pier asset. A change of screen does not move the camera.
+        show(page, "pier")
+        expect(page.locator("body")).to_have_attribute("data-workspace", "pier")
         page.evaluate("""() => {
             const a = __PTOWN_APP__.pierInfra.getAssets()[0];
             __PTOWN_APP__.inspector.open({ inspKey: 'pierInfra', customData: a }, __PTOWN_APP__.state);
@@ -424,8 +420,8 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
             const c = __PTOWN_APP__.sceneCtx.controls;
             return { x: c.tTarget.x, y: c.tTarget.y, z: c.tTarget.z, r: c.tRadius, th: c.tTheta, ph: c.tPhi };
         }""")
-        page.click('#public-modes [data-workspace="explore"]')
-        expect(page.locator("body")).to_have_attribute("data-workspace", "explore")
+        show(page, "scenarios")
+        expect(page.locator("body")).to_have_attribute("data-workspace", "scenarios")
         cam_after = page.evaluate("""() => {
             const c = __PTOWN_APP__.sceneCtx.controls;
             return { x: c.tTarget.x, y: c.tTarget.y, z: c.tTarget.z, r: c.tRadius, th: c.tTheta, ph: c.tPhi };
@@ -437,8 +433,7 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
         page.locator("#town-search-results .search-item").first.wait_for(state="visible", timeout=10000)
         page.locator("#town-search-results .search-item").first.click()
 
-        page.click('#public-modes [data-workspace="inspect"]')
-        page.click('[data-tab-btn="tools"]')
+        show(page, "pier")
         page.click("#btn-measure")
         expect(page.locator("#measure-hud")).to_have_class(re.compile(r"\bopen\b"))
         page.evaluate("""() => {
@@ -448,16 +443,16 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
         expect(page.locator("#measure-text")).to_contain_text("3D: 50.16 ft")
         page.click("#measure-exit")
 
-        page.click('#public-modes [data-workspace="simulate"]')
+        show(page, "scenarios")
         expect(page.locator("#impact-scorecard")).to_be_visible()
         expect(page.locator("#sc-bldgs")).not_to_be_empty()
-        page.click('[data-tab-btn="plan"]')
+        page.click("#viewshed-subpanel > summary")
         expect(page.locator("#btn-viewshed-pick")).to_be_visible()
 
         # No overlaps at 1280x720
         overlaps_1280 = check_no_ui_overlaps(page, [
-            "#public-modes", "#town-search-wrap", "#btn-board-mode",
-            "#impact-scorecard", "#btn-compass",
+            "#public-modes", "#town-search-wrap", "#btn-fullscreen", "#drawer",
+            "#impact-scorecard", "#map-controls", "#btn-compass",
         ])
         assert not overlaps_1280, overlaps_1280
 
@@ -472,15 +467,13 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
         # 200% zoom (640x360 CSS viewport) zero crash & no topbar button collision
         page.set_viewport_size({"width": 640, "height": 360})
         page.wait_for_timeout(150)
-        overlaps_200 = check_no_ui_overlaps(page, ["#public-modes", "#btn-views", "#btn-board-mode"])
+        overlaps_200 = check_no_ui_overlaps(page, ["#public-modes", "#btn-views", "#btn-fullscreen"])
         assert not overlaps_200, overlaps_200
         page.set_viewport_size({"width": 1280, "height": 720})
         page.wait_for_timeout(150)
         frame_metrics["1280x720"] = sample_frame_times(page, 24)
 
-        # Presentation Mode (#33) + Fullscreen sync (#btn-fullscreen / #btn-dock-fullscreen):
-        # enter from Simulate with drawer open; verify localStorage unchanged, Escape restores
-        local_ui_before = page.evaluate("localStorage.getItem('ptown.uiMode')")
+        # Full screen keeps the button in step with the browser.
         page.evaluate("""() => {
             let fsEl = null;
             Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
@@ -493,50 +486,55 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
                 document.dispatchEvent(new Event('fullscreenchange'));
             };
         }""")
+        full = page.locator("#btn-fullscreen")
+        expect(full).to_have_attribute("aria-pressed", "false")
+        full.click()
+        expect(full).to_have_attribute("aria-pressed", "true")
+        expect(full).to_have_text("Exit full screen")
+        full.click()
+        expect(full).to_have_attribute("aria-pressed", "false")
+
+        # Five views. A choice closes the menu and Escape returns to the button.
         page.click("#btn-views")
-        expect(page.locator("#btn-fullscreen")).to_be_visible()
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "false")
-        page.click("#btn-fullscreen")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#btn-fullscreen")).to_have_text("Exit full screen")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "true")
-        page.click("#btn-fullscreen")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "false")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "false")
-
-        expect(page.locator("#btn-present")).to_be_visible()
-        page.click("#btn-present")
-        expect(page.locator("body")).to_have_class(re.compile(r"\bpresentation-mode\b"))
-        expect(page.locator("body")).to_have_class(re.compile(r"\bboard-mode\b"))
-        assert page.evaluate("localStorage.getItem('ptown.uiMode')") == local_ui_before
-
-        # Toggle Fullscreen + Clean View inside Presentation Mode, then Exit via Escape
-        page.click("#btn-dock-fullscreen")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "true")
-        page.click("#btn-dock-annotate")
-        expect(page.locator("body")).to_have_class(re.compile(r"\bannotate-mode\b"))
+        expect(page.locator("#board-views-popover .views-pop-grid button")).to_have_count(5)
         page.keyboard.press("Escape")
-        page.wait_for_function("() => !document.body.classList.contains('presentation-mode')")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "false")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "false")
-        assert page.evaluate("document.fullscreenElement === null")
-        restored_ui = page.evaluate("""() => ({
-            uiMode: __PTOWN_APP__.boardMode.state.uiMode,
-            workspace: document.body.dataset.workspace,
-            drawerCollapsed: document.getElementById('drawer').classList.contains('collapsed'),
-            annotateMode: __PTOWN_APP__.boardMode.state.annotateMode,
-            stored: localStorage.getItem('ptown.uiMode'),
-        })""")
-        assert restored_ui["uiMode"] == "desktop"
-        assert restored_ui["workspace"] == "simulate"
-        assert restored_ui["drawerCollapsed"] is False
-        assert restored_ui["annotateMode"] is False
-        assert restored_ui["stored"] == local_ui_before
+        expect(page.locator("#btn-views")).to_be_focused()
+        page.click("#btn-views")
+        page.click('#board-views-popover [data-cam="townOverview"]')
+        expect(page.locator("#board-views-popover")).to_be_hidden()
 
-        # Direct deep link ?asset= must NOT auto-enter presentation-mode
+        # Map controls: zoom by pointer and by key, slide, and plan view.
+        radius = "() => __PTOWN_APP__.sceneCtx.controls.tRadius"
+        before = page.evaluate(radius)
+        page.click("#btn-zoom-in")
+        assert page.evaluate(radius) < before
+        before = page.evaluate(radius)
+        page.focus("#btn-zoom-out")
+        page.keyboard.press("Enter")
+        assert page.evaluate(radius) > before
+        page.click("#btn-pan")
+        expect(page.locator("#btn-pan")).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("__PTOWN_APP__.sceneCtx.controls.getTouchDragMode()") == "pan"
+        page.click("#btn-pan")
+        phi = page.evaluate("__PTOWN_APP__.sceneCtx.controls.tPhi")
+        page.click("#btn-tilt")
+        assert page.evaluate("__PTOWN_APP__.sceneCtx.controls.tPhi") != phi
+        page.click("#btn-tilt")
+
+        # A layer group switches every layer in it, and shows a partial choice.
+        show(page, "pier")
+        for group in page.locator("#layer-groups input").all():
+            ids = group.get_attribute("data-layers").split()
+            read = "ids => ids.map(id => document.querySelector(`#layer-list input[data-layer=\"${id}\"]`).checked)"
+            on = group.is_checked()
+            group.click()
+            assert all(v is not on for v in page.evaluate(read, ids)), ids
+            group.click()
+            assert all(v is on for v in page.evaluate(read, ids)), ids
+
+        # A link to one asset opens it.
         open_local_3d(page, base_url + "?asset=elec-panel-thead")
-        assert not page.evaluate("document.body.classList.contains('presentation-mode')")
+        expect(page.locator("#inspector.open")).to_be_visible()
 
         # Tab suspension (visibilitychange) dt clamping & no NaNs
         page.evaluate("""() => {
@@ -571,7 +569,7 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
             page = ctx.new_page()
             page.set_default_timeout(120000)
             errors = install_offline_external_guard(page)
-            open_local_3d(page, f"{base_url}?mode=desktop&perf={perf}")
+            open_local_3d(page, f"{base_url}?perf={perf}")
             page.evaluate("__PTOWN_APP__.setDatum('NAVD88'); __PTOWN_APP__.applyTideNAVD88(9.5); void __PTOWN_APP__.applyScenarios(['ryder_dune']);")
             page.wait_for_function("() => __PTOWN_APP__.floodEngine.getLastScorecard().floodedBuildings === 255")
 
@@ -595,13 +593,12 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
                 assert prof_info["uDecor"] == 1, prof_info
 
             # Matched Approach, Waterfront, T-Head x Dawn, Noon, Sunset, Night + high/low tide
-            page.click('#public-modes [data-workspace="simulate"]')
-            page.click('[data-tab-btn="marine"]')
+            show(page, "scenarios")
             tod_metrics = {}
             for cam in ("approach", "waterfront", "thead"):
                 page.evaluate("(c) => __PTOWN_APP__.sceneCtx.setCameraPreset(c)", cam)
-                for tod in ("dawn", "noon", "sunset", "night"):
-                    page.click(f'#tod-presets [data-tod="{tod}"]')
+                for tod, hour in SUN_HOURS.items():
+                    page.evaluate("h => __PTOWN_APP__.env.applySun(h)", hour)
                     page.wait_for_timeout(80)
                     sc = page.evaluate("""() => {
                         const s = __PTOWN_APP__.floodEngine.getLastScorecard();
@@ -618,7 +615,7 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
             assert abs(low_u - (-4.95)) < 1e-4 and abs(high_u - 7.5) < 1e-4, (low_u, high_u)
 
             # Analytical mode cleanliness: Night + switch to xray/condition/bathy WITHOUT moving sun slider
-            page.click('#tod-presets [data-tod="night"]')
+            page.evaluate("h => __PTOWN_APP__.env.applySun(h)", SUN_HOURS["night"])
             page.wait_for_timeout(80)
             # Check 16m window emissiveIntensity > 0 in realistic night, and === 0 in analysis modes
             realistic_glow = page.evaluate("""() => {
@@ -681,7 +678,7 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, subpath_url + "?mode=desktop&token=secret")
+        open_local_3d(page, subpath_url + "?token=secret")
 
         page.evaluate("""async () => {
             const app = __PTOWN_APP__;
@@ -702,7 +699,7 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
         assert "token" not in shared_url and "secret" not in shared_url, shared_url
 
         # Section roundtrip
-        page.click('#public-modes [data-workspace="inspect"]')
+        show(page, "pier")
         page.click('#inspect-tools details.pier-profile summary')
         page.click('#inspect-tools [data-bent="65"]')
         page.evaluate("""() => {
@@ -759,8 +756,8 @@ def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, base_url + "?mode=desktop")
-        page.click('#public-modes [data-workspace="simulate"]')
+        open_local_3d(page, base_url)
+        show(page, "scenarios")
         page.evaluate("__PTOWN_APP__.setDatum('NAVD88'); __PTOWN_APP__.applyTideNAVD88(9.5);")
 
         # 1. All 4 individual barriers + all: expected counts (buildings, roads, assessed parcel value)
@@ -817,8 +814,8 @@ def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
                 route.continue_()
 
         page_race.route("**/data/flood/scenarios/ryder_dune_*.bin", hold_ryder)
-        open_local_3d(page_race, base_url + "?mode=desktop")
-        page_race.click('#public-modes [data-workspace="simulate"]')
+        open_local_3d(page_race, base_url)
+        show(page_race, "scenarios")
         page_race.evaluate("__PTOWN_APP__.setDatum('NAVD88'); __PTOWN_APP__.applyTideNAVD88(9.5);")
         page_race.click("#compare-ryder")
         page_race.wait_for_timeout(100)
@@ -928,8 +925,8 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, base_url + "?mode=desktop")
-        page.click('#public-modes [data-workspace="inspect"]')
+        open_local_3d(page, base_url)
+        show(page, "pier")
 
         # Baseline Measure 3D check before cutaway
         measure_before = page.evaluate("""async () => {
@@ -1094,7 +1091,7 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
 
         # Restore in 3D and compare output readings
         open_local_3d(page, sec_url)
-        page.click('#public-modes [data-workspace="inspect"]')
+        show(page, "pier")
         expect(page.locator('#inspect-tools details.pier-profile output[aria-live="polite"]')).to_have_text(out_3d, timeout=10000)
 
         assert not errors, errors
