@@ -1,0 +1,301 @@
+import * as THREE from "three";
+import {
+  BEAM, BILGE, BOTTOM, LENGTH, bilgeInset, bottomY, containers, deckY, facesOf, hullY, piles,
+  type Container, type ContainerId, type FaceId,
+} from "./bargeShape";
+
+export interface ContainerModel {
+  spec: Container;
+  group: THREE.Group;
+  faces: Map<FaceId, THREE.Mesh>;
+  frames: THREE.Group;
+  fittings: THREE.Group;
+  water: THREE.Mesh;
+}
+
+export interface BargeModel {
+  root: THREE.Group;
+  containers: Map<ContainerId, ContainerModel>;
+  /** Fender and cleats run across containers, so they hide when the barge comes apart. */
+  trim: THREE.Group;
+  surroundings: THREE.Group;
+  sea: THREE.Mesh;
+}
+
+type P = [number, number, number];
+
+/** Quads from a grid of points. */
+function sheet(rows: P[][], skip?: (i: number, j: number) => boolean): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (let i = 0; i + 1 < rows.length; i++) for (let j = 0; j + 1 < rows[i].length; j++) {
+    if (skip?.(i, j)) continue;
+    const [a, b, c, d] = [rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]];
+    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+const between = (cuts: number[], a: number, b: number) =>
+  [a, ...cuts.filter(v => v > a && v < b), b];
+
+function stations(c: Container): number[] {
+  const p = c.pocket;
+  return between([p?.x0 ?? -1, 4, p?.x1 ?? -1, 45, 57, LENGTH - 4], c.x0, c.x1);
+}
+
+/** Heights of the long side from the deck (or a water level) down around the bilge. */
+function sideRow(c: Container, x: number, top: number): P[] {
+  const z = (inset: number) => (c.z0 === 0 ? inset : BEAM - inset);
+  const low = bottomY(x);
+  const row: P[] = [[x, top, z(bilgeInset(x, top))]];
+  for (let k = 0; k <= 8; k++) {
+    const y = low + BILGE * (1 - Math.sin((k / 8) * Math.PI / 2));
+    row.push([x, Math.min(top, y), z(bilgeInset(x, Math.min(top, y)))]);
+  }
+  return row;
+}
+
+/** A vertical wall across the barge at x, following the rounded edge. */
+function crossWall(c: Container, x: number, top: number): THREE.BufferGeometry {
+  const zs: number[] = [];
+  for (let k = 0; k <= 8; k++) {
+    const inset = BILGE * (1 - Math.cos((k / 8) * Math.PI / 2));
+    zs.push(c.z0 === 0 ? inset : BEAM - inset);
+  }
+  zs.push(15);
+  return sheet([
+    zs.map((z): P => [x, top, z]),
+    zs.map((z): P => [x, Math.min(top, hullY(x, z)), z]),
+  ]);
+}
+
+function shell(c: Container, top: (x: number) => number): Map<FaceId, THREE.BufferGeometry> {
+  const xs = stations(c);
+  const p = c.pocket;
+  const flat: [number, number] = c.z0 === 0 ? [BILGE, 15] : [15, BEAM - BILGE];
+  const grid = (z0: number, z1: number, y: (x: number) => number) => {
+    const zs = between(p ? [p.z0, p.z1] : [], z0, z1);
+    return sheet(xs.map(x => zs.map((z): P => [x, y(x), z])), (i, j) =>
+      !!p && xs[i] >= p.x0 && xs[i + 1] <= p.x1 && zs[j] >= p.z0 && zs[j + 1] <= p.z1);
+  };
+  const out = new Map<FaceId, THREE.BufferGeometry>();
+  for (const { id } of facesOf(c)) {
+    if (id === "deck") out.set(id, grid(c.z0, c.z1, top));
+    if (id === "bottom") out.set(id, grid(...flat, bottomY));
+    if (id === "side") out.set(id, sheet(xs.map(x => sideRow(c, x, top(x)))));
+    if (id === "end") out.set(id, crossWall(c, c.x0 === 0 ? 0 : LENGTH, top(c.x0 === 0 ? 0 : LENGTH)));
+    if (id === "bulkX0") out.set(id, crossWall(c, c.x0, top(c.x0)));
+    if (id === "bulkX1") out.set(id, crossWall(c, c.x1, top(c.x1)));
+    if (id === "bulkZ") out.set(id, sheet(xs.map((x): P[] => [[x, top(x), 15], [x, bottomY(x), 15]])));
+  }
+  return out;
+}
+
+function box(w: number, h: number, d: number, at: P, mat: THREE.Material): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(...at);
+  return m;
+}
+
+function beam(a: P, b: P, size: number, mat: THREE.Material): THREE.Mesh {
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(size, size, from.distanceTo(to)), mat);
+  m.position.copy(from).add(to).multiplyScalar(.5);
+  m.lookAt(to);
+  return m;
+}
+
+/** The "typical float section" on sheet 35. The sheet gives no spacing, so four per container is assumed. */
+function buildFrames(c: Container, mats: Record<string, THREE.Material>): THREE.Group {
+  const g = new THREE.Group();
+  const side = c.z0 === 0 ? 0.35 : BEAM - 0.35;
+  const mid = c.z0 === 0 ? 14.7 : 15.3;
+  const post = (side + mid) / 2;
+  const floor = BOTTOM + 1;
+  for (let i = 0; i < 4; i++) {
+    const from = c.pocket ? c.pocket.x1 : c.x0;
+    const x = from + ((i + .5) * (c.x1 - from)) / 4;
+    const top = deckY(x) - .6;
+    const at = (y: number, z: number): P => [x, y, z];
+    const foot = c.z0 === 0 ? side + 1.6 : side - 1.6;
+    g.add(
+      beam(at(top, side), at(top, mid), .45, mats.frame),
+      beam(at(top, side), at(BOTTOM + BILGE, side), .45, mats.frame),
+      beam(at(BOTTOM + BILGE, side), at(floor, foot), .45, mats.frame),
+      beam(at(floor, foot), at(floor, mid), .3, mats.frame),
+      beam(at(top, post), at(floor, post), .35, mats.frame),
+      beam(at(top - .2, post), at(floor, foot), .3, mats.frame),
+      beam(at(top - .2, post), at(floor, mid), .3, mats.frame),
+    );
+    for (const t of [.28, .78]) {
+      g.add(box(1.6, .7, 1.2, at(floor + .35, side + (mid - side) * t), mats.ballast));
+    }
+  }
+  const x0 = Math.max(c.x0, c.pocket ? c.pocket.x1 : 0) + .2;
+  const x1 = Math.min(c.x1, LENGTH - 4) - .2;
+  const z0 = c.z0 === 0 ? BILGE : 15.1, z1 = c.z0 === 0 ? 14.9 : BEAM - BILGE;
+  g.add(box(x1 - x0, .7, z1 - z0, [(x0 + x1) / 2, BOTTOM + .4, (z0 + z1) / 2], mats.concrete));
+  return g;
+}
+
+function buildFittings(c: Container, mats: Record<string, THREE.Material>): THREE.Group {
+  const g = new THREE.Group();
+  const [hx, hz] = c.hatch;
+  const rim = box(2.1, .2, 2.1, [hx, deckY(hx) + .1, hz], mats.dark);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.85, .85, .2, 28), mats.rust);
+  lid.scale.x = .7;
+  lid.position.set(hx, deckY(hx) + .25, hz);
+  g.add(rim, lid);
+  const p = c.pocket;
+  if (p) {
+    const walls: [P[], P[]] = [[], []];
+    for (const [x, z] of [[p.x0, p.z0], [p.x1, p.z0], [p.x1, p.z1], [p.x0, p.z1], [p.x0, p.z0]]) {
+      walls[0].push([x, deckY(x) + .05, z]);
+      walls[1].push([x, bottomY(x), z]);
+    }
+    g.add(new THREE.Mesh(sheet(walls), mats.pocket));
+  }
+  return g;
+}
+
+function truss(x: number, half: number, a: [number, number], b: [number, number], height: number, mat: THREE.Material) {
+  const g = new THREE.Group();
+  const n = 11;
+  const at = (t: number, up: number, sx: number): P =>
+    [x + sx * half, a[1] + (b[1] - a[1]) * t + up, a[0] + (b[0] - a[0]) * t];
+  for (const s of [-1, 1]) {
+    g.add(beam(at(0, 0, s), at(1, 0, s), .35, mat), beam(at(0, height, s), at(1, height, s), .3, mat));
+    for (let i = 0; i <= n; i++) {
+      g.add(beam(at(i / n, 0, s), at(i / n, height, s), .18, mat));
+      if (i < n) g.add(beam(at(i / n, height, s), at((i + 1) / n, 0, s), .14, mat));
+    }
+  }
+  const deck = beam(at(0, .2, 0), at(1, .2, 0), .15, mat);
+  deck.scale.x = (half * 2) / .15;
+  g.add(deck);
+  return g;
+}
+
+function buildSurroundings(mats: Record<string, THREE.Material>): THREE.Group {
+  const g = new THREE.Group();
+  // Guide piles: 24 in, +23 cutoff. Shown to the harbor floor at -16.
+  for (const p of piles) {
+    const pile = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 39, 24), mats.pile);
+    pile.position.set(p.x, 3.5, p.z);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap);
+    cap.position.set(p.x, 23, p.z);
+    g.add(pile, cap);
+    const y = p.id === "SB3" ? 2.4 : deckY(p.x) - .6;
+    if (p.pocket) continue;
+    const back = p.z - 1.9, front = p.z + 2.1;
+    g.add(
+      box(5.8, .5, .5, [p.x, y, back], mats.guide),
+      box(.9, .9, front - back, [p.x - 2.3, y, (front + back) / 2], mats.guide),
+      box(.9, .9, front - back, [p.x + 2.3, y, (front + back) / 2], mats.guide),
+      box(.35, .7, 1.4, [p.x - 1.35, y, p.z], mats.pad),
+      box(.35, .7, 1.4, [p.x + 1.35, y, p.z], mats.pad),
+      box(1.4, .7, .35, [p.x, y, p.z - 1.35], mats.pad),
+      box(1.4, .7, .35, [p.x, y, p.z + 1.35], mats.pad),
+    );
+  }
+  // 40 x 16 access float, 3 ft freeboard, hinged to the shore end.
+  const s = new THREE.Shape([
+    [1, 3], [41, 3], [41, -.6], [37, -3.1], [5, -3.1], [1, -.6],
+  ].map(([a, b]) => new THREE.Vector2(a, b)));
+  const float = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 16, bevelEnabled: false }), mats.float);
+  float.rotation.y = Math.PI / 2;
+  g.add(float);
+  for (const x of [1.2, 14.5]) g.add(box(.9, .6, 1.4, [x, 2.7, -.5], mats.guide));
+  // Stairs and ramp from the access float up to the barge.
+  g.add(
+    box(4, .5, 2, [7, 3.4, -2.4], mats.alu), box(4, 1, 1.8, [7, 3.6, -.4], mats.alu),
+    beam([11.5, 3.1, -13], [11.5, 4.3, .8], .2, mats.alu),
+  );
+  (g.children[g.children.length - 1] as THREE.Mesh).scale.x = 15;
+  g.add(truss(20.3, 3, [-48.7, 17.6], [10.4, 4.7], 4, mats.alu));
+  g.add(truss(35, 3.2, [-48.7, 16.6], [4.4, 4.5], 3.4, mats.alu));
+  // Edge of the pier, from the plan.
+  g.add(
+    box(62, 2.5, 12, [10.7, 15.3, -54.8], mats.pier),
+    box(58, 2.5, 55, [70.7, 15.3, -33.4], mats.pier),
+  );
+  return g;
+}
+
+function buildTrim(mats: Record<string, THREE.Material>): THREE.Group {
+  const g = new THREE.Group();
+  g.add(
+    box(LENGTH + 1.2, .8, .6, [LENGTH / 2, 3, BEAM + .3], mats.rubber),
+    box(.6, .8, BEAM, [-.3, 3, BEAM / 2], mats.rubber),
+    box(.6, .8, BEAM, [LENGTH + .3, 3, BEAM / 2], mats.rubber),
+  );
+  for (const x of [21, 25.7, 63, 82]) g.add(box(.7, 4.5, .8, [x, 2.2, BEAM + .8], mats.rubber));
+  const cleats: [number, number][] = [1.2, 15.1, 29, 43, 58, 72, 85.8].map(x => [x, 29.2]);
+  cleats.push([.8, 9.7], [.8, 20.4], [86.2, 9.7], [86.2, 20.4]);
+  for (const [x, z] of cleats) {
+    g.add(box(.35, .5, .35, [x, deckY(x) + .25, z], mats.dark), box(1.3, .22, .3, [x, deckY(x) + .55, z], mats.dark));
+  }
+  return g;
+}
+
+export function buildBarge(): BargeModel {
+  const std = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness: .75, metalness: .1, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...extra });
+  const mats: Record<string, THREE.Material> = {
+    frame: std(0xd9a441), ballast: std(0x3b4654), concrete: std(0xa7aaa8), dark: std(0x27313d),
+    rust: std(0x9a5a33), pocket: std(0x56687a), pile: std(0x6b7886), cap: std(0xf1f5f9),
+    guide: std(0x5b6b7b), pad: std(0x11181f), float: std(0x74879a), alu: std(0xc3ccd6),
+    pier: std(0xb8b2a6, { transparent: true, opacity: .35, depthWrite: false }), rubber: std(0x15191e),
+  };
+  const root = new THREE.Group();
+  const models = new Map<ContainerId, ContainerModel>();
+  for (const spec of containers) {
+    const group = new THREE.Group();
+    const faces = new Map<FaceId, THREE.Mesh>();
+    // Alternate two steels so neighbors read as separate boxes.
+    const alt = (spec.id + (spec.id > 3 ? 1 : 0)) % 2 === 0;
+    for (const [id, geo] of shell(spec, deckY)) {
+      const wall = id.startsWith("bulk");
+      const color = id === "deck" ? (alt ? 0xa9b9c8 : 0x93a6b8) : wall ? 0x5fa8b8 : alt ? 0x4d6880 : 0x3f586f;
+      // Shared walls belong to both containers. Pull each copy in so they don't overlap.
+      if (id === "bulkX0") geo.translate(.04, 0, 0);
+      if (id === "bulkX1") geo.translate(-.04, 0, 0);
+      if (id === "bulkZ") geo.translate(0, 0, spec.z0 === 0 ? -.04 : .04);
+      const mesh = new THREE.Mesh(geo, std(color));
+      mesh.userData = { container: spec.id, face: id };
+      mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25),
+        new THREE.LineBasicMaterial({ color: 0x0b1724, transparent: true, opacity: .75 })));
+      faces.set(id, mesh);
+      group.add(mesh);
+    }
+    const frames = buildFrames(spec, mats);
+    const fittings = buildFittings(spec, mats);
+    const parts = [...shell(spec, x => Math.max(0, bottomY(x))).values()];
+    const pos = parts.flatMap(g => Array.from(g.getAttribute("position").array));
+    const wet = new THREE.BufferGeometry();
+    wet.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    wet.computeVertexNormals();
+    const water = new THREE.Mesh(wet, std(0x1d9bf0, { transparent: true, opacity: .5, depthWrite: false }));
+    // Sit just inside the plates, so the two surfaces don't flicker.
+    const mx = (spec.x0 + spec.x1) / 2, mz = (spec.z0 + spec.z1) / 2;
+    water.scale.set(.985, .97, .975);
+    water.position.set(mx * .015, 0, mz * .025);
+    water.visible = false;
+    group.add(frames, fittings, water);
+    models.set(spec.id, { spec, group, faces, frames, fittings, water });
+    root.add(group);
+  }
+  const trim = buildTrim(mats);
+  const surroundings = buildSurroundings(mats);
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(900, 48),
+    std(0x2f7fa8, { transparent: true, opacity: .28, depthWrite: false }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(43.5, 0, -8);
+  sea.renderOrder = 2;
+  root.add(trim, surroundings, sea);
+  return { root, containers: models, trim, surroundings, sea };
+}

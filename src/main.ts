@@ -13,6 +13,7 @@ import {
 import {
   lonLatToTownXZ,
   NAVD88_IN_MLW,
+  pierLocalToTown,
   townXZToLonLat,
 } from "./core/coords";
 import {
@@ -40,6 +41,7 @@ import type { AppController } from "./ui/controls";
 import { preDetectBoardConfig } from "./ui/boardMode";
 import { createLabelManager } from "./ui/labels";
 import { createInspector } from "./ui/inspector";
+import { focusIsOpen, focusName, openFocus } from "./focus";
 import { startWorldBenchmark } from "./core/worldBenchmark";
 import { installProgressiveLod } from "./town/progressiveLod";
 import {
@@ -81,6 +83,9 @@ async function bootstrap(): Promise<void> {
   document.documentElement.dataset.catalogRelease = CATALOG_RELEASE_VERSION;
   document.documentElement.dataset.catalogEdition = CATALOG_CANONICAL_EDITION;
   if (new URLSearchParams(location.search).get("map") === "2d") return showMap();
+  // A close-up link loads only that asset, not the town.
+  const focus = new URLSearchParams(location.search).get("focus");
+  if (focusName(focus)) return openFocus(focus!, true);
   const worldBench = startWorldBenchmark();
   const query = new URLSearchParams(location.search);
   const benchmark = query.get("benchmark") === "1";
@@ -522,7 +527,7 @@ async function bootstrap(): Promise<void> {
       }
 
       function animate(nowMs: number): void {
-        if (inMap() || document.hidden) {
+        if (inMap() || document.hidden || focusIsOpen()) {
           worldBench?.onLocalPaused();
           requestAnimationFrame(animate);
           return;
@@ -1006,6 +1011,12 @@ async function bootstrap(): Promise<void> {
           },
         ]);
       }
+      const [bx, by, bz] = pierLocalToTown(-41, 4, 1253.5);
+      search.setDynamicEntries("closeups", [{
+        entry: ["focus:ferryBarge", "Steel Ferry Barge", "Close-up · six containers",
+          bx, by, bz, "MacMillan Pier"],
+        onSelect: () => void openFocus("ferryBarge"),
+      }]);
       syncInfraSearch();
       pierInfra.onAssetsChanged(syncInfraSearch);
 
@@ -1099,6 +1110,11 @@ async function bootstrap(): Promise<void> {
   }
 }
 
+// Works before the town and tools finish loading.
+document.addEventListener("click", (e) => {
+  const id = (e.target as Element).closest<HTMLElement>("[data-focus-asset]")?.dataset.focusAsset;
+  if (id) void openFocus(id);
+});
 setupMeeting();
 bootstrap().catch((err) => {
   console.error("MacMillan Pier Digital Twin failed to initialize:", err);
