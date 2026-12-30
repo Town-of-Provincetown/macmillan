@@ -22,8 +22,8 @@
     {
       "id": "ferry-barge",
       "name": "Ferry Barge",
-      "description": "Close-up of the Steel Ferry Barge: its six containers, damage marks and how it floats when flooded",
-      "keywords": ["Steel Ferry Barge", "close-up", "containers", "flooding", "buoyancy", "welders"],
+      "description": "The Steel Ferry Barge at the pier: its six containers, damage marks and how it floats when flooded",
+      "keywords": ["Steel Ferry Barge", "containers", "flooding", "buoyancy", "welders"],
       "template": "full"
     }
   ]

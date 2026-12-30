@@ -26,12 +26,10 @@ import {
   type MacMillanPierBuild,
 } from "../pier/buildMacMillanPier";
 
-import { focusName } from "../focus";
-
 export type CustomInspectorHandler = (
   payload: InspectorPayload,
   ctx: { datum: Datum; waterLevelNAVD88: number }
-) => { title: string; html: string } | null;
+) => { title: string; html: string; keep?: boolean } | null;
 
 export type BuildingResolver = (
   obj: THREE.Object3D | undefined,
@@ -45,6 +43,8 @@ export type FloodTelemetryResolver = (
 
 export interface InspectorController {
   selectedId(): string | undefined;
+  /** The kind of thing the panel shows, or nothing when it is closed. */
+  showing(): string | undefined;
   open: (
     payload: InspectorPayload,
     ctx: { datum: Datum; waterLevelNAVD88: number }
@@ -53,7 +53,8 @@ export interface InspectorController {
   /** Close the panel only if it shows a pier asset. */
   closeAsset: () => void;
   refresh: (ctx: { datum: Datum; waterLevelNAVD88: number }) => void;
-  registerHandler: (inspKey: string, handler: CustomInspectorHandler) => void;
+  /** address: the WoodBlock address while the panel shows it. */
+  registerHandler: (inspKey: string, handler: CustomInspectorHandler, address?: () => string) => void;
   setBuildingResolver: (resolver: BuildingResolver) => void;
   setFloodTelemetryResolver: (resolver: FloodTelemetryResolver) => void;
 }
@@ -124,6 +125,7 @@ export function createInspector(
   const closeBtn = document.getElementById("insp-close");
 
   const customHandlers = new Map<string, CustomInspectorHandler>();
+  const addresses = new Map<string, () => string>();
   let buildingResolver: BuildingResolver | null = null;
   let floodResolver: FloodTelemetryResolver | null = null;
   let lastPayload: InspectorPayload | null = null;
@@ -133,16 +135,17 @@ export function createInspector(
       ? (payload.customData as { assetId?: string } | undefined)?.assetId
       : undefined;
 
-  /** WoodBlock's address names the open asset. A close-up on top keeps its own. */
+  /** WoodBlock's address names the open asset. */
   function reportAddress(): void {
     const twin = window.twinAddress;
-    if (!twin || new URLSearchParams(location.search).has("focus")) return;
+    if (!twin) return;
     const id = assetOf(lastPayload);
-    twin.set(id ? `asset/${id}` : place());
+    const own = addresses.get(lastPayload?.inspKey ?? "");
+    twin.set(own ? own() : id ? `asset/${id}` : place());
   }
 
   function closeAsset(): void {
-    if (assetOf(lastPayload)) close();
+    if (assetOf(lastPayload) || addresses.has(lastPayload?.inspKey ?? "")) close();
   }
 
   function close(): void {
@@ -170,8 +173,9 @@ export function createInspector(
     });
   });
 
-  function registerHandler(inspKey: string, handler: CustomInspectorHandler): void {
+  function registerHandler(inspKey: string, handler: CustomInspectorHandler, address?: () => string): void {
     customHandlers.set(inspKey, handler);
+    if (address) addresses.set(inspKey, address);
   }
 
   function setBuildingResolver(resolver: BuildingResolver): void {
@@ -196,7 +200,7 @@ export function createInspector(
       const res = custom(payload, ctx);
       if (res) {
         titleEl.textContent = res.title;
-        bodyEl.innerHTML = res.html;
+        if (!res.keep) bodyEl.innerHTML = res.html;
         panelEl.classList.add("open");
         return;
       }
@@ -358,10 +362,7 @@ export function createInspector(
       const info = pierData.inspections[payload.inspKey];
       if (!info) return;
       titleEl.textContent = info.title;
-      const closeUp = focusName(payload.inspKey)
-        ? `<div class="insp-row"><button type="button" class="mini-btn" style="min-height:44px;width:100%" data-focus-asset="${payload.inspKey}">Open close-up</button></div>`
-        : "";
-      bodyEl.innerHTML = `${closeUp}
+      bodyEl.innerHTML = `
         <div class="insp-row"><div class="insp-lbl">Zone condition · individual component rating unavailable</div><span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
         <div class="insp-row"><div class="insp-lbl">Built / Modified</div><div>${info.built}</div></div>
         <div class="insp-row"><div class="insp-lbl">Dimensions</div><div>${info.dims}</div></div>
@@ -389,6 +390,7 @@ export function createInspector(
       if (lastPayload.inspKey === "townLandmark") return "lm:" + data.id;
       if (lastPayload.inspKey === "pierInfra") return "infra:" + data.assetId;
     },
+    showing: () => lastPayload?.inspKey,
     open,
     close,
     closeAsset,

@@ -330,24 +330,24 @@
         "coordinates": [
           [
             [
-              -70.1817172,
-              42.0493049
+              -70.1817895,
+              42.0492409
             ],
             [
-              -70.1815482,
-              42.0491989
+              -70.1816205,
+              42.0491349
             ],
             [
-              -70.1806496,
-              42.0499946
+              -70.1807219,
+              42.0499306
             ],
             [
-              -70.1808186,
-              42.0501006
+              -70.1808909,
+              42.0500366
             ],
             [
-              -70.1817172,
-              42.0493049
+              -70.1817895,
+              42.0492409
             ]
           ]
         ]
@@ -520,40 +520,40 @@
         "coordinates": [
           [
             [
-              -70.1815261,
-              42.0493375
+              -70.1816269,
+              42.0492823
             ],
             [
-              -70.1815798,
-              42.0493502
+              -70.1816806,
+              42.049295
             ],
             [
-              -70.1816299,
-              42.0493308
+              -70.1817306,
+              42.0492757
             ],
             [
-              -70.1816469,
-              42.0492908
+              -70.1817477,
+              42.0492357
             ],
             [
-              -70.1816209,
-              42.0492535
+              -70.1817217,
+              42.0491984
             ],
             [
-              -70.1815672,
-              42.0492408
+              -70.181668,
+              42.0491857
             ],
             [
-              -70.1815172,
-              42.0492602
+              -70.181618,
+              42.049205
             ],
             [
-              -70.1815002,
-              42.0493002
+              -70.1816009,
+              42.0492451
             ],
             [
-              -70.1815261,
-              42.0493375
+              -70.1816269,
+              42.0492823
             ]
           ]
         ]
@@ -567,31 +567,31 @@
         "feature_id": "ferry_barge_main",
         "elev_mlw_ft": 4.5,
         "source": "2003 As-Built TP-090 Sheet 35; 2016 BCE Report; 2024 Foth FS",
-        "dims": "30'-0\" x 87'-0\" (4.5' freeboard at MLW)"
+        "dims": "30'-0\" x 87'-0\" (4' to 5' freeboard at MLW)"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
             [
-              -70.1818539,
-              42.0492347
+              -70.1819918,
+              42.0492405
             ],
             [
-              -70.1816089,
-              42.049081
+              -70.1817467,
+              42.0490867
             ],
             [
-              -70.1815378,
-              42.0491439
+              -70.1816756,
+              42.0491497
             ],
             [
-              -70.1817828,
-              42.0492977
+              -70.1819207,
+              42.0493035
             ],
             [
-              -70.1818539,
-              42.0492347
+              -70.1819918,
+              42.0492405
             ]
           ]
         ]
@@ -600,36 +600,36 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "Steel Ferry Barge (North Access Float 40'x16')",
+        "name": "Steel Ferry Barge (Side Barge 40'x16')",
         "category": "ferry_barge",
         "feature_id": "ferry_barge_north",
         "elev_mlw_ft": 3.1,
         "source": "2003 As-Built TP-090 Sheet 35; 2016 BCE Report; 2024 Foth FS",
-        "dims": "16'-0\" x 40'-0\" (3.1' freeboard at MLW)"
+        "dims": "40'-0\" x 16'-0\" (3' freeboard at MLW)"
       },
       "geometry": {
         "type": "Polygon",
         "coordinates": [
           [
             [
-              -70.1819457,
-              42.0493281
+              -70.1819183,
+              42.0493056
             ],
             [
-              -70.1818331,
-              42.0492575
+              -70.1818732,
+              42.0492773
             ],
             [
-              -70.1817951,
-              42.049291
+              -70.1817784,
+              42.0493613
             ],
             [
-              -70.1819078,
-              42.0493617
+              -70.1818235,
+              42.0493895
             ],
             [
-              -70.1819457,
-              42.0493281
+              -70.1819183,
+              42.0493056
             ]
           ]
         ]
@@ -2748,14 +2748,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 55 (x=-10.5')",
+        "name": "T-Head Bent 55 (x=-41.0')",
         "category": "bent_centerline",
         "feature_id": "bent_55",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 55,
         "zone": "thead",
-        "x_pier_ft": -10.5,
+        "x_pier_ft": -41.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2763,12 +2763,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1817125,
-            42.0493091
+            -70.1817848,
+            42.0492451
           ],
           [
-            -70.1815435,
-            42.0492031
+            -70.1816158,
+            42.0491391
           ]
         ]
       }
@@ -2776,14 +2776,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 56 (x=14.5')",
+        "name": "T-Head Bent 56 (x=-16.0')",
         "category": "bent_centerline",
         "feature_id": "bent_56",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 56,
         "zone": "thead",
-        "x_pier_ft": 14.5,
+        "x_pier_ft": -16.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2791,12 +2791,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1816532,
-            42.0493616
+            -70.1817255,
+            42.0492976
           ],
           [
-            -70.1814842,
-            42.0492556
+            -70.1815565,
+            42.0491916
           ]
         ]
       }
@@ -2804,14 +2804,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 57 (x=39.5')",
+        "name": "T-Head Bent 57 (x=9.0')",
         "category": "bent_centerline",
         "feature_id": "bent_57",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 57,
         "zone": "thead",
-        "x_pier_ft": 39.5,
+        "x_pier_ft": 9.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2819,12 +2819,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1815939,
-            42.0494141
+            -70.1816662,
+            42.0493501
           ],
           [
-            -70.1814249,
-            42.0493081
+            -70.1814972,
+            42.049244
           ]
         ]
       }
@@ -2832,14 +2832,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 58 (x=64.5')",
+        "name": "T-Head Bent 58 (x=34.0')",
         "category": "bent_centerline",
         "feature_id": "bent_58",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 58,
         "zone": "thead",
-        "x_pier_ft": 64.5,
+        "x_pier_ft": 34.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2847,12 +2847,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1815346,
-            42.0494666
+            -70.181607,
+            42.0494026
           ],
           [
-            -70.1813656,
-            42.0493606
+            -70.1814379,
+            42.0492965
           ]
         ]
       }
@@ -2860,14 +2860,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 59 (x=89.5')",
+        "name": "T-Head Bent 59 (x=59.0')",
         "category": "bent_centerline",
         "feature_id": "bent_59",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 59,
         "zone": "thead",
-        "x_pier_ft": 89.5,
+        "x_pier_ft": 59.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2875,12 +2875,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1814754,
-            42.0495191
+            -70.1815477,
+            42.0494551
           ],
           [
-            -70.1813064,
-            42.0494131
+            -70.1813787,
+            42.049349
           ]
         ]
       }
@@ -2888,14 +2888,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 60 (x=114.5')",
+        "name": "T-Head Bent 60 (x=84.0')",
         "category": "bent_centerline",
         "feature_id": "bent_60",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 60,
         "zone": "thead",
-        "x_pier_ft": 114.5,
+        "x_pier_ft": 84.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2903,12 +2903,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1814161,
-            42.0495716
+            -70.1814884,
+            42.0495075
           ],
           [
-            -70.1812471,
-            42.0494655
+            -70.1813194,
+            42.0494015
           ]
         ]
       }
@@ -2916,14 +2916,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 61 (x=139.5')",
+        "name": "T-Head Bent 61 (x=109.0')",
         "category": "bent_centerline",
         "feature_id": "bent_61",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 61,
         "zone": "thead",
-        "x_pier_ft": 139.5,
+        "x_pier_ft": 109.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2931,12 +2931,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1813568,
-            42.0496241
+            -70.1814291,
+            42.04956
           ],
           [
-            -70.1811878,
-            42.049518
+            -70.1812601,
+            42.049454
           ]
         ]
       }
@@ -2944,14 +2944,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 62 (x=164.5')",
+        "name": "T-Head Bent 62 (x=134.0')",
         "category": "bent_centerline",
         "feature_id": "bent_62",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 62,
         "zone": "thead",
-        "x_pier_ft": 164.5,
+        "x_pier_ft": 134.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2959,12 +2959,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1812975,
-            42.0496765
+            -70.1813699,
+            42.0496125
           ],
           [
-            -70.1811285,
-            42.0495705
+            -70.1812008,
+            42.0495065
           ]
         ]
       }
@@ -2972,14 +2972,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 63 (x=189.5')",
+        "name": "T-Head Bent 63 (x=159.0')",
         "category": "bent_centerline",
         "feature_id": "bent_63",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 63,
         "zone": "thead",
-        "x_pier_ft": 189.5,
+        "x_pier_ft": 159.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -2987,12 +2987,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1812383,
-            42.049729
+            -70.1813106,
+            42.049665
           ],
           [
-            -70.1810693,
-            42.049623
+            -70.1811416,
+            42.049559
           ]
         ]
       }
@@ -3000,14 +3000,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 64 (x=214.5')",
+        "name": "T-Head Bent 64 (x=184.0')",
         "category": "bent_centerline",
         "feature_id": "bent_64",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 64,
         "zone": "thead",
-        "x_pier_ft": 214.5,
+        "x_pier_ft": 184.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3015,12 +3015,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.181179,
-            42.0497815
+            -70.1812513,
+            42.0497175
           ],
           [
-            -70.18101,
-            42.0496755
+            -70.1810823,
+            42.0496115
           ]
         ]
       }
@@ -3028,14 +3028,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 65 (x=239.5')",
+        "name": "T-Head Bent 65 (x=209.0')",
         "category": "bent_centerline",
         "feature_id": "bent_65",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 65,
         "zone": "thead",
-        "x_pier_ft": 239.5,
+        "x_pier_ft": 209.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3043,12 +3043,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1811197,
-            42.049834
+            -70.181192,
+            42.04977
           ],
           [
-            -70.1809507,
-            42.049728
+            -70.181023,
+            42.0496639
           ]
         ]
       }
@@ -3056,14 +3056,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 66 (x=264.5')",
+        "name": "T-Head Bent 66 (x=234.0')",
         "category": "bent_centerline",
         "feature_id": "bent_66",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 66,
         "zone": "thead",
-        "x_pier_ft": 264.5,
+        "x_pier_ft": 234.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3071,12 +3071,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1810604,
-            42.0498865
+            -70.1811328,
+            42.0498225
           ],
           [
-            -70.1808914,
-            42.0497805
+            -70.1809637,
+            42.0497164
           ]
         ]
       }
@@ -3084,14 +3084,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 67 (x=289.5')",
+        "name": "T-Head Bent 67 (x=259.0')",
         "category": "bent_centerline",
         "feature_id": "bent_67",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 67,
         "zone": "thead",
-        "x_pier_ft": 289.5,
+        "x_pier_ft": 259.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3099,12 +3099,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1810012,
-            42.049939
+            -70.1810735,
+            42.0498749
           ],
           [
-            -70.1808321,
-            42.0498329
+            -70.1809045,
+            42.0497689
           ]
         ]
       }
@@ -3112,14 +3112,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 68 (x=314.5')",
+        "name": "T-Head Bent 68 (x=284.0')",
         "category": "bent_centerline",
         "feature_id": "bent_68",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 68,
         "zone": "thead",
-        "x_pier_ft": 314.5,
+        "x_pier_ft": 284.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3127,12 +3127,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1809419,
-            42.0499915
+            -70.1810142,
+            42.0499274
           ],
           [
-            -70.1807729,
-            42.0498854
+            -70.1808452,
+            42.0498214
           ]
         ]
       }
@@ -3140,14 +3140,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 69 (x=339.5')",
+        "name": "T-Head Bent 69 (x=309.0')",
         "category": "bent_centerline",
         "feature_id": "bent_69",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 69,
         "zone": "thead",
-        "x_pier_ft": 339.5,
+        "x_pier_ft": 309.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3155,12 +3155,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1808826,
-            42.0500439
+            -70.1809549,
+            42.0499799
           ],
           [
-            -70.1807136,
-            42.0499379
+            -70.1807859,
+            42.0498739
           ]
         ]
       }
@@ -3168,14 +3168,14 @@
     {
       "type": "Feature",
       "properties": {
-        "name": "T-Head Bent 70 (x=364.5')",
+        "name": "T-Head Bent 70 (x=334.0')",
         "category": "bent_centerline",
         "feature_id": "bent_70",
         "elev_mlw_ft": 16.78,
         "source": "2003 As-Built TP-090 Sheets 4,11,18; 2016 BCE Report; Oct 2026 Foth Phase 1",
         "bent_num": 70,
         "zone": "thead",
-        "x_pier_ft": 364.5,
+        "x_pier_ft": 334.0,
         "cap_bot_north_mlw_ft": 12.87,
         "cap_bot_south_mlw_ft": 11.97
       },
@@ -3183,12 +3183,12 @@
         "type": "LineString",
         "coordinates": [
           [
-            -70.1808233,
-            42.0500964
+            -70.1808956,
+            42.0500324
           ],
           [
-            -70.1806543,
-            42.0499904
+            -70.1807266,
+            42.0499264
           ]
         ]
       }

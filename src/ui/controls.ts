@@ -1,3 +1,4 @@
+import type { BargeController } from "../focus/bargeScene";
 import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import {
@@ -83,6 +84,7 @@ export interface AppController {
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
   pierInfra: PierInfraController;
+  barge: BargeController;
   screen: ScreenController;
   applyTideNAVD88: (valNAVD88: number, labelName?: string | null) => void;
   setDatum: (datum: Datum) => void;
@@ -115,6 +117,7 @@ export function wireUIAndInteractions(params: {
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
   pierInfra: PierInfraController;
+  barge: BargeController;
   display: DisplayConfig;
 }): AppController {
   const {
@@ -138,6 +141,7 @@ export function wireUIAndInteractions(params: {
     solarAnalysis,
     viewshed,
     pierInfra,
+    barge,
     display,
   } = params;
 
@@ -321,9 +325,11 @@ export function wireUIAndInteractions(params: {
         return;
       }
     }
-    const hitObj = hits.find(
+    const known = hits.filter(
       (h) => (h.object.userData as ClickableUserData | undefined)?.inspKey
     );
+    // A click goes through the barge's faint plates, unless nothing else is there.
+    const hitObj = known.find((h) => !h.object.userData.faint) ?? known[0];
     if (hitObj) {
       const ud = hitObj.object.userData as ClickableUserData;
       inspector.open(
@@ -1023,6 +1029,7 @@ export function wireUIAndInteractions(params: {
     solarAnalysis,
     viewshed,
     pierInfra,
+    barge,
     screen,
     applyTideNAVD88,
     setDatum,

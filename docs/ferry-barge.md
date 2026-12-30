@@ -1,10 +1,27 @@
-# Close-up views
+# Steel Ferry Barge
 
-A close-up shows one asset by itself, fullscreen, without the pier or the town. Open it with `?focus=<id>`, from the asset's Inspector card, from **Views**, or from search. A direct link loads only that asset, so it opens quickly on a phone.
+The pier has one model of the Ferry Barge, built from its drawings and used at every zoom level. Click the barge, or zoom in to it, and its controls open in the panel. Zoom out or close the panel and they go away. The barge rides the tide with its side barge and gangways, and stays flooded in the 3D view until the page closes.
 
-Inside WoodBlock the barge is at `#/digital-twin/ferry-barge` and in the **Digital Twin** menu. Opening or closing a close-up or a pier asset calls `window.twinAddress.set()` (top of `index.html`), which moves WoodBlock's address and breadcrumb. WoodBlock's menu, Back and Forward send a `twin-address` event, and the running 3D view changes screen without loading again. WoodBlock keeps the history, so the tool adds no entries of its own there.
+| File | What it holds |
+| --- | --- |
+| `src/focus/bargeShape.ts` | Dimensions, containers, piles, and where the barge sits on the pier (`PLACE`) |
+| `src/focus/bargeModel.ts` | The 3D model |
+| `src/focus/bargeFloat.ts` | Weight, flooding and the side barge |
+| `src/focus/bargeScene.ts` | The controls, labels and views |
 
-## Steel Ferry Barge (`?focus=ferryBarge`)
+In WoodBlock the barge is at `#/digital-twin/ferry-barge` and in the **Digital Twin** menu. That address flies to the barge and opens its controls. Opening or closing them calls `window.twinAddress.set()` (top of `index.html`), which moves WoodBlock's address and breadcrumb.
+
+## Position
+
+Along the pier, sheet 35 draws bents 53 and 54 at 18.4' and 37.4' from the barge's shore end. Across it, the barge is 5'-6" off the T-Head. The T-Head reaches 43' past the main pier's west edge (TP-090 sheets 14, 21 and 35). The side barge is on the pier side of container 1. State aerial photos from 2019, 2021 and 2023 show the same layout.
+
+Those photos put the whole pier model about 20' from its true position on the map. That offset is the same for every part and is not corrected here.
+
+## Controls
+
+**Show.** Hide the deck or hull to see the frames, take the water away, pull the containers apart, or show **Only the barge** without the pier and harbor. **Underneath** needs that last one, so it turns it on.
+
+## Dimensions
 
 Sources: [the drawings in the Data Catalog](https://town-of-provincetown.github.io/data-catalog/drawings/ferry-barge.2026-12-29.1.pdf), TP-090 sheet 35 (as-built, October 2003) and Bourne Consulting Engineering Exhibit E1 (June 2016).
 
@@ -30,14 +47,8 @@ Capacity is the gross volume up to the deck. Frames and ballast are not subtract
 - Changing the hull depth to 7', or those assumptions, moves the lowest corner by up to about 1.5'. Treat the corners as good to a foot or two.
 - When no balance exists, such as with both shore-end containers flooded, the view says so.
 
-**Keys.** W A S D or the arrow keys move along the water, Q and E move down and up, and Shift is faster. The mouse orbits and zooms.
+**Keys.** W A S D or the arrow keys move along the water. While the controls are open, Q and E move down and up.
 
-**Damage marks.** Choose **Mark damage** and tap the steel, or type tape measurements to move a mark. Marks and flooding stay in that browser and in the address, after the `#`, which browsers don't send to the server. Anyone with the link can read them. WoodBlock's address follows them, such as `#/digital-twin/ferry-barge/wet14` for containers 1 and 4 flooded ([bargeAddress.ts](../src/focus/bargeAddress.ts)). Older links with marks after `#` on this page forward there. Marks too long for a 2,000-character address stay on this page's own link.
+**Damage marks.** Choose **Mark damage** and tap the steel, or type tape measurements to move a mark. Marks stay in that browser. Marks and flooding are also in the address, after the `#`, which browsers don't send to the server. Anyone with the link can read them. WoodBlock's address follows them, such as `#/digital-twin/ferry-barge/wet14` for containers 1 and 4 flooded ([bargeAddress.ts](../src/focus/bargeAddress.ts)). Older links with marks after `#` on this page forward there. Marks too long for a 2,000-character address stay on this page's own link.
 
-## Add an asset
-
-1. Add its id and loader to `src/focus/index.ts`. Use the asset's Inspector key as the id, and its card gets the **Open close-up** button.
-2. Describe its shape in the [structure format](structures.md). A structure that floats gets flooding from the same engine.
-3. Export `mount(host, close)` from a new module. Return `destroy()`.
-4. Record which dimensions are written on the drawings and which are scaled.
-5. Extend `scripts/verify_focus.mjs` and run `npm run verify:focus`.
+Run `npm run verify:focus` after a change to the shape or the floating.

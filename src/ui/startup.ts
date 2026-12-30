@@ -17,6 +17,7 @@ export function startup() {
   const failed = new Set<string>();
   let queuedButton: HTMLElement | undefined;
   let camera: HTMLElement | undefined;
+  let barge = false;
   let tide: number | undefined;
   // The Scenarios panel needs analysis. Expose only its tide range until
   // the actual scorecard and scenario controls can be shown together.
@@ -64,7 +65,11 @@ export function startup() {
     if (button.matches("#btn-views")) {
       // Once the workspace has its own handler, a second toggle would close the menu.
       if (!button.onclick) setViews(!views?.classList.contains("open"));
+    } else if (button.dataset.focusAsset) {
+      barge = true;
+      setViews(false);
     } else if (button.dataset.cam) {
+      barge = false;
       camera = button;
       scene?.setCameraPreset(button.dataset.cam);
       setViews(false);
@@ -121,7 +126,7 @@ export function startup() {
     finish() {
       events.abort();
       tray.remove();
-      return {tide, camera, queuedButton};
+      return {tide, camera, queuedButton, barge};
     }
   };
 }

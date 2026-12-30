@@ -18,7 +18,7 @@ import type { AppController } from "./ui/controls";
 import { detectDisplay } from "./ui/screen";
 import { createLabelManager } from "./ui/labels";
 import { createInspector } from "./ui/inspector";
-import { focusIsOpen, focusName, followAddress, openFocus } from "./focus";
+import type { BargeController } from "./focus/bargeScene";
 import { installProgressiveLod } from "./town/progressiveLod";
 import {
   CATALOG_CANONICAL_EDITION,
@@ -52,9 +52,6 @@ async function loadPierData(): Promise<PierData> {
 async function bootstrap(): Promise<void> {
   document.documentElement.dataset.catalogRelease = CATALOG_RELEASE_VERSION;
   document.documentElement.dataset.catalogEdition = CATALOG_CANONICAL_EDITION;
-  // A close-up link loads only that asset, not the town.
-  const focus = new URLSearchParams(location.search).get("focus");
-  if (focusName(focus)) return openFocus(focus!, true);
   const query = new URLSearchParams(location.search);
   const wrap = document.getElementById("canvas-wrap");
   const labelsEl = document.getElementById("labels-layer");
@@ -62,6 +59,9 @@ async function bootstrap(): Promise<void> {
     throw new Error("Missing #canvas-wrap or #labels-layer mount points");
   }
 
+  // While the tools load, only the address changes. openAddress() reads it at the end.
+  const later = (e: Event) => e.preventDefault();
+  window.addEventListener("twin-address", later);
   const progress = startup();
   const display = detectDisplay();
   let sceneCtx: SceneContext;
@@ -118,6 +118,7 @@ async function bootstrap(): Promise<void> {
   earlyLoadedTiles.length = 0;
 
   let marineOpsRef: MarineOpsController | null = null;
+  let barge: BargeController | undefined;
   const env = createEnvironment(sceneCtx, pier, water, textures, {
     onLiveTideNAVD88(waterLevelNAVD88, labelName) {
       app?.applyTideNAVD88(waterLevelNAVD88, labelName);
@@ -143,7 +144,7 @@ async function bootstrap(): Promise<void> {
   const orbit = sceneCtx.controls;
 
   function animate(nowMs: number): void {
-    if (document.hidden || focusIsOpen()) {
+    if (document.hidden) {
       requestAnimationFrame(animate);
       return;
     }
@@ -178,7 +179,7 @@ async function bootstrap(): Promise<void> {
     sceneCtx.renderer.render(sceneCtx.scene, sceneCtx.camera);
     labels.update(
       sceneCtx.camera,
-      app?.state.showLabels ?? true,
+      (app?.state.showLabels ?? true) && !barge?.alone(),
       (id) => sceneCtx.layers.isVisible(id)
     );
     const cost = performance.now() - t0;
@@ -230,6 +231,7 @@ async function bootstrap(): Promise<void> {
     { initSection },
     { installFloodComparison },
     { openAddress },
+    { createBarge },
   ] = await load("Tools", () =>
     Promise.all([
       import("./ui/controls"),
@@ -248,6 +250,7 @@ async function bootstrap(): Promise<void> {
       import("./ui/section"),
       import("./ui/floodComparison"),
       import("./ui/openAddress"),
+      import("./focus/bargeScene"),
     ])
   );
   terrain.startTownStream();
@@ -418,11 +421,15 @@ async function bootstrap(): Promise<void> {
       },
     ]);
   }
-  const [bx, by, bz] = pierLocalToTown(-41, 4, 1253.5);
+  const closeBy = createBarge({
+    sceneCtx, pier, pierData, water, inspector, getCtx: getAppCtx,
+    isBusy: () => measure.isActive() || !!viewshed.isPickMode(),
+  });
+  const [bx, by, bz] = pierLocalToTown(-63.5, 4, 1223.5);
   search.setDynamicEntries("closeups", [{
-    entry: ["focus:ferryBarge", "Steel Ferry Barge", "Close-up · six containers",
+    entry: ["focus:ferryBarge", "Steel Ferry Barge", "Six containers",
       bx, by, bz, "MacMillan Pier"],
-    onSelect: () => void openFocus("ferryBarge"),
+    onSelect: () => closeBy.open(),
   }]);
 
   app = wireUIAndInteractions({
@@ -446,13 +453,18 @@ async function bootstrap(): Promise<void> {
     solarAnalysis,
     viewshed,
     pierInfra,
+    barge: closeBy,
     display,
   });
 
   impactScorecard.element.style.removeProperty("display");
   const section = initSection(sceneCtx, pierData, app, pierInfra, inspector);
   const comparison = installFloodComparison(app);
-  beforeRender = () => section.update();
+  barge = closeBy;
+  beforeRender = () => {
+    section.update();
+    closeBy.update();
+  };
   updateAnalysis = (dt, tSec) => {
     solarAnalysis.update(dt);
     env.updateFrame(dt, tSec);
@@ -461,8 +473,13 @@ async function bootstrap(): Promise<void> {
     marineOps.updateMarineOps(tSec, nightBoost);
     search.update(tSec);
   };
+  document.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("[data-focus-asset]")) closeBy.open();
+  });
   const queued = progress.finish();
+  window.removeEventListener("twin-address", later);
   await openAddress(app, { section, comparison });
+  if (queued.barge) closeBy.open();
   if (queued.tide !== undefined) {
     app.applyTideNAVD88(queued.tide, "Custom Tide");
   }
@@ -492,16 +509,6 @@ try {
   sessionStorage.removeItem("ptown.pierRelayStaffToken.v1");
 } catch { /* Storage can be blocked. */ }
 
-// Works before the town and tools finish loading.
-document.addEventListener("click", (e) => {
-  const id = (e.target as Element).closest<HTMLElement>("[data-focus-asset]")?.dataset.focusAsset;
-  if (id) void openFocus(id);
-});
-window.addEventListener("twin-address", e => {
-  // An asset or a scenario needs the full scene, which adds its own listener when it is ready.
-  const params = new URLSearchParams(location.search);
-  if (followAddress() && !params.has("asset") && !params.has("scenarios")) e.preventDefault();
-});
 bootstrap().catch((err) => {
   console.error("MacMillan Pier Digital Twin failed to initialize:", err);
   const readout =

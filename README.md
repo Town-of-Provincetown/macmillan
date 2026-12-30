@@ -8,7 +8,7 @@ The tool was named MacMillan Pier. The repository and the `/macmillan/` address 
 ## What it does
 
 - **Pier.** All 70 bents, the floats, the utilities and the 22 equipment records. Select an asset to see its facts and drawing references.
-- **Close-ups.** One asset alone, fullscreen. The Steel Ferry Barge is the first. See [close-up views](docs/close-up.md).
+- **Ferry Barge.** Click it or zoom in to it for its containers, damage marks and flooding. See [Steel Ferry Barge](docs/ferry-barge.md).
 - **Pier cutaway.** A section at any bent, with clearance and depth. See the [walkthrough](docs/pier-section.md).
 - **Water level.** Any level from the slider, with pier clearance and gangway slope, or the current station readings.
 - **Flooding.** Land that the sea reaches at each level, MC-FRM 2030, 2050 and 2070, rain with tide, FEMA zones, and four barrier projects with and without. See the [flood comparison](docs/flood-comparison.md).
@@ -57,7 +57,7 @@ The 200 ms limit in block F of `verify:release` includes two drawn frames. A com
 | --- | --- |
 | `src/main.ts` | Opens the pier first, then loads the town and the tools |
 | `src/pier/` | The pier, floats and cutaway |
-| `src/focus/`, `src/structure/` | Close-up views and the structure format ([docs](docs/structures.md)) |
+| `src/focus/`, `src/structure/` | The Ferry Barge and its controls ([docs](docs/ferry-barge.md)), and the structure format ([docs](docs/structures.md)) |
 | `src/town/` | Terrain, buildings, landmarks, roads, coastal structures and the water surface |
 | `src/sim/` | Flooding, waves and depth, sun shadows, sight lines and pier equipment |
 | `src/env/` | Sun, weather and the station readings |

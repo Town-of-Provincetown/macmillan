@@ -20,6 +20,7 @@ import type {
   PierLayerKey,
   TideDynamicItem,
 } from "../core/types";
+import { buildBarge, type BargeModel } from "../focus/bargeModel";
 import type { LabelManager } from "../ui/labels";
 
 export const CCS_BATHY_OFFSET_FT = 0.2;
@@ -66,6 +67,7 @@ export interface MacMillanPierBuild {
   tideDynamic: TideDynamicItem[];
   nightLights: THREE.PointLight[];
   floatGroups: Record<string, THREE.Group>;
+  barge: BargeModel;
   sampleBathyLocalMlw: (xp: number, zp: number) => number;
   sampleBathyTownNavd88: (xTown: number, zTown: number) => number;
   samplePierSurface: (xTown: number, zTown: number) => PierSurfaceSample;
@@ -747,8 +749,12 @@ export function buildMacMillanPier(
       furnitureMeshes.push(cW);
     }
 
+    // The T-Head reaches 43 ft past the main pier's west edge (TP-090 sheets 14, 21 and 35).
+    const tWest = -43;
+    const tEast = tWest + 379;
+    const tMid = (tWest + tEast) / 2;
     const tHead = new THREE.Mesh(new THREE.BoxGeometry(379.0, 2.0, 60.0), matConcDeck);
-    tHead.position.set(177.0, 15.75, 1251.93);
+    tHead.position.set(tMid, 15.75, 1251.93);
     tHead.castShadow = true;
     tHead.receiveShadow = true;
     registerClick(tHead, "thead");
@@ -761,7 +767,7 @@ export function buildMacMillanPier(
       ringGeo,
       new THREE.MeshBasicMaterial({ color: 0xf1f5f9 })
     );
-    ringMesh.position.set(42, 16.82, 1252);
+    ringMesh.position.set(31, 16.82, 1246);
     layerGroups.pierDeck.add(ringMesh);
     furnitureMeshes.push(ringMesh);
     const centerDot = new THREE.Mesh(
@@ -769,7 +775,7 @@ export function buildMacMillanPier(
       new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
     );
     centerDot.rotation.x = -Math.PI / 2;
-    centerDot.position.set(42, 16.82, 1252);
+    centerDot.position.set(31, 16.82, 1246);
     layerGroups.pierDeck.add(centerDot);
     furnitureMeshes.push(centerDot);
 
@@ -783,13 +789,13 @@ export function buildMacMillanPier(
 
     const matYellowCurb = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.7 });
     const tCurbS = new THREE.Mesh(new THREE.BoxGeometry(379, 0.9, 1.0), matYellowCurb);
-    tCurbS.position.set(177, 17.2, 1281.4);
+    tCurbS.position.set(tMid, 17.2, 1281.4);
     layerGroups.pierDeck.add(tCurbS);
-    const tCurbN = new THREE.Mesh(new THREE.BoxGeometry(285, 0.9, 1.0), matYellowCurb);
-    tCurbN.position.set(224, 17.2, 1222.4);
+    const tCurbN = new THREE.Mesh(new THREE.BoxGeometry(tEast - 81.5, 0.9, 1.0), matYellowCurb);
+    tCurbN.position.set((tEast + 81.5) / 2, 17.2, 1222.4);
     layerGroups.pierDeck.add(tCurbN);
     const tCurbE = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 60), matYellowCurb);
-    tCurbE.position.set(366.0, 17.2, 1251.93);
+    tCurbE.position.set(tEast - 0.5, 17.2, 1251.93);
     layerGroups.pierDeck.add(tCurbE);
     furnitureMeshes.push(tCurbS, tCurbN, tCurbE);
 
@@ -849,11 +855,11 @@ export function buildMacMillanPier(
       }
     }
 
-    for (let x = -8; x <= 362; x += 12) {
+    for (let x = tWest + 4.5; x <= tEast - 4; x += 12) {
       fenderUhmxPositions.push([x - 1.0, 1283.4, -18.0, 19.5]);
       fenderUhmxPositions.push([x + 1.0, 1283.4, -18.0, 19.5]);
     }
-    for (let x = 92; x <= 362; x += 12) {
+    for (let x = 92; x <= tEast - 4; x += 12) {
       fenderWoodPositions.push([x - 0.8, 1220.6, -16.0, 19.2]);
       fenderWoodPositions.push([x + 0.8, 1220.6, -16.0, 19.2]);
     }
@@ -1642,8 +1648,9 @@ export function buildMacMillanPier(
 
     // 40' Octagonal Ferry Terminal Pavilion
     const pavGrp = new THREE.Group();
-    const px = 10;
-    const pz = 1254;
+    // State aerial photos, 2019 to 2023: on the T-Head beside the barge.
+    const px = -23;
+    const pz = 1246;
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 11, 8), matTrim);
@@ -1693,70 +1700,19 @@ export function buildMacMillanPier(
   }
 
   // -------------------------------------------------------------------------
-  // 7. Steel Ferry Barge / Handicapped Access Floats & Twin Gangways
+  // 7. Steel Ferry Barge, from its drawings (src/focus/bargeModel.ts)
   // -------------------------------------------------------------------------
+  const barge = buildBarge();
   {
-    const matHull = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
-    const matDeck = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.8 });
-    const matStripe = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 });
-
-    const bGrp = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(30, 8.5, 87), matHull);
-    hull.position.set(-41, 0.2, 1253.5);
-    hull.castShadow = true;
-    hull.receiveShadow = true;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(29.4, 0.4, 86.4), matDeck);
-    deck.position.set(-41, 4.5, 1253.5);
-    const yBorder = new THREE.Mesh(new THREE.BoxGeometry(30.2, 0.5, 87.2), matStripe);
-    yBorder.position.set(-41, 4.3, 1253.5);
-
-    const nHull = new THREE.Mesh(new THREE.BoxGeometry(16, 6.5, 40), matHull);
-    nHull.position.set(-38, -0.2, 1189);
-    nHull.castShadow = true;
-    const nDeck = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.4, 39.4), matDeck);
-    nDeck.position.set(-38, 3.1, 1189);
-
-    registerClick(hull, "ferryBarge");
-    registerClick(deck, "ferryBarge");
-    registerClick(nHull, "ferryBarge");
-    registerClick(nDeck, "ferryBarge");
-    registerCondition(hull, 0xeab308);
-    bGrp.add(hull, yBorder, deck, nHull, nDeck);
-    layerGroups.ferry.add(bGrp);
-    floatGroups.ferry_barge = bGrp;
-    tideDynamic.push({
-      onTide(_wyNavd, wyMlw) {
-        bGrp.position.y = wyMlw;
-      },
+    layerGroups.ferry.add(barge.root);
+    barge.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (o.userData.water) return;
+      registerClick(o, "ferryBarge");
+      if (o.userData.face) registerCondition(o, 0xeab308);
     });
-
-    const guidePiles: Array<[number, number, number, number]> = [];
-    const guideCaps: Array<[number, number, number, number]> = [];
-    [
-      [-57.5, 1218],
-      [-57.5, 1253],
-      [-57.5, 1290],
-      [-24.5, 1218],
-      [-24.5, 1290],
-      [-47.5, 1173],
-      [-47.5, 1205],
-    ].forEach(([px, pz]) => {
-      guidePiles.push([px, pz, -19.0, 23.0]);
-      guideCaps.push([px, 23.0, pz, 1.05]);
-    });
-    addInstancedCyls(layerGroups.ferry, guidePiles, 1.0, 0x475569, 0.6, 10);
-    addInstancedDomeCaps(layerGroups.ferry, guideCaps, 0xf8fafc, 0.4);
-
-    const fg1 = makeArticulatedGangway(0, 16.5, 1212, -26, 1230, 4.5, 6.0);
-    const fg2 = makeArticulatedGangway(0, 16.5, 1226, -26, 1244, 4.5, 5.5);
-    layerGroups.ferry.add(fg1.group, fg2.group);
-    furnitureMeshes.push(...fg1.furniture, ...fg2.furniture);
-    tideDynamic.push({
-      onTide(_wyNavd, wyMlw) {
-        fg1.update(wyMlw + 4.5);
-        fg2.update(wyMlw + 4.5);
-      },
-    });
+    floatGroups.ferry_barge = barge.hull;
+    tideDynamic.push({ onTide: (_wyNavd, wyMlw) => barge.setTide(wyMlw) });
   }
 
   // -------------------------------------------------------------------------
@@ -1839,8 +1795,8 @@ export function buildMacMillanPier(
 
   // Structural 3D Callout Labels (transformed into Town World Space via addPierLabel)
   labels.addPierLabel("T-Head (379'×60')", 210, 26, 1252);
-  labels.addPierLabel("Steel Ferry Barge", -42, 26, 1254);
-  labels.addPierLabel("40' Ferry Pavilion", 10, 42, 1254);
+  labels.addPierLabel("Steel Ferry Barge", -63.5, 26, 1223.5, "", undefined, { minDistFt: 300 });
+  labels.addPierLabel("40' Ferry Pavilion", -23, 42, 1246);
   labels.addPierLabel("Harbormaster Office", 70, 42, 992);
   labels.addPierLabel("16 MacMillan Wharf", -31, 50, 945);
   labels.addPierLabel("North Finger Pier (270')", 220, 24, 948);
@@ -1863,7 +1819,7 @@ export function buildMacMillanPier(
     const [xp, zp] = townXZToPierLocal(xTown, zTown);
 
     // 1. T-Head
-    if (xp >= -14 && xp <= 368 && zp >= 1220 && zp <= 1284) {
+    if (xp >= -45 && xp <= 338 && zp >= 1220 && zp <= 1284) {
       return {
         onPier: true,
         isFloat: false,
@@ -1942,10 +1898,10 @@ export function buildMacMillanPier(
       }
     }
 
-    // 6. Ferry Barge (main + north float)
+    // 6. Ferry Barge and its side barge
     if (
-      (xp >= -58 && xp <= -24 && zp >= 1208 && zp <= 1299) ||
-      (xp >= -48 && xp <= -28 && zp >= 1167 && zp <= 1211)
+      (xp >= -80 && xp <= -47 && zp >= 1178 && zp <= 1269) ||
+      (xp >= -49 && xp <= -6 && zp >= 1178 && zp <= 1198)
     ) {
       return {
         onPier: true,
@@ -2093,6 +2049,7 @@ export function buildMacMillanPier(
     pierRoot,
     pierInner,
     shoreRoot,
+    barge,
     ccsBathyMesh,
     ccsBathyTurboColors,
     ccsBathyNaturalColors,

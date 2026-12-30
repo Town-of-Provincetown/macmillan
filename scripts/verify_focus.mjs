@@ -102,4 +102,4 @@ assert.ok(f.floatRest(new Set([1])).hinges.every(t => t > 5));
 assert.equal(f.floatRest(new Set([1, 3]), false), null);
 assert.ok(f.floatRest(new Set([1, 3])));
 assert.equal(f.floatRest(new Set([1, 4])), null);
-console.log("Close-up checks passed");
+console.log("Ferry Barge checks passed");

@@ -57,7 +57,7 @@ click({tideMlw:"17.00"});
 slider.value = "12.5";
 slider.dispatchEvent(new Event("input"));
 assert.deepEqual(seen, ["thead", "waterfront"]);
-assert.deepEqual(progress.finish(), {camera, queuedButton:workspace, tide:7.55});
+assert.deepEqual(progress.finish(), {camera, queuedButton:workspace, tide:7.55, barge:false});
 assert.equal(listeners.size, 0);
 
 location.search = "?asset=example";

@@ -13,7 +13,7 @@
   const sections = ['asset', 'focus', 'scenarios']
   // The screens in the Digital Twin menu have short addresses.
   const menu = {'ferry-barge': 'focus/ferryBarge', scenarios: 'scenarios/start'}
-  // A close-up can add its own details, such as ferry-barge/wet14 for two flooded
+  // The barge can add its own details, such as ferry-barge/wet14 for two flooded
   // containers. Here they are &at=wet14.
   const swap = (path, from, to) => path === from ? to
     : from.startsWith('focus/') || to.startsWith('focus/') ? path.startsWith(from + '/') ? to + path.slice(from.length) : null
@@ -29,7 +29,7 @@
     return short(section + '/' + now.get(section) + (at ? '/' + at : ''))
   }
   if (!query.has('embed')) {
-    // The plain address, an asset, a close-up and the retired 2D map, board and
+    // The plain address, an asset, the barge and the retired 2D map, board and
     // relay addresses move to WoodBlock. Shared views stay here for now.
     let path = route()
     const known = [...query.keys()].every(k => [...sections, 'at', 'map', 'mode', 'relay'].includes(k))
@@ -103,7 +103,7 @@
         return true
       }
     })
-    // Closing a close-up opens the pier here. Tell WoodBlock, so its address follows.
+    // Tell WoodBlock if this frame opened somewhere else.
     if (valid(outer()) && short(outer()) !== route()) window.woodblock.notify(route())
   }
   document.head.append(kit)

@@ -3,6 +3,7 @@ import { readScenario, scenarioCode, START, type Scenario } from "../core/scenar
 import { installScenarioCompare } from "./scenarioCompare";
 import type { AppController } from "./controls";
 import { setPlace } from "./place";
+import { BARGE } from "../focus/bargeScene";
 
 // Opens what the address asks for: an asset, a scenario, or an old shared view.
 // While a scenario is on screen, WoodBlock's address follows it.
@@ -45,7 +46,7 @@ function scenarios(app: AppController) {
     // Wait for the last step of a slider or of the storm exercise.
     timer = window.setTimeout(() => {
       const params = new URLSearchParams(location.search);
-      // An open asset or close-up has its own address. Closing it returns to this one.
+      // An open asset has its own address. Closing it returns to this one.
       if (!opening && !params.has("asset") && !params.has("focus")) window.twinAddress?.set(place());
     }, 300);
   }
@@ -87,6 +88,10 @@ export async function openAddress(app: AppController, extra: Restore) {
   const openScenario = scenarios(app);
   window.addEventListener("twin-address", e => {
     const params = new URLSearchParams(location.search);
+    if (params.get("focus") === BARGE) {
+      e.preventDefault();
+      return app.barge.open(params.get("at"));
+    }
     const asset = params.get("asset");
     const scenario = params.get("scenarios");
     if (asset) {
@@ -98,6 +103,7 @@ export async function openAddress(app: AppController, extra: Restore) {
         if (new URLSearchParams(location.search).get("scenarios") === scenario) app.inspector.closeAsset();
       });
     } else if (!params.has("focus")) {
+      e.preventDefault();
       // Leave the panel as it is. A phone keeps its view of the pier.
       if (app.screen.state.workspace !== "pier")
         app.screen.select("pier", !document.getElementById("drawer")!.classList.contains("collapsed"));
@@ -110,6 +116,7 @@ export async function openAddress(app: AppController, extra: Restore) {
     if (!app.pierInfra.openAsset(params.get("asset")!.trim())) notice("Asset unavailable in this build");
     return;
   }
+  if (params.get("focus") === BARGE) return app.barge.open(params.get("at"));
   if (params.has("scenarios")) return openScenario(params.get("scenarios")!);
   if (!params.has("view")) return;
   const view = readView();
