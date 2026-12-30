@@ -15,6 +15,6 @@ const assetDrawings: Record<string, { url: string; label: string }> = {
 export function drawingLink(key: string): string {
   const set = assetDrawings[key];
   return set
-    ? `<div class="insp-row"><a href="${set.url}" target="_blank" rel="noopener">${set.label} ↗</a></div>`
+    ? `<div class="fact"><a href="${set.url}" target="_blank" rel="noopener">${set.label} ↗</a></div>`
     : "";
 }

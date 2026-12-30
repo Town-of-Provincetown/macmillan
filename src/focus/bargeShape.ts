@@ -8,6 +8,13 @@
  * Written dimensions: 87 x 30, 45/12/30 deck, 4 and 5 ft freeboard, pile spacing,
  * 1:12 slope. Everything marked "scaled" was measured off the sheet.
  */
+/**
+ * Where the barge sits in the pier frame (pierLocalToTown): x = PLACE.x - z and z = PLACE.z + x.
+ * Along the pier, sheet 35 draws bents 53 and 54 at 18.4 and 37.4 ft from the shore end.
+ * Across it, the barge is 5 ft 6 in off the T-Head, which reaches 43 ft past the main pier.
+ */
+export const PLACE = { x: -48.5, z: 1180 } as const;
+
 export const LENGTH = 87;
 export const BEAM = 30;
 /** Scaled. Elevation A-A gives about 8 ft of hull at the low deck, B-B about 7 ft. */

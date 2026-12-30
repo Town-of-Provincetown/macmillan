@@ -600,8 +600,8 @@ export function createEnvironment(
           }
         }
         document
-          .querySelectorAll(".tide-presets .mini-btn")
-          .forEach((b) => b.classList.remove("active"));
+          .querySelectorAll("#tide-presets button")
+          .forEach((b) => b.setAttribute("aria-pressed", "false"));
         callbacks.onLiveTideNAVD88(valNAVD88, "PVHM3 · " + fmtEasternStamp(obs.validTime!));
         if (tideOut) {
           tideOut.textContent = `${mllwVal >= 0 ? "+" : ""}${mllwVal.toFixed(2)}' MLLW${trendTxt} (${fmtEasternStamp(obs.validTime || "")})`;
@@ -735,13 +735,13 @@ export function createEnvironment(
     const pill = document.getElementById("live-pill");
     const statusBox = document.getElementById("live-status");
 
-    btn?.classList.toggle("active", livePinned);
-    statusBox?.classList.toggle("open", livePinned);
-    if (pill) pill.textContent = livePinned ? "ON" : "OFF";
+    btn?.setAttribute("aria-pressed", String(livePinned));
+    if (statusBox) statusBox.hidden = !livePinned;
+    if (pill) pill.textContent = livePinned ? "On" : "Off";
     if (sub) {
       sub.textContent = livePinned
         ? "Station clock · see observation times"
-        : "Pin to MacMillan Pier now";
+        : "Use conditions at the pier now";
     }
 
     if (liveRefreshTimer !== null) {

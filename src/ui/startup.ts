@@ -5,7 +5,7 @@ import { NAVD88_IN_MLW } from "../core/coords.ts";
 export function startup() {
   const tray = document.createElement("div");
   tray.id = "startup";
-  tray.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:12%;z-index:120;background:#0a2336ee;color:white;border:1px solid #487187;border-radius:12px;padding:10px 14px;font:14px system-ui;max-width:90vw;text-align:center";
+  tray.className = "twin-float notice";
   const status = document.createElement("span");
   status.setAttribute("role","status");
   status.textContent = "Opening MacMillan Pier…";
@@ -17,6 +17,7 @@ export function startup() {
   const failed = new Set<string>();
   let queuedButton: HTMLElement | undefined;
   let camera: HTMLElement | undefined;
+  let barge = false;
   let tide: number | undefined;
   // The Scenarios panel needs analysis. Expose only its tide range until
   // the actual scorecard and scenario controls can be shown together.
@@ -64,7 +65,11 @@ export function startup() {
     if (button.matches("#btn-views")) {
       // Once the workspace has its own handler, a second toggle would close the menu.
       if (!button.onclick) setViews(!views?.classList.contains("open"));
+    } else if (button.dataset.focusAsset) {
+      barge = true;
+      setViews(false);
     } else if (button.dataset.cam) {
+      barge = false;
       camera = button;
       scene?.setCameraPreset(button.dataset.cam);
       setViews(false);
@@ -103,7 +108,7 @@ export function startup() {
         await new Promise<void>(resolve => {
           const retry = document.createElement("button");
           retry.type = "button";
-          retry.className = "mini-btn";
+          retry.className = "wb-button";
           retry.dataset.layerName = label;
           retry.textContent = label + " unavailable · Retry";
           retry.onclick = () => { retry.remove(); resolve(); };
@@ -121,7 +126,7 @@ export function startup() {
     finish() {
       events.abort();
       tray.remove();
-      return {tide, camera, queuedButton};
+      return {tide, camera, queuedButton, barge};
     }
   };
 }

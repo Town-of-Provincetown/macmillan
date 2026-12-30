@@ -1,3 +1,4 @@
+import type { BargeController } from "../focus/bargeScene";
 import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import {
@@ -83,6 +84,7 @@ export interface AppController {
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
   pierInfra: PierInfraController;
+  barge: BargeController;
   screen: ScreenController;
   applyTideNAVD88: (valNAVD88: number, labelName?: string | null) => void;
   setDatum: (datum: Datum) => void;
@@ -115,6 +117,7 @@ export function wireUIAndInteractions(params: {
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
   pierInfra: PierInfraController;
+  barge: BargeController;
   display: DisplayConfig;
 }): AppController {
   const {
@@ -138,6 +141,7 @@ export function wireUIAndInteractions(params: {
     solarAnalysis,
     viewshed,
     pierInfra,
+    barge,
     display,
   } = params;
 
@@ -321,9 +325,11 @@ export function wireUIAndInteractions(params: {
         return;
       }
     }
-    const hitObj = hits.find(
+    const known = hits.filter(
       (h) => (h.object.userData as ClickableUserData | undefined)?.inspKey
     );
+    // A click goes through the barge's faint plates, unless nothing else is there.
+    const hitObj = known.find((h) => !h.object.userData.faint) ?? known[0];
     if (hitObj) {
       const ud = hitObj.object.userData as ClickableUserData;
       inspector.open(
@@ -438,30 +444,30 @@ export function wireUIAndInteractions(params: {
 
     const alertEl = document.getElementById("tide-alert");
     if (alertEl) {
-      alertEl.className = "alert-badge";
+      alertEl.hidden = false;
       if (valMLW >= 16.5) {
-        alertEl.classList.add("danger");
+        alertEl.dataset.kind = "stop";
         alertEl.textContent =
           "OVERTOPPING: Water exceeds Main Pier deck (+16.5' MLW)!";
       } else if (valMLW >= 13.6) {
-        alertEl.classList.add("warn");
+        alertEl.dataset.kind = "warn";
         alertEl.textContent =
           "CAUTION: Above +13.6' MLW — Sheet 35 requires raising Ramp Rider.";
       } else if (!adaOk) {
-        alertEl.classList.add("warn");
+        alertEl.dataset.kind = "warn";
         alertEl.textContent =
           "Low-water ferry gangway steeper than 1:12 ADA limit.";
       } else {
-        alertEl.textContent = "";
+        alertEl.hidden = true;
       }
     }
   }
 
   function renderFloodModeUI(): void {
     document
-      .querySelectorAll<HTMLElement>("#flood-mode-grid .mini-btn")
+      .querySelectorAll<HTMLElement>("#flood-mode-grid button")
       .forEach((b) =>
-        b.classList.toggle("active", b.dataset.floodMode === state.floodMode)
+        b.setAttribute("aria-pressed", String(b.dataset.floodMode === state.floodMode))
       );
     const badge = document.getElementById("flood-mode-badge");
     if (badge) {
@@ -549,9 +555,9 @@ export function wireUIAndInteractions(params: {
       ukcSummary.textContent = `UKC = depth − ${ms.ukcDraftFt}' draft · Shoals: ${warnAcres} ac warn · ${grndAcres} ac grnd`;
     }
     document
-      .querySelectorAll<HTMLElement>("#ukc-draft-grid .mini-btn")
+      .querySelectorAll<HTMLElement>("#ukc-draft-grid button")
       .forEach((b) =>
-        b.classList.toggle("active", Number(b.dataset.draft) === ms.ukcDraftFt)
+        b.setAttribute("aria-pressed", String(Number(b.dataset.draft) === ms.ukcDraftFt))
       );
   }
 
@@ -582,8 +588,8 @@ export function wireUIAndInteractions(params: {
       renderFloodModeUI();
     }
     state.waterLevelNAVD88 = valNAVD88;
-    document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach(b =>
-      b.classList.toggle("active", Math.abs(Number(b.dataset.tideMlw) - NAVD88_IN_MLW - valNAVD88) < 0.005));
+    document.querySelectorAll<HTMLElement>("#tide-presets button").forEach(b =>
+      b.setAttribute("aria-pressed", String(Math.abs(Number(b.dataset.tideMlw) - NAVD88_IN_MLW - valNAVD88) < 0.005)));
     savedConnectedWaterLevel = valNAVD88;
     if (labelName) {
       state.tideLabel = labelName;
@@ -668,7 +674,7 @@ export function wireUIAndInteractions(params: {
   }
 
   function updateDatumPresetButtons(): void {
-    document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach((btn) => {
+    document.querySelectorAll<HTMLElement>("#tide-presets button").forEach((btn) => {
       const mlwRaw = Number(btn.dataset.tideMlw);
       const name = btn.dataset.name || "";
       if (!Number.isFinite(mlwRaw)) return;
@@ -690,8 +696,8 @@ export function wireUIAndInteractions(params: {
   function setDatum(datum: Datum): void {
     state.datum = datum;
     document
-      .querySelectorAll<HTMLElement>("#datum-switch .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b.dataset.datum === datum));
+      .querySelectorAll<HTMLElement>("#datum-switch button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.datum === datum)));
     updateDatumPresetButtons();
     renderTideUI();
     impactScorecard.update(floodEngine.getLastScorecard(), state.datum);
@@ -705,8 +711,8 @@ export function wireUIAndInteractions(params: {
     sceneCtx.scene.userData.analysis = mode !== "realistic";
     sceneCtx.scene.userData.xray = mode === "xray";
     document
-      .querySelectorAll<HTMLElement>("#mode-grid .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+      .querySelectorAll<HTMLElement>("#mode-grid button")
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
 
     const isXray = mode === "xray";
     pier.deckMaterials.forEach((m) => {
@@ -805,7 +811,7 @@ export function wireUIAndInteractions(params: {
     );
   });
 
-  document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach((btn) => {
+  document.querySelectorAll<HTMLElement>("#tide-presets button").forEach((btn) => {
     btn.addEventListener("click", () => {
       if (env.isLivePinned()) {
         state.livePinned = false;
@@ -1023,6 +1029,7 @@ export function wireUIAndInteractions(params: {
     solarAnalysis,
     viewshed,
     pierInfra,
+    barge,
     screen,
     applyTideNAVD88,
     setDatum,

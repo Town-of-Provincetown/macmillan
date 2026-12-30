@@ -1,0 +1,37 @@
+/* What is drawn on the barge in the 3D view. The controls come from the Design System. */
+.barge-labels { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.barge-labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.barge-labels [hidden] { display: none; }
+.barge-num, .barge-mark { pointer-events: auto; width: 40px; height: 40px; padding: 0; font: 700 18px var(--wb-font); color: var(--wb-ink); background: var(--wb-surface); border: 2px solid var(--wb-edge); border-radius: 50%; cursor: pointer; }
+.barge-num:is(:hover, .on) { color: var(--wb-on-action, white); background: var(--wb-action); border-color: white; }
+.barge-mark { color: white; background: var(--wb-stop); border-color: white; border-radius: 50% 50% 50% 6px; }
+.barge-mark.on { box-shadow: 0 0 0 4px var(--wb-action); }
+.placing > * { pointer-events: none; opacity: .45; }
+.barge-tag, .barge-size, .barge-found, .barge-load { padding: 1px 7px; font: 600 13px var(--wb-font); color: var(--wb-ink); background: var(--wb-surface); border-radius: 5px; }
+.barge-tag { color: var(--wb-muted); }
+.barge-load { color: var(--wb-ok); }
+.barge-found { min-width: 22px; text-align: center; color: white; background: var(--wb-warn); border-radius: 11px; }
+.barge-hint { position: fixed; top: 88px; left: 50%; z-index: 60; transform: translateX(-50%); width: max-content; max-width: 80%; font-weight: 600; pointer-events: none; }
+.barge-hint[hidden] { display: none; }
+
+/* In the panel */
+.barge-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.barge-buttons > * { flex: 1 1 auto; }
+.wb .barge-pick { justify-self: stretch; }
+.wb .inspector .barge-pull { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; }
+.wb .barge-pull output { font-size: 13px; }
+.barge-pull input { grid-column: 1 / -1; }
+.wb .barge-corners tr { display: table-row; }
+.wb .barge-corners :is(th, td) { display: table-cell; padding: 5px 0 5px 8px; border: 0; }
+.wb .barge-corners th { padding-left: 0; }
+.barge-corners td { text-align: right; white-space: nowrap; }
+.barge-corners .low td:last-child { color: var(--wb-stop); font-weight: 650; }
+@media (max-width: 820px) {
+  .barge-num { width: 32px; height: 32px; font-size: 15px; }
+}
+/* On a phone the panel is a sheet at the bottom, so the barge stays in sight. */
+@media (max-width: 680px) and (orientation: portrait) {
+  body .inspector.barge-sheet { left: 0; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; height: 44%; max-height: none !important; border-radius: 14px 14px 0 0; }
+  body .inspector.barge-sheet .insp-body { max-height: none; }
+  body:has(.barge-sheet.open) .barge-hint { top: auto; bottom: calc(44% + 12px); max-width: calc(100% - 24px); }
+}

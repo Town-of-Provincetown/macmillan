@@ -307,7 +307,7 @@ def build_reference_geojson(data: dict[str, Any]) -> dict[str, Any]:
     )
     features.append(
         _polygon_feature(
-            _rect_pier_pts(-12.5, 366.5, 1221.93, 1281.93),
+            _rect_pier_pts(-43.0, 336.0, 1221.93, 1281.93),
             {
                 "name": "T-Head Berthing Pier Deck (Bents 55-70)",
                 "category": "pier_deck",
@@ -377,7 +377,7 @@ def build_reference_geojson(data: dict[str, Any]) -> dict[str, Any]:
         )
     )
 
-    pav_cx, pav_cz, pav_r = 10.0, 1254.0, 20.0
+    pav_cx, pav_cz, pav_r = -23.0, 1246.0, 20.0
     pav_pts = [
         (pav_cx + pav_r * math.cos(i * math.pi / 4.0), pav_cz + pav_r * math.sin(i * math.pi / 4.0))
         for i in range(8)
@@ -398,28 +398,28 @@ def build_reference_geojson(data: dict[str, Any]) -> dict[str, Any]:
 
     features.append(
         _polygon_feature(
-            _rect_pier_pts(-56.0, -26.0, 1210.0, 1297.0),
+            _rect_pier_pts(-78.5, -48.5, 1180.0, 1267.0),
             {
                 "name": "Steel Ferry Barge (Main 87'x30')",
                 "category": "ferry_barge",
                 "feature_id": "ferry_barge_main",
                 "elev_mlw_ft": 4.5,
                 "source": insp["ferryBarge"]["source"],
-                "dims": "30'-0\" x 87'-0\" (4.5' freeboard at MLW)",
+                "dims": "30'-0\" x 87'-0\" (4' to 5' freeboard at MLW)",
             },
         )
     )
 
     features.append(
         _polygon_feature(
-            _rect_pier_pts(-46.0, -30.0, 1169.0, 1209.0),
+            _rect_pier_pts(-47.5, -7.5, 1180.0, 1196.0),
             {
-                "name": "Steel Ferry Barge (North Access Float 40'x16')",
+                "name": "Steel Ferry Barge (Side Barge 40'x16')",
                 "category": "ferry_barge",
                 "feature_id": "ferry_barge_north",
                 "elev_mlw_ft": 3.1,
                 "source": insp["ferryBarge"]["source"],
-                "dims": "16'-0\" x 40'-0\" (3.1' freeboard at MLW)",
+                "dims": "40'-0\" x 16'-0\" (3' freeboard at MLW)",
             },
         )
     )

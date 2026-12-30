@@ -28,6 +28,7 @@ import { loadWaveTable, type WaveTable } from "./waveTables";
 import { createWaveModel, windWave, type Barrier, type OuterFetch } from "./waves";
 import type { InspectorController } from "../ui/inspector";
 import type { LabelManager } from "../ui/labels";
+import { status } from "../ui/status";
 
 export interface MarineLocationSample {
   x: number;
@@ -1319,11 +1320,11 @@ export async function createMarineOps(params: {
     return {
       title: `Mooring ${m.code} · ${m.fieldName}`,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Under-Keel Clearance (Scene Tide)</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
-        <div class="insp-row"><div class="insp-lbl">Assignment &amp; Swing Circle</div><div><strong>${m.status}</strong><br>Swing Radius <strong>${m.swingRadiusFt.toFixed(0)} ft</strong> · Max Assigned Draft ${m.maxDraftFt.toFixed(1)}'</div></div>
-        <div class="insp-row"><div class="insp-lbl">Seabed &amp; Scene Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth: <strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Exposed / Dry"}</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">Estimated waves (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div><strong>${samp.waveHsFt.toFixed(1)} ft</strong>, ${samp.wavePeriodSec.toFixed(1)} s &nbsp;·&nbsp; ${shelterPct}% lower than in the open bay</div></div>
-        <div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${m.x.toFixed(0)}, ${m.z.toFixed(0)})</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Under-Keel Clearance (Scene Tide)</div>${status(badge.color, badge.label)}</div>
+        <div class="fact"><div class="wb-small wb-muted">Assignment &amp; Swing Circle</div><div><strong>${m.status}</strong><br>Swing Radius <strong>${m.swingRadiusFt.toFixed(0)} ft</strong> · Max Assigned Draft ${m.maxDraftFt.toFixed(1)}'</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Seabed &amp; Scene Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth: <strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Exposed / Dry"}</strong></div></div>
+        <div class="fact"><div class="wb-small wb-muted">Estimated waves (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div><strong>${samp.waveHsFt.toFixed(1)} ft</strong>, ${samp.wavePeriodSec.toFixed(1)} s &nbsp;·&nbsp; ${shelterPct}% lower than in the open bay</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${m.x.toFixed(0)}, ${m.z.toFixed(0)})</div></div>
       `,
     };
   });
@@ -1336,11 +1337,11 @@ export async function createMarineOps(params: {
     return {
       title: aid.name,
       html: `
-        <div class="insp-row"><div class="insp-lbl">USCG Light Characteristic</div><span class="rating-pill" style="background:${aid.colorHex}">${aid.characteristic} · LLNR ${aid.uscgLlNr}</span></div>
-        <div class="insp-row"><div class="insp-lbl">Aid Description</div><div>${aid.note}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Focal Height &amp; Mounting</div><div>Focal El: <strong>+${convertElevation(aid.focalNavd88Ft, ctx.datum).toFixed(1)}' ${ctx.datum}</strong> · ${aid.floating ? "Floating Buoy (Tide-Dynamic)" : "Fixed Structure"}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Station Bathymetry &amp; Wave Hs</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth ${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)}'` : "Crest / Dry"} · Wave Hs <strong>${samp.waveHsFt.toFixed(2)} ft</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</div></div>
+        <div class="fact"><div class="wb-small wb-muted">USCG Light Characteristic</div>${status("", `${aid.characteristic} · LLNR ${aid.uscgLlNr}`)}</div>
+        <div class="fact"><div class="wb-small wb-muted">Aid Description</div><div>${aid.note}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Focal Height &amp; Mounting</div><div>Focal El: <strong>+${convertElevation(aid.focalNavd88Ft, ctx.datum).toFixed(1)}' ${ctx.datum}</strong> · ${aid.floating ? "Floating Buoy (Tide-Dynamic)" : "Fixed Structure"}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Station Bathymetry &amp; Wave Hs</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth ${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)}'` : "Crest / Dry"} · Wave Hs <strong>${samp.waveHsFt.toFixed(2)} ft</strong></div></div>
+        <div class="fact"><div class="wb-small wb-muted">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</div></div>
       `,
     };
   });
@@ -1352,11 +1353,11 @@ export async function createMarineOps(params: {
     return {
       title: `MassDEP Eelgrass Meadow (${bed.id})`,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Habitat Protection Status</div><span class="rating-pill" style="background:#10b981">Protected Submerged Aquatic Vegetation (SAV)</span></div>
-        <div class="insp-row"><div class="insp-lbl">Mapped Area</div><div><strong>${bed.acres.toFixed(2)} acres</strong> (${Math.round(bed.areaSqFt).toLocaleString()} sq ft)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Centroid Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)} · Water Depth ${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Intertidal"}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Marine Operations Guidance</div><div>Avoid anchoring or prop-scour inside mapped Zostera marina beds (MassDEP / DMF conservation zone).</div></div>
-        <div class="insp-row"><div class="insp-lbl">Source</div><div>${eelgrass.source} (OBJECTID ${bed.objectId ?? "N/A"})</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Habitat Protection Status</div>${status("#10b981", "Protected Submerged Aquatic Vegetation (SAV)")}</div>
+        <div class="fact"><div class="wb-small wb-muted">Mapped Area</div><div><strong>${bed.acres.toFixed(2)} acres</strong> (${Math.round(bed.areaSqFt).toLocaleString()} sq ft)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Centroid Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)} · Water Depth ${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Intertidal"}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Marine Operations Guidance</div><div>Avoid anchoring or prop-scour inside mapped Zostera marina beds (MassDEP / DMF conservation zone).</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Source</div><div>${eelgrass.source} (OBJECTID ${bed.objectId ?? "N/A"})</div></div>
       `,
     };
   });
@@ -1377,20 +1378,20 @@ export async function createMarineOps(params: {
     const draftTable = [4, 6, 10, 14, 18]
       .map((d) => {
         const u = samp.waterDepthFt - d;
-        const c = u >= 2 ? "#4ade80" : u > 0 ? "#fcd34d" : "#fca5a5";
-        return `<span style="color:${c}">${d}': ${u >= 0 ? "+" : ""}${u.toFixed(1)}'</span>`;
+        const c = u >= 2 ? "ok" : u > 0 ? "warn" : "stop";
+        return `<span style="color:var(--wb-${c})">${d}': ${u >= 0 ? "+" : ""}${u.toFixed(1)}'</span>`;
       })
       .join(" &nbsp;·&nbsp; ");
 
     return {
       title: "Harbor Sounding & Marine Ops",
       html: `
-        <div class="insp-row"><div class="insp-lbl">UKC Clearance Check</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
-        <div class="insp-row"><div class="insp-lbl">Seabed Elevation</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Water Depth at Current Tide</div><div><strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(2)} ft` : "Dry / Intertidal"}</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">UKC Matrix by Vessel Draft</div><div style="font-family:var(--mono);font-size:10.5px">${draftTable}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Estimated waves (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div><strong>${samp.waveHsFt.toFixed(1)} ft</strong>, ${samp.wavePeriodSec.toFixed(1)} s &nbsp;·&nbsp; ${shelterPct}% lower than in the open bay</div></div>
-        <div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${pt.x.toFixed(0)}, ${pt.z.toFixed(0)})</div></div>
+        <div class="fact"><div class="wb-small wb-muted">UKC Clearance Check</div>${status(badge.color, badge.label)}</div>
+        <div class="fact"><div class="wb-small wb-muted">Seabed Elevation</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Water Depth at Current Tide</div><div><strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(2)} ft` : "Dry / Intertidal"}</strong></div></div>
+        <div class="fact"><div class="wb-small wb-muted">UKC Matrix by Vessel Draft</div><div>${draftTable}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Estimated waves (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div><strong>${samp.waveHsFt.toFixed(1)} ft</strong>, ${samp.wavePeriodSec.toFixed(1)} s &nbsp;·&nbsp; ${shelterPct}% lower than in the open bay</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${pt.x.toFixed(0)}, ${pt.z.toFixed(0)})</div></div>
       `,
     };
   });

@@ -9,6 +9,10 @@ export interface WaterSurfaceController {
   material: THREE.ShaderMaterial;
   setWaterLevel: (navd88Ft: number) => void;
   setOpacity: (opacity: number) => void;
+  /** Where the Ferry Barge's shore-end, pier-side corner is, and points 1 ft along and across it. */
+  placeBarge: (corner: [number, number], along: [number, number], across: [number, number]) => void;
+  /** The water level on the barge as a + b x + c z. The hull keeps the sea out where its deck is higher. */
+  setBarge: (plane: { a: number; b: number; c: number } | null) => void;
   setSun: (dirTowardSun: THREE.Vector3, sunColor: THREE.Color, sunIntensity: number) => void;
   setEnvironment: (params: {
     zenithColor: THREE.Color;
@@ -305,6 +309,11 @@ uniform vec3 uWaterTint;
 uniform float uDayFactor;
 uniform float uDecor;
 
+uniform vec3 uBargeX;
+uniform vec3 uBargeZ;
+uniform vec3 uBargeWater;
+uniform float uBargeOn;
+
 uniform sampler2D uFloodMaskTex;
 uniform float uUseFloodMask;
 
@@ -362,6 +371,10 @@ float sampleMinReach(vec2 xz) {
 
 #include <clipping_planes_pars_fragment>
 void main() {
+  // No sea inside the Ferry Barge's hull
+  vec2 onBarge = vec2(dot(uBargeX, vec3(vWorldPos.xz, 1.0)), dot(uBargeZ, vec3(vWorldPos.xz, 1.0)));
+  if (uBargeOn > 0.5 && onBarge.x > 0.0 && onBarge.x < 87.0 && onBarge.y > 0.0 && onBarge.y < 30.0 &&
+      4.0 + clamp((onBarge.x - 45.0) / 12.0, 0.0, 1.0) > dot(uBargeWater, vec3(1.0, onBarge))) discard;
   #include <clipping_planes_fragment>
   if (uUseFloodMask > 0.5) {
     if (uHasReachGrids > 0.5) {
@@ -587,6 +600,10 @@ export async function createWaterSurface(
     uDayFactor: { value: 1.0 },
     uFloodMaskTex: { value: defaultFloodTex as THREE.Texture },
     uUseFloodMask: { value: 0.0 },
+    uBargeX: { value: new THREE.Vector3() },
+    uBargeZ: { value: new THREE.Vector3() },
+    uBargeWater: { value: new THREE.Vector3() },
+    uBargeOn: { value: 0 },
 
     uReachTownTex: { value: reachTownTex },
     uReachTownSize: { value: new THREE.Vector2(REACH_W, REACH_H) },
@@ -694,6 +711,15 @@ export async function createWaterSurface(
     },
     setOpacity(opacity: number) {
       uniforms.uOpacity.value = opacity;
+    },
+    placeBarge([ox, oz], [ax, az], [cx, cz]) {
+      const axis = (x: number, z: number) => new THREE.Vector3(x - ox, z - oz, -((x - ox) * ox + (z - oz) * oz));
+      uniforms.uBargeX.value.copy(axis(ax, az));
+      uniforms.uBargeZ.value.copy(axis(cx, cz));
+    },
+    setBarge(plane) {
+      uniforms.uBargeOn.value = plane ? 1 : 0;
+      if (plane) uniforms.uBargeWater.value.set(plane.a, plane.b, plane.c);
     },
     setSun(dirTowardSun: THREE.Vector3, sunColor: THREE.Color, sunIntensity: number) {
       uniforms.uSunDir.value.copy(dirTowardSun).normalize();

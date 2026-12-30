@@ -21,42 +21,42 @@ export function initProfile(
   onChange?: (state: SectionState, restore: boolean) => void
 ) {
   const root = document.createElement("details");
-  root.className = "pier-profile";
-  root.innerHTML = `<summary>${onChange ? "Pier cutaway" : "Pier section · schematic"}</summary>
+  root.className = "wb-disclosure pier-profile";
+  root.innerHTML = `<summary><b>${onChange ? "Pier cutaway" : "Pier section · schematic"}</b></summary>
   <div class="profile-body">
-    <div class="profile-stops">
-      <button type="button" data-bent="14">Approach</button>
-      <button type="button" data-bent="47">Main deck</button>
-      <button type="button" data-bent="65">T-Head</button>
+    <div class="wb-row">
+      <button type="button" class="wb-button" data-size="compact" data-bent="14">Approach</button>
+      <button type="button" class="wb-button" data-size="compact" data-bent="47">Main deck</button>
+      <button type="button" class="wb-button" data-size="compact" data-bent="65">T-Head</button>
     </div>
     <strong></strong>
-    <div class="profile-stops">
-      <button type="button" aria-label="Previous bent">−</button>
+    <div class="wb-row">
+      <button type="button" class="wb-button" data-size="compact" aria-label="Previous bent">−</button>
       <input aria-label="Pier bent" type="range" min="1" max="${data.bents.length + data.tBents.length}" step="1">
-      <button type="button" aria-label="Next bent">+</button>
+      <button type="button" class="wb-button" data-size="compact" aria-label="Next bent">+</button>
     </div>
-    <div class="profile-stops">
-      <select aria-label="Section orientation"><option>Transverse</option><option>Longitudinal</option></select>
-      <button type="button">Reverse</button>
-      <button type="button">Reset</button>
+    <div class="wb-row">
+      <span class="wb-field"><select aria-label="Section orientation"><option>Transverse</option><option>Longitudinal</option></select></span>
+      <button type="button" class="wb-button" data-size="compact">Reverse</button>
+      <button type="button" class="wb-button" data-size="compact">Reset</button>
     </div>
     <svg viewBox="0 0 300 145" role="img" aria-label="Deck, pile caps, piles, waterline and seabed in feet">
       <g></g>
-      <line stroke="#2dd4ff" x1="40" x2="290" stroke-width="2"/>
-      <line stroke="#ffcc65" y1="5" y2="140" stroke-dasharray="4 2"/>
+      <line stroke="#1647cb" x1="40" x2="290" stroke-width="2"/>
+      <line stroke="#a3271c" y1="5" y2="140" stroke-dasharray="4 2"/>
     </svg>
     <label>Sample offset from center (ft)
       <input aria-label="Sample offset in feet" type="range" min="-50" max="50" step="1">
     </label>
     <output aria-live="polite"></output>
     <small></small>
-    <div class="profile-stops">
-      <button type="button">Existing</button>
-      <button type="button">Proposed</button>
+    <div class="wb-row">
+      <button type="button" class="wb-button" data-size="compact">Existing</button>
+      <button type="button" class="wb-button" data-size="compact">Proposed</button>
     </div>
     <p></p>
-    <div class="profile-actions"></div>
-    <button type="button">Close section</button>
+    <div class="wb-stack profile-actions"></div>
+    <button type="button" class="wb-button" data-size="compact">Close section</button>
   </div>`;
   container.append(root);
   const [back, next, reverse, reset, existing, proposed, close] =
@@ -120,28 +120,28 @@ export function initProfile(
     const path: string[] = [];
     for (let tick = -25; tick <= 20; tick += 10) {
       const y = Y(tick);
-      path.push(`<path d="M40 ${y}h250" stroke="#34516b"/><text x="2" y="${y+4}" fill="#bdd8ec" font-size="11">${fixed(convertElevation(tick, datum))}</text>`);
+      path.push(`<path d="M40 ${y}h250" stroke="var(--wb-line)"/><text x="2" y="${y+4}" fill="var(--wb-muted)" font-size="11">${fixed(convertElevation(tick, datum))}</text>`);
     }
     const slab = (start: number, end: number, top: number, bottom: number, color: string) =>
       path.push(`<rect x="${Math.min(X(start), X(end))}" y="${Y(top)}" width="${2.5 * Math.abs(end-start)}" height="${2.5*(top-bottom)}" fill="${color}"/>`);
     const pile = (at: number, top: number) => {
       const bottom = bed(at).bed;
-      if (bottom !== null && bottom < top) slab(at-.65, at+.65, top, bottom, "#96a8bd");
+      if (bottom !== null && bottom < top) slab(at-.65, at+.65, top, bottom, "#6b7687");
     };
     if (state.longitudinal) {
       const supports = positions();
       supports.forEach(({frame, at}, i) => {
         if (Math.abs(at) <= span - 1.4) {
           pile(at, frame.cap);
-          slab(at-1.4, at+1.4, frame.underside, frame.cap, "#b2cce5");
+          slab(at-1.4, at+1.4, frame.underside, frame.cap, "#a9b4c4");
         }
         const a = Math.max(-span, ((supports[i-1]?.at ?? at) + at)/2);
         const b = Math.min(span, ((supports[i+1]?.at ?? at) + at)/2);
-        if (a < b) slab(a, b, frame.deck, frame.underside, "#fff2d2");
+        if (a < b) slab(a, b, frame.deck, frame.underside, "#c9b48a");
       });
     } else {
-      slab(-f.width/2, f.width/2, f.deck, f.underside, "#fff2d2");
-      slab(-f.width/2+.6, f.width/2-.6, f.underside, f.cap, "#b2cce5");
+      slab(-f.width/2, f.width/2, f.deck, f.underside, "#c9b48a");
+      slab(-f.width/2+.6, f.width/2-.6, f.underside, f.cap, "#a9b4c4");
       f.piles.forEach(at => pile(at, f.cap));
     }
     const traces = { fine: "", coarse: "" };
@@ -154,8 +154,8 @@ export function initProfile(
       }
       prev = now;
     }
-    path.push(`<path d="${traces.fine}" stroke="#78dcaa" stroke-width="2"/>
-      <path d="${traces.coarse}" stroke="#ba986c" stroke-width="2"/>`);
+    path.push(`<path d="${traces.fine}" stroke="#17633f" stroke-width="2"/>
+      <path d="${traces.coarse}" stroke="#8a6330" stroke-width="2"/>`);
     graph.innerHTML = path.join("");
     measure();
   }

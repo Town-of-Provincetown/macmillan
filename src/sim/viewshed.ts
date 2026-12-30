@@ -16,6 +16,7 @@ import type { LandmarksController } from "../town/landmarks";
 import type { TownTerrainController } from "../town/terrain";
 import type { InspectorController } from "../ui/inspector";
 import type { FloodSimulationEngine, PointExposureSample } from "./floodEngine";
+import { status } from "../ui/status";
 
 export type ViewshedPresetId =
   | "pilgrim_from_pier"
@@ -415,11 +416,11 @@ export function createViewshedAndMassing(params: {
     return {
       title: cfg.name,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Flood &amp; Surge Exposure</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
-        <div class="insp-row"><div class="insp-lbl">FEMA NFHL &amp; Surge Reach</div><div>${femaStr}<br>Surge Reach +${exp.mitigatedMinReachFt.toFixed(1)}' NAVD88${exp.mitigatedMinReachFt > exp.baselineMinReachFt ? ` (Base +${exp.baselineMinReachFt.toFixed(1)}')` : ""} · Rain Pit ${exp.pitMaxFt.toFixed(1)}'</div></div>
-        <div class="insp-row"><div class="insp-lbl">Planning Program &amp; Envelope</div><div><strong>${cfg.useType}</strong><br>${cfg.widthFt}' W × ${cfg.depthFt}' D × ${cfg.heightFt}' H (${Math.round(cfg.widthFt * cfg.depthFt).toLocaleString()} sq ft footprint · Rot ${cfg.rotDeg}°)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Ground &amp; Peak Elevations</div><div>Ground: <strong>${formatElev(exp.groundNavd88Ft, ctx.datum, 2)}</strong> (${exp.groundNavd88Ft.toFixed(2)}' NAVD88 / ${gMlw.toFixed(2)}' MLW)<br>Roof Peak: <strong>${formatElev(peakNavd, ctx.datum, 1)}</strong> · Solar Shadow: ${shadowLen}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Location (${cfg.neighborhood})</div><div>EPSG:2249 E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Flood &amp; Surge Exposure</div>${status(badge.color, badge.label)}</div>
+        <div class="fact"><div class="wb-small wb-muted">FEMA NFHL &amp; Surge Reach</div><div>${femaStr}<br>Surge Reach +${exp.mitigatedMinReachFt.toFixed(1)}' NAVD88${exp.mitigatedMinReachFt > exp.baselineMinReachFt ? ` (Base +${exp.baselineMinReachFt.toFixed(1)}')` : ""} · Rain Pit ${exp.pitMaxFt.toFixed(1)}'</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Planning Program &amp; Envelope</div><div><strong>${cfg.useType}</strong><br>${cfg.widthFt}' W × ${cfg.depthFt}' D × ${cfg.heightFt}' H (${Math.round(cfg.widthFt * cfg.depthFt).toLocaleString()} sq ft footprint · Rot ${cfg.rotDeg}°)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Ground &amp; Peak Elevations</div><div>Ground: <strong>${formatElev(exp.groundNavd88Ft, ctx.datum, 2)}</strong> (${exp.groundNavd88Ft.toFixed(2)}' NAVD88 / ${gMlw.toFixed(2)}' MLW)<br>Roof Peak: <strong>${formatElev(peakNavd, ctx.datum, 1)}</strong> · Solar Shadow: ${shadowLen}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Location (${cfg.neighborhood})</div><div>EPSG:2249 E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</div></div>
       `,
     };
   });
@@ -450,8 +451,8 @@ export function createViewshedAndMassing(params: {
   const pickBannerCancelBtn = document.getElementById("pick-banner-cancel");
 
   function syncPickButtons(): void {
-    pickVsBtn?.classList.toggle("active", pickMode === "viewshed");
-    pickMassBtn?.classList.toggle("active", pickMode === "massing");
+    pickVsBtn?.setAttribute("aria-pressed", String(pickMode === "viewshed"));
+    pickMassBtn?.setAttribute("aria-pressed", String(pickMode === "massing"));
   }
 
   function clearViewshedVisuals(): void {

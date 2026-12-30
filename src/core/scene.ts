@@ -21,7 +21,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const PIER_CAM_PRESETS_LOCAL: Record<string, CameraPreset> = {
   overview: { target: [140, 12, 790], radius: 1120, theta: -0.78, phi: 1.02 },
   ortho: { target: [145, 10, 690], radius: 1760, theta: -0.8866, phi: 0.04 },
-  thead: { target: [130, 18, 1245], radius: 360, theta: -0.45, phi: 1.05 },
+  thead: { target: [100, 18, 1245], radius: 360, theta: -0.45, phi: 1.05 },
   marina: { target: [260, 12, 710], radius: 460, theta: 0.72, phi: 1.02 },
   west: { target: [-55, 14, 620], radius: 480, theta: -1.35, phi: 1.08 },
   main: { target: [-12, 26, 955], radius: 295, theta: -0.95, phi: 1.08 },
@@ -70,6 +70,8 @@ export interface OrbitControlsState {
   tRadius: number;
   tTheta: number;
   tPhi: number;
+  /** The lowest the camera can swing. More than a quarter turn looks up from below. */
+  maxPhi: number;
   updateCamera: (dt?: number) => void;
   setTouchDragMode: (mode: TouchDragMode) => void;
   getTouchDragMode: () => TouchDragMode;
@@ -412,6 +414,7 @@ export function initScene(
     tRadius: initPreset.radius,
     tTheta: initPreset.theta,
     tPhi: initPreset.phi,
+    maxPhi: Math.PI * 0.495,
     setTouchDragMode(mode: TouchDragMode) {
       touchDragMode = mode;
     },
@@ -419,7 +422,7 @@ export function initScene(
       return touchDragMode;
     },
     zoomBy(factor: number) {
-      this.tRadius = Math.max(35, Math.min(36000, this.tRadius * factor));
+      this.tRadius = Math.max(10, Math.min(36000, this.tRadius * factor));
     },
     resetNorth() {
       this.tTheta = Math.round(this.tTheta / (Math.PI * 2)) * Math.PI * 2;
@@ -475,7 +478,7 @@ export function initScene(
         last3dPhi = this.tPhi;
       }
 
-      const panSpd = Math.max(1.5, this.radius * 0.015) * (clampedDt * 60);
+      const panSpd = Math.max(0.3, this.radius * 0.015) * (clampedDt * 60);
       panFwdVec.set(-Math.sin(this.theta), 0, -Math.cos(this.theta));
       panRightVec.set(Math.cos(this.theta), 0, -Math.sin(this.theta));
       if (keys["KeyW"] || keys["ArrowUp"]) this.tTarget.addScaledVector(panFwdVec, panSpd);
@@ -493,8 +496,10 @@ export function initScene(
       camera.lookAt(this.target);
       camera.updateMatrixWorld(true);
 
-      const desiredNear = Math.max(2, Math.min(45, this.radius * 0.002));
-      if (Math.abs(desiredNear - camera.near) > 0.5) {
+      const desiredNear = this.radius < 100
+        ? Math.max(0.3, this.radius * 0.02)
+        : Math.max(2, Math.min(45, this.radius * 0.002));
+      if (Math.abs(desiredNear - camera.near) > 0.25 * camera.near) {
         camera.near = desiredNear;
         camera.updateProjectionMatrix();
         csm.updateFrustums();
@@ -603,7 +608,7 @@ export function initScene(
         controls.tTheta -= dx * 0.0055;
         controls.tPhi = Math.max(
           PLAN_PHI,
-          Math.min(Math.PI * 0.495, controls.tPhi - dy * 0.0055)
+          Math.min(controls.maxPhi, controls.tPhi - dy * 0.0055)
         );
       } else {
         applyGroundPan(dx, dy, 0.0014, false);
@@ -739,7 +744,7 @@ export function initScene(
     controls.tPhi = p.phi;
     document
       .querySelectorAll<HTMLElement>("#cam-pills .pill, #board-views-popover [data-cam]")
-      .forEach((b) => b.classList.toggle("active", b.dataset.cam === name));
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cam === name)));
   }
 
   function registerCameraPreset(name: string, preset: CameraPreset): void {

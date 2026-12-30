@@ -59,7 +59,7 @@ export function createMeasureTool(
   function setActive(next: boolean): void {
     if (active === next) return;
     active = next;
-    btnMeasure?.classList.toggle("active", active);
+    btnMeasure?.setAttribute("aria-pressed", String(active));
     hudEl?.classList.toggle("open", active);
     refreshPrompt();
     opts?.onActiveChange?.(active);

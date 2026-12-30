@@ -48,6 +48,18 @@ for (const bad of ["", "%%%", btoa("{}"), btoa('[{"c":9,"f":"deck","a":1,"b":1}]
   btoa('[{"c":1,"f":"bulkX0","a":1,"b":1}]'), btoa('[{"c":1,"f":"deck","a":null,"b":1}]')]) {
   assert.deepEqual(b.decodeMarks(bad), []);
 }
+// The same in a WoodBlock address, which holds letters, digits and hyphens only.
+const w = await load("src/focus/bargeAddress.ts");
+const wide = [...marks, { c: 1, f: "deck", a: 1, b: 2, n: "~~??>>ÿÿ-_-1-0" }];
+for (const s of [{ flooded: new Set([4, 1]), joined: false, marks: wide }, { flooded: new Set(), joined: true, marks: [] },
+  { flooded: new Set([2]), joined: true, marks }]) {
+  const path = w.bargeAddress(s);
+  assert.match(path, /^ferry-barge(\/[a-z0-9-]+){1,2}$/i);
+  const back = w.readBargeAddress(path.slice("ferry-barge/".length));
+  assert.deepEqual([[...back.flooded].sort(), back.joined, back.marks], [[...s.flooded].sort(), s.joined, s.marks]);
+}
+assert.equal(w.bargeAddress({ flooded: new Set(), joined: true, marks: Array(30).fill({ ...marks[0], n: "x".repeat(200) }) }), null);
+for (const bad of ["", "wet", "wet7", "wet1-x", "dry/a/b"]) assert.equal(w.readBargeAddress(bad), null);
 assert.equal(b.feetInches(12.52), `12' 6"`);
 assert.equal(b.feetInches(3.999), `4' 0"`);
 // Drawings live in the Data Catalog, not here.
@@ -90,4 +102,4 @@ assert.ok(f.floatRest(new Set([1])).hinges.every(t => t > 5));
 assert.equal(f.floatRest(new Set([1, 3]), false), null);
 assert.ok(f.floatRest(new Set([1, 3])));
 assert.equal(f.floatRest(new Set([1, 4])), null);
-console.log("Close-up checks passed");
+console.log("Ferry Barge checks passed");

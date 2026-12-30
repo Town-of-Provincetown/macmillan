@@ -7,7 +7,6 @@ import * as T from "three";
 import { QualityGovernor } from "../src/core/quality.ts";
 import { pierPresetToTown } from "../src/core/coords.ts";
 import { installPierDetail } from "../src/pier/detail.ts";
-import { preDetectBoardConfig } from "../src/ui/boardMode.ts";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -25,6 +24,7 @@ registerHooks({
   },
 });
 
+const { detectDisplay } = await import("../src/ui/screen.ts");
 const { initTownTerrain } = await import("../src/town/terrain.ts");
 
 const body = {classList:{contains:()=>false}};
@@ -36,19 +36,15 @@ globalThis.window = {
 };
 Object.defineProperty(navigator, "maxTouchPoints", {value:10});
 Object.defineProperty(navigator, "userAgent", {value:"Chrome CrOS laptop"});
-assert(!preDetectBoardConfig().initialBoardMode);
-location.search="?mode=board&perf=high";
-assert(preDetectBoardConfig().initialBoardMode);
-assert.equal(preDetectBoardConfig().urlPerfOverride, "high");
-window.matchMedia=()=>({matches:false});
-Object.defineProperty(window, "ontouchstart", {value:null});
+assert(!detectDisplay().touch);
+location.search="?perf=high";
+assert.equal(detectDisplay().urlPerfOverride, "high");
 location.search="";
-assert(!preDetectBoardConfig().initialBoardMode);
 window.screen.width=3840;
 window.matchMedia=query=>({matches:query.includes("coarse")});
-assert(preDetectBoardConfig().initialBoardMode);
-location.search="?mode=desktop";
-assert(!preDetectBoardConfig().initialBoardMode);
+assert(detectDisplay().touch);
+window.matchMedia=()=>({matches:false});
+assert(!detectDisplay().touch);
 const quality = new QualityGovernor();
 let now=100;
 for (let i=0;i<120;i++) quality.sample(now+=50,true);
@@ -300,4 +296,4 @@ assert(deck.children[1].layers.test(camera.layers));
   }
 }
 
-console.log("Board detection, quality steps, pier batching and terrain release passed.");
+console.log("Touch display detection, quality steps, pier batching and terrain release passed.");
