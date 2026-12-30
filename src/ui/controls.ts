@@ -1,4 +1,3 @@
-import { installWorkspace } from "./workspace";
 import { sectionClips } from "../pier/sectionPlane";
 import * as THREE from "three";
 import {
@@ -17,17 +16,13 @@ import type {
   Datum,
   FloodMode,
   LandmarkRecord,
-  MarineWindPresetId,
   PierData,
   PierInfraAsset,
   ScenarioId,
   VisualizationMode,
-  WeatherKind,
 } from "../core/types";
 import {
-  computeSolarPosition,
-  degToCompass,
-  doyToIso,
+  CALM_WIND_KT,
   type EnvironmentController,
 } from "../env/environment";
 import { CCS_BATHY_OFFSET_FT, type MacMillanPierBuild } from "../pier/buildMacMillanPier";
@@ -36,39 +31,23 @@ import {
   MCFRM_OPEN_SEA_LEVEL_NAVD88,
 } from "../sim/floodEngine";
 import {
-  MARINE_WIND_PRESETS,
   type MarineOpsController,
 } from "../sim/marineOps";
-import type { EmergencyRoutingController } from "../sim/routing";
-import {
-  clearSavedRelayConfig,
-  getRelayUrlFromQuery,
-  loadSavedRelayConfig,
-  normalizeRelayBaseUrl,
-  saveRelayConfig,
-  type FaultScenarioId,
-  type InfraAlertsController,
-} from "../sim/infraAlerts";
 import type { PierInfraController } from "../sim/pierInfra";
 import type { SolarAnalysisController } from "../sim/solarAnalysis";
-import type { TownXrayController } from "../sim/townXray";
 import type { ViewshedAndMassingController } from "../sim/viewshed";
 import type { TownBuildingsController } from "../town/buildings";
 import type { CoastalStructuresController } from "../town/coastalStructures";
 import type { LandmarksController } from "../town/landmarks";
-import type { RoadsAndCanopyController } from "../town/roadsAndCanopy";
+import type { RoadsController } from "../town/roads";
 import type { TownTerrainController } from "../town/terrain";
 import type { WaterSurfaceController } from "../town/waterShader";
 import type { ImpactScorecardController } from "./impactScorecard";
 import type { InspectorController } from "./inspector";
-import {
-  createBoardModeController,
-  type BoardModeController,
-  type PreBoardConfig,
-} from "./boardMode";
+import { installWindControl } from "./windControl";
+import { installScreen, type DisplayConfig, type ScreenController } from "./screen";
 import type { LabelManager } from "./labels";
 import type { MeasureTool } from "./measure";
-import type { RoiExporterController } from "./roiExport";
 import type { SearchController } from "./search";
 
 const PRESET_DISPLAY_NAMES: Record<string, string> = {
@@ -92,7 +71,7 @@ export interface AppController {
   coastalStructures: CoastalStructuresController;
   townBuildings: TownBuildingsController;
   landmarks: LandmarksController;
-  roadsAndCanopy: RoadsAndCanopyController;
+  roads: RoadsController;
   env: EnvironmentController;
   labels: LabelManager;
   inspector: InspectorController;
@@ -103,12 +82,8 @@ export interface AppController {
   impactScorecard: ImpactScorecardController;
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
-  routing: EmergencyRoutingController;
-  townXray: TownXrayController;
   pierInfra: PierInfraController;
-  infraAlerts: InfraAlertsController;
-  roiExport: RoiExporterController;
-  boardMode: BoardModeController;
+  screen: ScreenController;
   applyTideNAVD88: (valNAVD88: number, labelName?: string | null) => void;
   setDatum: (datum: Datum) => void;
   applyMode: (mode: VisualizationMode) => void;
@@ -128,7 +103,7 @@ export function wireUIAndInteractions(params: {
   coastalStructures: CoastalStructuresController;
   townBuildings: TownBuildingsController;
   landmarks: LandmarksController;
-  roadsAndCanopy: RoadsAndCanopyController;
+  roads: RoadsController;
   env: EnvironmentController;
   labels: LabelManager;
   inspector: InspectorController;
@@ -139,12 +114,8 @@ export function wireUIAndInteractions(params: {
   impactScorecard: ImpactScorecardController;
   solarAnalysis: SolarAnalysisController;
   viewshed: ViewshedAndMassingController;
-  routing: EmergencyRoutingController;
-  townXray: TownXrayController;
   pierInfra: PierInfraController;
-  infraAlerts: InfraAlertsController;
-  roiExport: RoiExporterController;
-  preBoard: PreBoardConfig;
+  display: DisplayConfig;
 }): AppController {
   const {
     pierData,
@@ -155,7 +126,7 @@ export function wireUIAndInteractions(params: {
     coastalStructures,
     townBuildings,
     landmarks,
-    roadsAndCanopy,
+    roads,
     env,
     labels,
     inspector,
@@ -166,12 +137,8 @@ export function wireUIAndInteractions(params: {
     impactScorecard,
     solarAnalysis,
     viewshed,
-    routing,
-    townXray,
     pierInfra,
-    infraAlerts,
-    roiExport,
-    preBoard,
+    display,
   } = params;
 
   inspector.setBuildingResolver((obj, faceIndex) =>
@@ -202,7 +169,7 @@ export function wireUIAndInteractions(params: {
   const extraRaycastTargets: THREE.Object3D[] = [
     ...floodEngine.scenarios.clickableObjects,
     ...marineOps.clickableObjects,
-    roadsAndCanopy.roadMesh,
+    roads.roadMesh,
   ];
   const mouse = new THREE.Vector2();
 
@@ -233,15 +200,12 @@ export function wireUIAndInteractions(params: {
       ...landmarks.clickableObjects,
       ...townBuildings.clickableObjects,
       ...viewshed.clickableObjects,
-      ...routing.clickableObjects,
-      ...townXray.clickableObjects,
       ...extraRaycastTargets,
       ...terrain.getRaycastTargets(),
     ].filter(isVisibleInHierarchy);
     return sceneCtx.raycaster.intersectObjects(targets, false).filter(hit => !sectionClips(hit.point));
   }
 
-  let hasTelemetryReading = false;
 
   function updateTelemetryFromHits(hits: THREE.Intersection[]): void {
     if (!hits.length) return;
@@ -257,7 +221,7 @@ export function wireUIAndInteractions(params: {
     const isNearPier = xp >= -250 && xp <= 600 && zp >= -80 && zp <= 1400;
 
     const hitBldg = townBuildings.getBuildingFromHit(h0.object, h0.faceIndex);
-    const hitRoad = roadsAndCanopy.getRoadFromHit(h0.object, h0.faceIndex);
+    const hitRoad = roads.getRoadFromHit(h0.object, h0.faceIndex);
     const hitUd = h0.object.userData as ClickableUserData | undefined;
     const hitLm =
       hitUd?.inspKey === "townLandmark"
@@ -313,7 +277,6 @@ export function wireUIAndInteractions(params: {
     const hoverEl = document.getElementById("hover-readout");
     if (hoverEl) {
       hoverEl.textContent = `${locPrefix} | El ${elevDetail}${depthTxt}${marineTxt} | E ${spE.toFixed(0)} N ${spN.toFixed(0)}`;
-      hasTelemetryReading = true;
     }
   }
 
@@ -336,11 +299,11 @@ export function wireUIAndInteractions(params: {
     }
     if (
       state.mode === "xray" &&
-      (sceneCtx.layers.isVisible("townXray") || sceneCtx.layers.isVisible("pierInfra"))
+      sceneCtx.layers.isVisible("pierInfra")
     ) {
       const xrayHit = hits.find((h) => {
         const k = (h.object.userData as ClickableUserData | undefined)?.inspKey;
-        return k === "townUtility" || k === "pierInfra";
+        return k === "pierInfra";
       });
       if (xrayHit && xrayHit.distance - hits[0].distance < 85) {
         const ud = xrayHit.object.userData as ClickableUserData;
@@ -395,7 +358,7 @@ export function wireUIAndInteractions(params: {
     }
   }
 
-  let boardMode!: BoardModeController;
+  let screen!: ScreenController;
 
   function handleDoubleTap(e: PointerEvent): void {
     if (measure.isActive() || viewshed.isPickMode()) return;
@@ -407,7 +370,7 @@ export function wireUIAndInteractions(params: {
       120,
       Math.min(36000, sceneCtx.controls.tRadius * 0.55)
     );
-    boardMode.syncCamActive(null);
+    screen.syncCamActive(null);
     updateTelemetryFromHits(hits);
   }
 
@@ -558,26 +521,6 @@ export function wireUIAndInteractions(params: {
 
   function renderMarineOpsUI(): void {
     const ms = marineOps.state;
-    const badge = document.getElementById("marine-ops-badge");
-    if (badge) {
-      badge.textContent = `${degToCompass(ms.activeWindDirDeg)} ${Math.round(ms.activeWindKt)} kt`;
-    }
-    const hsLbl = document.getElementById("marine-hs-lbl");
-    if (hsLbl) {
-      hsLbl.textContent = `Pier ${ms.pierHsFt.toFixed(1)}' · Max ${ms.maxHarborHsFt.toFixed(1)}'`;
-    }
-    const windLbl = document.getElementById("marine-wind-lbl");
-    if (windLbl) {
-      windLbl.textContent =
-        ms.windPreset === "live"
-          ? "Live/Wx"
-          : MARINE_WIND_PRESETS[ms.windPreset].label;
-    }
-    document
-      .querySelectorAll<HTMLElement>("#marine-wind-presets .mini-btn")
-      .forEach((b) =>
-        b.classList.toggle("active", b.dataset.windPreset === ms.windPreset)
-      );
     const waveChk = document.getElementById("chk-wave-exposure") as HTMLInputElement | null;
     if (waveChk) waveChk.checked = ms.waveExposureVisible;
 
@@ -639,6 +582,8 @@ export function wireUIAndInteractions(params: {
       renderFloodModeUI();
     }
     state.waterLevelNAVD88 = valNAVD88;
+    document.querySelectorAll<HTMLElement>(".tide-presets .mini-btn").forEach(b =>
+      b.classList.toggle("active", Math.abs(Number(b.dataset.tideMlw) - NAVD88_IN_MLW - valNAVD88) < 0.005));
     savedConnectedWaterLevel = valNAVD88;
     if (labelName) {
       state.tideLabel = labelName;
@@ -647,7 +592,6 @@ export function wireUIAndInteractions(params: {
     pier.updateWaterAndFloats(valNAVD88);
     water.setWaterLevel(valNAVD88);
     marineOps.setWaterLevel(valNAVD88);
-    infraAlerts.onTideChanged(valNAVD88);
     renderTideUI();
     renderMarineOpsUI();
     void updateFlood({ floodMode: "connected", waterLevelNAVD88: valNAVD88 })
@@ -685,7 +629,6 @@ export function wireUIAndInteractions(params: {
     pier.updateWaterAndFloats(nextWater);
     water.setWaterLevel(nextWater);
     marineOps.setWaterLevel(nextWater);
-    infraAlerts.onTideChanged(nextWater);
     renderTideUI();
     renderMarineOpsUI();
 
@@ -760,6 +703,7 @@ export function wireUIAndInteractions(params: {
   function applyMode(mode: VisualizationMode): void {
     state.mode = mode;
     sceneCtx.scene.userData.analysis = mode !== "realistic";
+    sceneCtx.scene.userData.xray = mode === "xray";
     document
       .querySelectorAll<HTMLElement>("#mode-grid .mini-btn")
       .forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
@@ -770,10 +714,7 @@ export function wireUIAndInteractions(params: {
       m.depthWrite = !isXray;
     });
     terrain.setXrayMode(isXray);
-    roadsAndCanopy.setXrayMode(isXray);
-    if (isXray) {
-      townXray.setVisible(true);
-    }
+    roads.setXrayMode(isXray);
 
     const isCond = mode === "condition";
     pier.conditionMeshes.forEach(({ mesh, origMat, ratingColor }) => {
@@ -858,12 +799,9 @@ export function wireUIAndInteractions(params: {
       state.livePinned = false;
       env.setLivePinned(false);
     }
-    document
-      .querySelectorAll(".tide-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
     const sliderVal = parseFloat(tideSlider.value);
     applyTideNAVD88(
-      Number(toNavd88(sliderVal, state.datum).toFixed(2)), "Custom Tide", sceneCtx.trackTideInput?.()
+      Number(toNavd88(sliderVal, state.datum).toFixed(2)), "Custom Tide"
     );
   });
 
@@ -873,108 +811,9 @@ export function wireUIAndInteractions(params: {
         state.livePinned = false;
         env.setLivePinned(false);
       }
-      document
-        .querySelectorAll(".tide-presets .mini-btn")
-        .forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
       const mlwVal = parseFloat(btn.dataset.tideMlw || "9.3");
       applyTideNAVD88(mlwVal - NAVD88_IN_MLW, btn.dataset.name || "Custom");
     });
-  });
-
-  document.getElementById("sun-slider")?.addEventListener("input", (e) => {
-    solarAnalysis.pause();
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll("#tod-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
-    env.applySun(parseFloat((e.target as HTMLInputElement).value));
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("tod-presets")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-tod]");
-    if (!btn?.dataset.tod) return;
-    solarAnalysis.pause();
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll<HTMLElement>("#tod-presets .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b === btn));
-    const sol = computeSolarPosition(env.state.isoDate, 12);
-    const hrs: Record<string, number> = {
-      dawn: Math.max(4.5, sol.sunriseHr + 0.25),
-      noon: 12.0,
-      sunset: Math.min(21.5, sol.sunsetHr - 0.25),
-      night: 22.0,
-    };
-    env.applySun(hrs[btn.dataset.tod] ?? 12.0);
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("doy-slider")?.addEventListener("input", (e) => {
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll("#season-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
-    const yr = parseInt(env.state.isoDate.slice(0, 4), 10) || 2026;
-    env.applyDateIso(
-      doyToIso(yr, parseInt((e.target as HTMLInputElement).value, 10))
-    );
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("date-picker")?.addEventListener("change", (e) => {
-    const val = (e.target as HTMLInputElement).value;
-    if (!val) return;
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll("#season-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
-    env.applyDateIso(val);
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("season-presets")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-doy]");
-    if (!btn?.dataset.doy) return;
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    document
-      .querySelectorAll<HTMLElement>("#season-presets .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b === btn));
-    const yr = parseInt(env.state.isoDate.slice(0, 4), 10) || 2026;
-    env.applyDateIso(doyToIso(yr, parseInt(btn.dataset.doy, 10)));
-    solarAnalysis.refreshReadout();
-    viewshed.refreshFloodExposure();
-  });
-
-  document.getElementById("weather-grid")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-weather]");
-    if (!btn?.dataset.weather) return;
-    if (env.isLivePinned()) {
-      state.livePinned = false;
-      env.setLivePinned(false);
-    }
-    env.state.windCustom = false;
-    env.applyWeather(btn.dataset.weather as WeatherKind);
   });
 
   document.getElementById("flood-mode-grid")?.addEventListener("click", (e) => {
@@ -1013,22 +852,10 @@ export function wireUIAndInteractions(params: {
     renderMarineOpsUI();
   });
 
-  document.getElementById("marine-wind-presets")?.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-wind-preset]");
-    const preset = btn?.dataset.windPreset as MarineWindPresetId | undefined;
-    if (!preset) return;
-    if (preset === "live") {
-      marineOps.setWindPreset("live");
-      env.state.windCustom = false;
-      env.applyWeather(env.state.weather, null, 225);
-      if (env.isLivePinned()) {
-        void env.refreshLiveConditions();
-      }
-    } else {
-      const cfg = MARINE_WIND_PRESETS[preset];
-      marineOps.setWindPreset(preset);
-      env.applyWeather(env.state.weather, cfg.kt, cfg.dirDeg);
-    }
+  installWindControl(marineOps, () => {
+    if (env.isLivePinned()) void env.refreshLiveConditions();
+  });
+  marineOps.onWaves(() => {
     renderMarineOpsUI();
     inspector.refresh({ datum: state.datum, waterLevelNAVD88: state.waterLevelNAVD88 });
   });
@@ -1046,6 +873,7 @@ export function wireUIAndInteractions(params: {
   document.getElementById("mode-grid")?.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-mode]");
     if (btn?.dataset.mode) applyMode(btn.dataset.mode as VisualizationMode);
+    screen.syncLayerGroups();
   });
 
   document.getElementById("layer-list")?.addEventListener("change", (e) => {
@@ -1065,10 +893,6 @@ export function wireUIAndInteractions(params: {
     } else if (layerId === "modernization") {
       sceneCtx.layers.setVisible("modernization", inp.checked);
       syncFothCheckboxes(inp.checked);
-    } else if (layerId === "emergencyRoutes") {
-      routing.setVisible(inp.checked);
-    } else if (layerId === "townXray") {
-      townXray.setVisible(inp.checked);
     } else if (layerId === "pierInfra") {
       pierInfra.setVisible(inp.checked);
     } else if (sceneCtx.layers.getLayer(layerId)) {
@@ -1082,243 +906,12 @@ export function wireUIAndInteractions(params: {
     }
   });
 
-  document.getElementById("input-xray-geojson")?.addEventListener("change", async (e) => {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      townXray.importGeoJsonText(text, file.name);
-      townXray.setVisible(true);
-      applyMode("xray");
-    } catch (err) {
-      const statusEl = document.getElementById("xray-import-status");
-      if (statusEl) {
-        statusEl.textContent = `GeoJSON error: ${err instanceof Error ? err.message : String(err)}`;
-      }
-    } finally {
-      input.value = "";
-    }
-  });
-
-  const infraStatusEl = document.getElementById("infra-geojson-status");
-  if (infraStatusEl) {
-    infraStatusEl.textContent = `${pierInfra.getAssets().length} pier assets loaded (EPSG:4326)`;
-  }
-
-  function downloadTextFile(text: string, fileName: string, mime = "application/geo+json"): void {
-    const blob = new Blob([text], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = fileName;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    window.setTimeout(() => {
-      a.remove();
-      URL.revokeObjectURL(url);
-    }, 5000);
-  }
-
-  document.getElementById("input-infra-geojson")?.addEventListener("change", async (e) => {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const res = pierInfra.importGeoJsonText(text, file.name);
-      pierInfra.setVisible(true);
-      if (infraStatusEl) {
-        infraStatusEl.textContent = `Loaded ${res.count} ${res.kind} asset${res.count === 1 ? "" : "s"} (${res.crsDetected}) · ${file.name}`;
-      }
-    } catch (err) {
-      if (infraStatusEl) {
-        infraStatusEl.textContent = `GeoJSON error: ${err instanceof Error ? err.message : String(err)}`;
-      }
-    } finally {
-      input.value = "";
-    }
-  });
-
-  document.getElementById("btn-infra-export-pts")?.addEventListener("click", () => {
-    const json = pierInfra.exportGeoJson("points");
-    downloadTextFile(json, "infra_points.geojson");
-    if (infraStatusEl) {
-      infraStatusEl.textContent = "Exported infra_points.geojson (RFC 7946 EPSG:4326)";
-    }
-  });
-
-  document.getElementById("btn-infra-export-lines")?.addEventListener("click", () => {
-    const json = pierInfra.exportGeoJson("lines");
-    downloadTextFile(json, "infra_lines.geojson");
-    if (infraStatusEl) {
-      infraStatusEl.textContent = "Exported infra_lines.geojson (RFC 7946 EPSG:4326)";
-    }
-  });
-
-  document.getElementById("fault-sim-grid")?.addEventListener("click", (e) => {
-    if (infraAlerts.getFeedStatus().isLive) return;
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-fault-scenario]");
-    const scenario = btn?.dataset.faultScenario as FaultScenarioId | undefined;
-    if (!scenario) return;
-    infraAlerts.triggerScenario(scenario);
-    document
-      .querySelectorAll<HTMLElement>("#fault-sim-grid [data-fault-scenario]")
-      .forEach((b) =>
-        b.classList.toggle("active", scenario !== "reset_all" && b === btn)
-      );
-  });
-
-  const relayUrlInput = document.getElementById("relay-url-input") as HTMLInputElement | null;
-  const relayTokenInput = document.getElementById("relay-staff-token") as HTMLInputElement | null;
-  const relayActorInput = document.getElementById("relay-staff-actor") as HTMLInputElement | null;
-  const relayRememberChk = document.getElementById("relay-remember-token") as HTMLInputElement | null;
-  const relayConnectBtn = document.getElementById("btn-relay-connect") as HTMLButtonElement | null;
-  const relayDisconnectBtn = document.getElementById("btn-relay-disconnect") as HTMLButtonElement | null;
-  const relayStatusReadout = document.getElementById("relay-status-readout");
-
-  const savedRelayConfig = loadSavedRelayConfig();
-  // Shared snapshots never override the local relay or forward saved credentials.
-  const queryRelayUrl = new URLSearchParams(location.search).has("view") ? null : getRelayUrlFromQuery();
-  if (relayUrlInput) {
-    relayUrlInput.value = queryRelayUrl ?? savedRelayConfig.baseUrl;
-  }
-  if (relayTokenInput) {
-    relayTokenInput.value = savedRelayConfig.staffToken;
-  }
-  if (relayActorInput) {
-    relayActorInput.value = savedRelayConfig.staffActor;
-  }
-  if (relayRememberChk) {
-    relayRememberChk.checked = savedRelayConfig.rememberToken;
-  }
-
-  let relayFormError: string | null = null;
-
-  function syncRelayUI(): void {
-    const feed = infraAlerts.getFeedStatus();
-    relayConnectBtn?.classList.toggle("active", feed.isLive);
-    relayDisconnectBtn?.classList.toggle("active", !feed.isLive);
-
-    document
-      .querySelectorAll<HTMLButtonElement>("#fault-sim-grid [data-fault-scenario]")
-      .forEach((btn) => {
-        btn.disabled = feed.isLive;
-        if (feed.isLive) {
-          btn.classList.remove("active");
-          btn.title = "Disabled while connected to Live Telemetry Relay";
-        } else {
-          btn.removeAttribute("title");
-        }
-      });
-
-    if (relayStatusReadout) {
-      if (relayFormError) {
-        relayStatusReadout.textContent = relayFormError;
-        relayStatusReadout.classList.add("error");
-        return;
-      }
-      if (!feed.isLive) {
-        relayStatusReadout.textContent = "Simulated Mode · Fault Sim active";
-        relayStatusReadout.classList.remove("error");
-        return;
-      }
-
-      const modeLabel =
-        feed.mode === "live_sse"
-          ? "Live SSE"
-          : feed.mode === "live_poll"
-          ? "Live Polling (5s)"
-          : feed.mode === "connecting"
-          ? "Connecting…"
-          : "Relay Error";
-      const authLabel = feed.hasStaffToken ? "Staff Write" : "Read-Only";
-      const syncText = feed.lastSyncAt
-        ? ` · Synced ${new Date(feed.lastSyncAt).toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          })}`
-        : "";
-      const errText = feed.lastError ? ` · ${feed.lastError}` : "";
-      relayStatusReadout.textContent = `${modeLabel} · ${authLabel}${syncText}${errText}`;
-      relayStatusReadout.classList.toggle(
-        "error",
-        feed.mode === "error" || Boolean(feed.lastError)
-      );
-    }
-  }
-
-  relayConnectBtn?.addEventListener("click", () => {
-    const rawUrl = relayUrlInput?.value ?? "";
-    const staffToken = relayTokenInput?.value.trim() ?? "";
-    const staffActor = relayActorInput?.value.trim() ?? "";
-    const rememberToken = relayRememberChk?.checked ?? false;
-    try {
-      const baseUrl = normalizeRelayBaseUrl(rawUrl);
-      if (relayUrlInput) relayUrlInput.value = baseUrl;
-      relayFormError = null;
-      saveRelayConfig({
-        baseUrl,
-        staffToken,
-        staffActor,
-        rememberToken,
-        enabled: true,
-      });
-      infraAlerts.connectLiveRelay({
-        baseUrl,
-        staffToken,
-        staffActor,
-        rememberToken,
-      });
-    } catch (err) {
-      relayFormError = err instanceof Error ? err.message : String(err);
-    }
-    syncRelayUI();
-  });
-
-  relayDisconnectBtn?.addEventListener("click", () => {
-    relayFormError = null;
-    const rawUrl = relayUrlInput?.value.trim() ?? "";
-    const staffToken = relayTokenInput?.value.trim() ?? "";
-    const staffActor = relayActorInput?.value.trim() ?? "";
-    const rememberToken = relayRememberChk?.checked ?? false;
-    if (rawUrl) {
-      try {
-        const baseUrl = normalizeRelayBaseUrl(rawUrl);
-        saveRelayConfig({
-          baseUrl,
-          staffToken,
-          staffActor,
-          rememberToken,
-          enabled: false,
-        });
-      } catch {
-        clearSavedRelayConfig();
-      }
-    } else {
-      clearSavedRelayConfig();
-    }
-    infraAlerts.disconnectLiveRelay();
-    syncRelayUI();
-  });
-
-  infraAlerts.onChange(syncRelayUI);
-
   document.getElementById("water-op")?.addEventListener("input", (e) => {
     const v = parseFloat((e.target as HTMLInputElement).value);
     state.waterOpacity = v;
     const lbl = document.getElementById("water-op-lbl");
     if (lbl) lbl.textContent = `${Math.round(v * 100)}%`;
     if (state.mode !== "bathy") water.setOpacity(v);
-  });
-
-  document.getElementById("btn-collapse")?.addEventListener("click", () => {
-    document.getElementById("drawer")?.classList.add("collapsed");
-  });
-  document.getElementById("btn-expand")?.addEventListener("click", () => {
-    document.getElementById("drawer")?.classList.remove("collapsed");
   });
 
   let layoutObserversAttached = false;
@@ -1329,7 +922,6 @@ export function wireUIAndInteractions(params: {
     const dr = document.getElementById("drawer");
     const sc = document.getElementById("impact-scorecard");
     const inspEl = document.getElementById("inspector");
-    const dockEl = document.getElementById("board-nav-dock");
     if (typeof ResizeObserver !== "undefined") {
       const ro = new ResizeObserver(() => {
         syncLayoutOffsets();
@@ -1338,7 +930,6 @@ export function wireUIAndInteractions(params: {
       if (dr) ro.observe(dr);
       if (sc) ro.observe(sc);
       if (inspEl) ro.observe(inspEl);
-      if (dockEl) ro.observe(dockEl);
     }
     if (typeof MutationObserver !== "undefined") {
       const mo = new MutationObserver(() => {
@@ -1355,123 +946,15 @@ export function wireUIAndInteractions(params: {
 
   function syncLayoutOffsets(): void {
     attachLayoutObservers();
-    const isBoard = document.body.classList.contains("board-mode");
-    const isAnnotate = document.body.classList.contains("annotate-mode");
-    if (isAnnotate) {
-      labels.setViewportInsets({ top: 16, bottom: 16 });
-      return;
-    }
-
+    const touch = document.body.classList.contains("touch");
     const tb = document.querySelector(".topbar");
     const topOffset = tb ? tb.getBoundingClientRect().bottom + 8 : 66;
-    const drawer = document.getElementById("drawer");
     const insp = document.getElementById("inspector");
-    const expand = document.getElementById("btn-expand");
-    const pickBanner = document.getElementById("pick-banner");
-    const measureHud = document.getElementById("measure-hud");
-    const dock = document.getElementById("board-nav-dock");
-    const viewsPopover = document.getElementById("board-views-popover");
-    const alertsHudEl = document.getElementById("pier-alerts-hud");
-
     document.documentElement.style.setProperty("--views-top", `${topOffset}px`);
-    if (drawer) drawer.style.top = `${topOffset}px`;
-    if (insp) {
-      insp.style.top = `${topOffset}px`;
-      insp.style.maxHeight = `calc(100vh - ${topOffset + (isBoard ? 144 : 82)}px)`;
-    }
-    if (expand) expand.style.top = `${topOffset + 4}px`;
-    if (pickBanner) pickBanner.style.top = `${topOffset + 6}px`;
-    if (measureHud) {
-      if (isBoard) {
-        measureHud.style.top = `${topOffset + 6}px`;
-        measureHud.style.bottom = "auto";
-      } else {
-        measureHud.style.top = "";
-        measureHud.style.bottom = "";
-      }
-    }
-
-    if (alertsHudEl) {
-      const drawerCollapsed = drawer?.classList.contains("collapsed") ?? false;
-      const drawerW = drawer ? drawer.getBoundingClientRect().width : isBoard ? 392 : 288;
-      const hudLeft = drawerCollapsed
-        ? isBoard
-          ? 24
-          : 14
-        : Math.round((isBoard ? 24 : 10) + drawerW + 12);
-      const hudTop = drawerCollapsed ? topOffset + (isBoard ? 52 : 44) : topOffset;
-      const inspOpen = Boolean(insp && insp.classList.contains("open"));
-      const inspRect = inspOpen && insp ? insp.getBoundingClientRect() : null;
-      const rightLimit =
-        inspRect && inspRect.width > 0
-          ? inspRect.left - 12
-          : window.innerWidth - (isBoard ? 436 : 344);
-      const maxW = Math.min(
-        isBoard ? 368 : 326,
-        Math.max(220, Math.round(rightLimit - hudLeft))
-      );
-      const scEl = document.getElementById("impact-scorecard");
-      const bottomCandidates: number[] = [];
-      for (const el of [scEl, dock]) {
-        if (!el) continue;
-        const st = getComputedStyle(el);
-        if (st.display === "none" || st.visibility === "hidden") continue;
-        const r = el.getBoundingClientRect();
-        if (r.height > 0 && r.top > hudTop + 100) {
-          bottomCandidates.push(r.top);
-        }
-      }
-      const bottomLimit =
-        bottomCandidates.length > 0
-          ? Math.min(...bottomCandidates)
-          : window.innerHeight - (isBoard ? 160 : 100);
-      const maxH = Math.max(120, Math.round(bottomLimit - hudTop - 10));
-
-      alertsHudEl.style.top = `${hudTop}px`;
-      alertsHudEl.style.left = `${hudLeft}px`;
-      alertsHudEl.style.maxWidth = `${maxW}px`;
-      alertsHudEl.style.maxHeight = `${maxH}px`;
-    }
-
-    if (dock) {
-      if (isBoard) {
-        const drawerCollapsed = drawer?.classList.contains("collapsed") ?? false;
-        const dockRect = dock.getBoundingClientRect();
-        const dockW = dockRect.width > 0 ? dockRect.width : 680;
-        const drawerW = drawer ? drawer.getBoundingClientRect().width : 392;
-        const minLeft = drawerCollapsed ? 24 : Math.round(24 + drawerW + 14);
-        const maxRight = window.innerWidth - 112;
-        const centeredLeft = (window.innerWidth - dockW) * 0.5;
-        const clampedLeft = Math.max(
-          minLeft,
-          Math.min(centeredLeft, Math.max(minLeft, maxRight - dockW))
-        );
-        const centerX = clampedLeft + dockW * 0.5;
-        dock.style.left = `${centerX.toFixed(0)}px`;
-        dock.style.transform = "translateX(-50%)";
-        if (viewsPopover) {
-          const popW = Math.min(540, window.innerWidth - 48);
-          const popCenter = Math.max(
-            popW * 0.5 + 24,
-            Math.min(centerX, window.innerWidth - popW * 0.5 - 24)
-          );
-          viewsPopover.style.left = `${popCenter.toFixed(0)}px`;
-          viewsPopover.style.transform = "translateX(-50%)";
-        }
-      } else {
-        dock.style.left = "";
-        dock.style.transform = "";
-        if (viewsPopover) {
-          viewsPopover.style.left = "";
-          viewsPopover.style.transform = "";
-        }
-      }
-    }
-
-    labels.setViewportInsets({
-      top: topOffset + (isBoard ? 36 : 26),
-      bottom: isBoard ? 96 : 8,
-    });
+    for (const id of ["drawer", "inspector"]) document.getElementById(id)!.style.top = `${topOffset}px`;
+    document.getElementById("pick-banner")!.style.top = `${topOffset + 6}px`;
+    if (insp) insp.style.maxHeight = `calc(100vh - ${topOffset + (touch ? 120 : 82)}px)`;
+    labels.setViewportInsets({ top: topOffset + (touch ? 36 : 26), bottom: 8 });
   }
 
   window.addEventListener("keydown", (e) => {
@@ -1486,32 +969,15 @@ export function wireUIAndInteractions(params: {
       measure.setActive(false);
       return;
     }
-    const viewsPop = document.getElementById("board-views-popover");
-    if (viewsPop?.classList.contains("open")) {
-      viewsPop.classList.remove("open");
-      const viewsBtn = document.getElementById("btn-dock-views");
-      viewsBtn?.classList.remove("active");
-      viewsBtn?.setAttribute("aria-expanded", "false");
-    }
   });
 
-  boardMode = createBoardModeController({
+  screen = installScreen({
     sceneCtx,
-    labels,
-    impactScorecard,
-    preConfig: preBoard,
+    config: display,
     onLayoutChange: syncLayoutOffsets,
-    onUiModeChange: (uiMode) => {
-      if (!hasTelemetryReading) {
-        const hoverEl = document.getElementById("hover-readout");
-        if (hoverEl) {
-          hoverEl.textContent =
-            uiMode === "board"
-              ? "Tap town / pier / harbor"
-              : "Move cursor over town / pier / harbor";
-        }
-      }
-      measure.refreshPrompt();
+    onSelect(workspace) {
+      // The shadow study moves the sun. The pier screen always has plain daylight.
+      if (workspace === "pier") solarAnalysis.reset();
     },
   });
 
@@ -1520,7 +986,6 @@ export function wireUIAndInteractions(params: {
   window.addEventListener("resize", () => {
     sceneCtx.handleResize();
     syncLayoutOffsets();
-    boardMode.refreshStatusReadout();
   });
 
   // Initial sync
@@ -1533,31 +998,9 @@ export function wireUIAndInteractions(params: {
   applyTideNAVD88(9.3 - NAVD88_IN_MLW, "MHW");
   env.applyDateIso(env.state.isoDate);
   env.applySun(10.5);
-  env.applyWeather("clear");
+  env.applyWind(CALM_WIND_KT, 225);
   solarAnalysis.refreshReadout();
   viewshed.refreshFloodExposure();
-  if (queryRelayUrl) {
-    infraAlerts.connectLiveRelay({
-      baseUrl: queryRelayUrl,
-      staffToken: savedRelayConfig.staffToken,
-      staffActor: savedRelayConfig.staffActor,
-      rememberToken: savedRelayConfig.rememberToken,
-    });
-  } else if (savedRelayConfig.enabled && savedRelayConfig.baseUrl) {
-    try {
-      const normalized = normalizeRelayBaseUrl(savedRelayConfig.baseUrl);
-      infraAlerts.connectLiveRelay({
-        baseUrl: normalized,
-        staffToken: savedRelayConfig.staffToken,
-        staffActor: savedRelayConfig.staffActor,
-        rememberToken: savedRelayConfig.rememberToken,
-      });
-    } catch {
-      clearSavedRelayConfig();
-    }
-  }
-  syncRelayUI();
-  installWorkspace({boardMode});
 
   return {
     state,
@@ -1568,7 +1011,7 @@ export function wireUIAndInteractions(params: {
     coastalStructures,
     townBuildings,
     landmarks,
-    roadsAndCanopy,
+    roads,
     env,
     labels,
     inspector,
@@ -1579,12 +1022,8 @@ export function wireUIAndInteractions(params: {
     impactScorecard,
     solarAnalysis,
     viewshed,
-    routing,
-    townXray,
     pierInfra,
-    infraAlerts,
-    roiExport,
-    boardMode,
+    screen,
     applyTideNAVD88,
     setDatum,
     applyMode,

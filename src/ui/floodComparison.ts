@@ -32,8 +32,8 @@ export function installFloodComparison(app: AppController) {
       The model cannot establish surveyed floor levels, arrival times, safe routes or actual damage.
     </details>
     <details id="exercise-panel"><summary>Simulated storm exercise</summary>
-      <p>Synthetic water levels, modeled exposure and hypothetical barriers. No observed storm or weather record.
-      Live pinning stops during replay. Rain and weather remain user settings.</p>
+      <p>Synthetic water levels, modeled exposure and hypothetical barriers. No observed storm.
+      Live pinning stops during the exercise. Rain stays as you set it.</p>
       <output id="exercise-time"></output>
       <input id="exercise-index" type="range" min="0" max="${exercise.samples.length-1}" step="1" value="0"
         aria-label="Exercise time in six-minute steps" style="width:100%">
@@ -63,7 +63,6 @@ export function installFloodComparison(app: AppController) {
   }));
   path.visible = false;
   path.renderOrder = 900;
-  path.userData.noExport = true;
   app.sceneCtx.scene.add(path);
   let selected: BuildingRecord | null = null;
   let lastPath: [number,number][] = [];
@@ -97,7 +96,7 @@ export function installFloodComparison(app: AppController) {
     const ground = formatElev(b.groundNavd88Ft, state.datum);
     const label = (selected.addr || b.id) + " · " + (count ? count + " structure(s) on parcel" : "no parcel match");
     if (state.floodMode !== "connected") {
-      info.textContent = label + ". Switch to Connected for threshold and path.";
+      info.textContent = label + ". Choose This level for threshold and path.";
       return;
     }
     const threshold = buildingThreshold(b, state.activeScenarios);
@@ -157,15 +156,11 @@ export function installFloodComparison(app: AppController) {
       return;
     }
     if (index < 0) {
-      window.dispatchEvent(new Event("storm-replay-start"));
       unpin();
-      env.applyDateIso(exercise.startUTC.slice(0,10));
     }
     index = i;
     slider.value = String(i);
     output.textContent = sample.label + " · " + sample.tide.toFixed(2) + " ft NAVD88";
-    // This January exercise runs 09:00–15:00 EST.
-    env.applySun(9 + i * exercise.intervalSec / 3600);
     app.applyTideNAVD88(sample.tide, "Simulated exercise");
   }
   function seek(i: number) {
@@ -191,7 +186,6 @@ export function installFloodComparison(app: AppController) {
       if (!clock.playing) pause();
     }, 100);
   };
-  window.addEventListener("harbor-replay-start", leave);
   document.getElementById("btn-live")?.addEventListener("click", leave);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
 
@@ -214,10 +208,6 @@ export function installFloodComparison(app: AppController) {
   flood.onFloodChange(render);
   render();
   return {
-    snapshot() {
-      if (index < 0 && !selected) return undefined;
-      return { building: selected?.id, utc: index >= 0 ? exerciseAt(index)?.utc : undefined };
-    },
     restore(value: unknown) {
       if (!value || typeof value !== "object") return;
       const { building, utc } = value as {building?: unknown; utc?: unknown};

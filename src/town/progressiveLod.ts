@@ -2,7 +2,6 @@ import type { SceneContext } from "../core/scene";
 import type { MacMillanPierBuild } from "../pier/buildMacMillanPier";
 import type { TownBuildingsController } from "./buildings";
 import type { CoastalStructuresController } from "./coastalStructures";
-import type { RoadsAndCanopyController } from "./roadsAndCanopy";
 
 export type LodMode = "progressive" | "full";
 
@@ -14,7 +13,6 @@ export interface HysteresisBand {
 
 export const LOD_THRESHOLDS = {
   buildings: { enterBelowFt: 9000, exitAboveFt: 11000, exitInclusive: true },
-  canopy: { enterBelowFt: 9500, exitAboveFt: 11500, exitInclusive: false },
   coastalPiles: { enterBelowFt: 4000, exitAboveFt: 4800, exitInclusive: false },
   pierSubstructure: { enterBelowFt: 3000, exitAboveFt: 3800, exitInclusive: false },
   pierFurniture: { enterBelowFt: 4000, exitAboveFt: 4800, exitInclusive: false },
@@ -51,7 +49,6 @@ export interface ProgressiveLodMetrics {
   distanceFt: number;
   pierDistanceFt: number;
   buildingsProxyActive: boolean;
-  canopyCulled: boolean;
   coastalPilesCulled: boolean;
   pierSubstructureCulled: boolean;
   pierFurnitureCulled: boolean;
@@ -73,10 +70,6 @@ export interface InstallProgressiveLodParams {
   pier?: Pick<MacMillanPierBuild, "setLodMode" | "getDetailState">;
   townBuildings?: Pick<TownBuildingsController, "setUseProxy" | "isUsingProxy">;
   coastalStructures?: Pick<CoastalStructuresController, "setPilesCulled" | "arePilesCulled">;
-  roadsAndCanopy?: Pick<
-    RoadsAndCanopyController,
-    "setCanopyDistanceCullingEnabled" | "setCanopyDistanceCulled" | "isCanopyDistanceCulled"
-  >;
   initialMode?: LodMode;
   registerDrawHook?: boolean;
 }
@@ -89,7 +82,6 @@ export function installProgressiveLod(
     pier,
     townBuildings,
     coastalStructures,
-    roadsAndCanopy,
     initialMode = parseLodMode(),
     registerDrawHook = true,
   } = params;
@@ -99,7 +91,6 @@ export function installProgressiveLod(
 
   let mode: LodMode = initialMode;
   let farBuildings = false;
-  let farCanopy = false;
   let farCoastalPiles = false;
   let lastDistanceFt = 0;
   let prevDirection = 0;
@@ -175,16 +166,6 @@ export function installProgressiveLod(
         )
       : false;
 
-    const nextCanopy = progressive
-      ? stepHysteresis(
-          farCanopy,
-          distanceFt,
-          LOD_THRESHOLDS.canopy.enterBelowFt,
-          LOD_THRESHOLDS.canopy.exitAboveFt,
-          LOD_THRESHOLDS.canopy.exitInclusive
-        )
-      : false;
-
     const nextCoastalPiles = progressive
       ? stepHysteresis(
           farCoastalPiles,
@@ -199,18 +180,12 @@ export function installProgressiveLod(
       farBuildings = nextBuildings;
       transitions++;
     }
-    if (nextCanopy !== farCanopy) {
-      farCanopy = nextCanopy;
-      transitions++;
-    }
     if (nextCoastalPiles !== farCoastalPiles) {
       farCoastalPiles = nextCoastalPiles;
       transitions++;
     }
 
     townBuildings?.setUseProxy(farBuildings);
-    roadsAndCanopy?.setCanopyDistanceCullingEnabled(progressive);
-    roadsAndCanopy?.setCanopyDistanceCulled(farCanopy);
     coastalStructures?.setPilesCulled(farCoastalPiles);
     pier?.setLodMode(mode);
 
@@ -239,7 +214,6 @@ export function installProgressiveLod(
       distanceFt: lastDistanceFt,
       pierDistanceFt: pierState?.distanceFt ?? lastDistanceFt,
       buildingsProxyActive: townBuildings ? townBuildings.isUsingProxy() : farBuildings,
-      canopyCulled: roadsAndCanopy ? roadsAndCanopy.isCanopyDistanceCulled() : farCanopy,
       coastalPilesCulled: coastalStructures ? coastalStructures.arePilesCulled() : farCoastalPiles,
       pierSubstructureCulled: pierState?.farSubstructure ?? false,
       pierFurnitureCulled: pierState?.farFurniture ?? false,

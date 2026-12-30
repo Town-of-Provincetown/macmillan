@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import {
   NAVD88_IN_MLW,
-  azDegToTownXZ,
   convertElevation,
   pierLocalXZToTown,
   townToStatePlane,
@@ -15,16 +14,18 @@ import type {
   EelgrassData,
   MarineManifest,
   MarineOpsState,
-  MarineWindPresetId,
   MooringFieldRecord,
   MooringRecord,
   NavAidRecord,
   NavigationData,
   PierData,
+  WaveModel,
 } from "../core/types";
 import type { CoastalStructureRecord } from "../town/coastalStructures";
 import type { TownTerrainController } from "../town/terrain";
 import { SHARED_DEPTH_GLSL, type WaterSurfaceController } from "../town/waterShader";
+import { loadWaveTable, type WaveTable } from "./waveTables";
+import { createWaveModel, windWave, type Barrier, type OuterFetch } from "./waves";
 import type { InspectorController } from "../ui/inspector";
 import type { LabelManager } from "../ui/labels";
 
@@ -35,6 +36,7 @@ export interface MarineLocationSample {
   seabedNavd88Ft: number;
   waterDepthFt: number;
   waveHsFt: number;
+  wavePeriodSec: number;
   shelterFactor: number;
   ukcFt: number | null;
   draftFt: number;
@@ -55,25 +57,18 @@ export interface MarineOpsController {
   clickableObjects: THREE.Object3D[];
   setWaterLevel: (waterLevelNAVD88: number) => void;
   setEnvWind: (windDirDeg: number, windKt: number) => void;
-  setWindPreset: (preset: MarineWindPresetId) => void;
+  /** Direction the wind comes from, and knots. Null follows the live wind. */
+  setWind: (wind: [number, number] | null) => void;
+  /** Runs after each new wave result. */
+  onWaves: (cb: () => void) => void;
+  /** Loads the SWAN results the first time. */
+  setWaveModel: (model: WaveModel) => Promise<void>;
   setWaveExposureVisible: (visible: boolean) => void;
   setUkcDraftFt: (draftFt: number) => void;
   setVisualTide: (level: number) => void;
   sampleLocation: (x: number, z: number) => MarineLocationSample;
   updateMarineOps: (tSec: number, nightBoost: number) => void;
 }
-
-export const MARINE_WIND_PRESETS: Record<
-  Exclude<MarineWindPresetId, "live">,
-  { label: string; dirDeg: number; kt: number }
-> = {
-  sw20: { label: "SW 20kt", dirDeg: 225, kt: 20 },
-  se28: { label: "SE 28kt Gale", dirDeg: 135, kt: 28 },
-  ne30: { label: "NE 30kt Nor'easter", dirDeg: 45, kt: 30 },
-};
-
-const M_TO_FT = 3.280839895;
-const FT_TO_M = 0.3048;
 
 const WAVE_HEATMAP_VERTEX = /* glsl */ `
 uniform float uWaterLevel;
@@ -424,35 +419,26 @@ export async function createMarineOps(params: {
   // -------------------------------------------------------------------------
   // Rasterize Breakwaters, Dikes & Floating Wave Attenuator onto 256x256 Barrier Grid
   // -------------------------------------------------------------------------
-  const barrierCrestFt = new Float32Array(count).fill(-999.0);
-  const floatingAttenuatorMask = new Uint8Array(count);
-  const pierPileMask = new Uint8Array(count);
+  const barriers: Barrier[] = [];
+  const barrierAt = new Uint8Array(count);
 
-  const stampSegment = (
-    x0: number,
-    z0: number,
-    x1: number,
-    z1: number,
-    halfWidthFt: number,
-    cb: (idx: number) => void
-  ) => {
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const steps = Math.max(1, Math.ceil(len / (dx * 0.4)));
-    const radCells = Math.max(0, Math.round(halfWidthFt / dx));
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps;
-      const px = x0 + (x1 - x0) * t;
-      const pz = z0 + (z1 - z0) * t;
-      const cx = Math.floor((px - xMin) / dx);
-      const cz = Math.floor((pz - zMin) / dz);
-      for (let rz = -radCells; rz <= radCells; rz++) {
-        const rr = cz + rz;
-        if (rr < 0 || rr >= nz) continue;
-        for (let rx = -radCells; rx <= radCells; rx++) {
-          const cc = cx + rx;
-          if (cc < 0 || cc >= nx) continue;
-          cb(rr * nx + cc);
-        }
+  /** Marks the cells under a line. The line has no diagonal gaps, so no wave slips through. */
+  const addBarrier = (barrier: Barrier, points: [number, number][]) => {
+    const id = barriers.push(barrier);
+    const mark = (r: number, c: number) => {
+      if (r >= 0 && r < nz && c >= 0 && c < nx) barrierAt[r * nx + c] = id;
+    };
+    let last: [number, number] | null = null;
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x0, z0] = points[i];
+      const [x1, z1] = points[i + 1];
+      const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (dx * 0.1));
+      for (let k = 0; k <= steps; k++) {
+        const c = Math.floor((x0 + ((x1 - x0) * k) / steps - xMin) / dx);
+        const r = Math.floor((z0 + ((z1 - z0) * k) / steps - zMin) / dz);
+        if (last && last[0] !== r && last[1] !== c) mark(last[0], c);
+        mark(r, c);
+        last = [r, c];
       }
     }
   };
@@ -467,48 +453,33 @@ export async function createMarineOps(params: {
           [0.5 * (pts[3][0] + pts[4][0]), 0.5 * (pts[3][1] + pts[4][1])],
         ];
       }
-      const crest = st.elevationsNavd88Ft.median;
-      for (let i = 0; i < pts.length - 1; i++) {
-        stampSegment(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 45, (idx) => {
-          barrierCrestFt[idx] = Math.max(barrierCrestFt[idx], crest);
-        });
-      }
-    } else if (st.category === "wharf" || st.category === "pier") {
-      const pts = st.coordinatesTownXZ;
-      for (let i = 0; i < pts.length - 1; i++) {
-        stampSegment(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], 36, (idx) => {
-          pierPileMask[idx] = 1;
-        });
-      }
+      // Crest heights are from the 2021 lidar. The Corps of Engineers gives a 10 ft
+      // crest for the harbor breakwater. The other two use the same width.
+      addBarrier({ kind: "stone", crestNavd88Ft: st.elevationsNavd88Ft.median, crestWidthFt: 10 }, pts);
     }
   }
 
-  // MacMillan Wave Attenuator (C -> D -> E) + Main Pier & T-Head
-  const cp = pierData.controlPoints;
-  const cT = pierLocalXZToTown(cp.C[0], cp.C[1]);
-  const dT = pierLocalXZToTown(cp.D[0], cp.D[1]);
-  const eT = pierLocalXZToTown(cp.E[0], cp.E[1]);
-  stampSegment(cT[0], cT[1], dT[0], dT[1], 45, (idx) => {
-    floatingAttenuatorMask[idx] = 1;
-  });
-  stampSegment(dT[0], dT[1], eT[0], eT[1], 45, (idx) => {
-    floatingAttenuatorMask[idx] = 1;
-  });
-  const pierStem0 = pierLocalXZToTown(40, 0);
-  const pierStem1 = pierLocalXZToTown(40, 1252);
-  stampSegment(pierStem0[0], pierStem0[1], pierStem1[0], pierStem1[1], 45, (idx) => {
-    pierPileMask[idx] = 1;
-  });
-  const tHead0 = pierLocalXZToTown(-15, 1252);
-  const tHead1 = pierLocalXZToTown(365, 1252);
-  stampSegment(tHead0[0], tHead0[1], tHead1[0], tHead1[1], 40, (idx) => {
-    pierPileMask[idx] = 1;
-  });
-  const barge0 = pierLocalXZToTown(-41, 1210);
-  const barge1 = pierLocalXZToTown(-41, 1297);
-  stampSegment(barge0[0], barge0[1], barge1[0], barge1[1], 36, (idx) => {
-    floatingAttenuatorMask[idx] = 1;
-  });
+  // The floating attenuator: 13.5 ft wide and 6 ft deep with 2.2 ft above the water (2018 drawings, sheet 8).
+  const { C, D, E } = pierData.controlPoints;
+  addBarrier({ kind: "float", widthFt: 13.5, draftFt: 3.8 }, [C, D, E].map(p => pierLocalXZToTown(p[0], p[1])));
+
+  const outer = (await fetch(`${baseUrl}outer_fetch.json`).then((r) => {
+    if (!r.ok) throw new Error(`Failed to fetch marine/outer_fetch.json (${r.status})`);
+    return r.json();
+  })) as OuterFetch;
+  const waves = createWaveModel({ nx, nz, cellFt: dx, bed: bathyNavd88, barrierAt, barriers, outer });
+
+  /** Where the panel reads the waves. The highest of the points counts. */
+  const atPier = (...points: [number, number][]) => points.map(([x, z]) => pierLocalXZToTown(x, z));
+  const wavePlaces: [string, [number, number][]][] = [
+    ["Off the T-Head", atPier([0, 1390], [175, 1390], [350, 1390])],
+    ["Ferry Barge", atPier([-110, 1210], [-110, 1297])],
+    ["Marina floats", atPier([280, 640], [280, 830], [400, 720], [400, 1000])],
+    ["West side floats", atPier([-70, 500], [-70, 750], [-70, 1000])],
+    ...navigation.mooringFields.map((f): [string, [number, number][]] =>
+      [f.name.replace(/ (Mooring|Harbor) Basin$/, " moorings"),
+        navigation.moorings.filter((b) => b.fieldId === f.id).map((b) => [b.x, b.z])]),
+  ];
 
   // -------------------------------------------------------------------------
   // State & Wave Exposure / UKC Buffers
@@ -519,22 +490,20 @@ export async function createMarineOps(params: {
 
   const state: MarineOpsState = {
     waveExposureVisible: false,
-    windPreset: "live",
+    windSet: false,
     activeWindDirDeg: initialWindDirDeg,
     activeWindKt: initialWindKt,
     ukcDraftFt: 0,
     maxHarborHsFt: 0,
-    pierHsFt: 0,
+    waves: [],
+    waveModel: "formulas",
+    waveModels: null,
     groundingCount: 0,
     marginalCount: 0,
   };
 
-  const hsGridFt = new Float32Array(count);
+  const hsGridFt = waves.heightFt;
   const shelterGrid01 = new Float32Array(count).fill(1.0);
-  const fetchScratch = new Float32Array(count);
-  const fetchAccum = new Float32Array(count);
-  const cellTrans = new Float32Array(count);
-  const cellDepthFt = new Float32Array(count);
   const marineConnectedMask = new Uint8Array(count);
   const marineGpuMask = new Uint8Array(count);
   const bfsQueue = new Int32Array(count);
@@ -658,155 +627,44 @@ export async function createMarineOps(params: {
   }
 
   // -------------------------------------------------------------------------
-  // Directional Fetch Raycast Wave Exposure Computation (< 5 ms)
+  // Wind waves (waves.ts)
   // -------------------------------------------------------------------------
-  function recomputeWaveExposure(): void {
-    const W = currentWaterLevel;
-    const windDir = state.activeWindDirDeg;
-    const windKt = Math.max(2.0, state.activeWindKt);
-
-    for (let i = 0; i < count; i++) {
-      const d = W - bathyNavd88[i];
-      cellDepthFt[i] = d;
-      if (d <= 0.15 || !marineConnectedMask[i]) {
-        cellTrans[i] = 0.0;
-        continue;
+  /** The highest of the points of each place. */
+  function readPlaces(): MarineOpsState["waves"] {
+    return wavePlaces.map(([place, points]) => {
+      let best = { place, heightFt: 0, periodSec: 0 };
+      for (const [x, z] of points) {
+        const c = Math.floor((x - xMin) / dx);
+        const r = Math.floor((z - zMin) / dz);
+        if (r < 0 || r >= nz || c < 0 || c >= nx) continue;
+        const i = r * nx + c;
+        if (hsGridFt[i] > best.heightFt) best = { place, heightFt: hsGridFt[i], periodSec: waves.periodSec[i] };
       }
-      let tr = 1.0;
-      const crest = barrierCrestFt[i];
-      if (crest > -900.0) {
-        const fb = crest - W;
-        if (fb >= 1.0) tr = 0.04;
-        else if (fb > -2.5) tr = 0.04 + ((1.0 - fb) / 3.5) * 0.68;
-        else tr = 0.78;
-      }
-      if (floatingAttenuatorMask[i]) {
-        tr = Math.min(tr, 0.22);
-      } else if (pierPileMask[i]) {
-        tr = Math.min(tr, 0.65);
-      }
-      cellTrans[i] = tr;
-    }
+      return best;
+    });
+  }
 
-    fetchAccum.fill(0);
-    const fanOffsets = [-24, -12, 0, 12, 24];
-    const fanWeights = [0.12, 0.22, 0.32, 0.22, 0.12];
-
-    for (let fIdx = 0; fIdx < fanOffsets.length; fIdx++) {
-      const ang = windDir + fanOffsets[fIdx];
-      const wFan = fanWeights[fIdx];
-      // Upwind unit vector in Town XZ (+X East, -Z North)
-      const [ux, uz] = azDegToTownXZ(ang);
-      const sx = ux >= 0 ? 1 : -1;
-      const sz = uz >= 0 ? 1 : -1;
-      const absX = Math.abs(ux);
-      const absZ = Math.abs(uz);
-
-      const cStart = sx > 0 ? nx - 1 : 0;
-      const cEnd = sx > 0 ? -1 : nx;
-      const cStep = -sx;
-
-      const rStart = sz > 0 ? nz - 1 : 0;
-      const rEnd = sz > 0 ? -1 : nz;
-      const rStep = -sz;
-
-      const majorX = absX >= absZ;
-      const tFrac = majorX ? absZ / Math.max(1e-6, absX) : absX / Math.max(1e-6, absZ);
-      const stepDistFt = dx * Math.hypot(1, tFrac);
-
-      const edgeOpenFetch = (r: number, c: number): number => {
-        const idx = r * nx + c;
-        if (cellDepthFt[idx] <= 0.15 || !marineConnectedMask[idx]) return 0.0;
-        const x = xMin + (c + 0.5) * dx;
-        const z = zMin + (r + 0.5) * dz;
-        // South / East open Atlantic & outer Cape Cod Bay vs West Bay
-        if (z > 4000 || x > 3500) return 65000.0;
-        if (x < -4000 && z > 2000) return 42000.0;
-        return 25000.0;
-      };
-
-      for (let r = rStart; r !== rEnd; r += rStep) {
-        for (let c = cStart; c !== cEnd; c += cStep) {
-          const i = r * nx + c;
-          const tr = cellTrans[i];
-          if (tr <= 0.001) {
-            fetchScratch[i] = 0.0;
-            continue;
-          }
-
-          let upFetch = 0.0;
-          if (majorX) {
-            const c1 = c + sx;
-            const r2 = r + sz;
-            const f1 =
-              c1 >= 0 && c1 < nx ? fetchScratch[r * nx + c1] : edgeOpenFetch(r, c);
-            const f2 =
-              c1 >= 0 && c1 < nx && r2 >= 0 && r2 < nz
-                ? fetchScratch[r2 * nx + c1]
-                : edgeOpenFetch(r, c);
-            upFetch = f1 * (1 - tFrac) + f2 * tFrac;
-          } else {
-            const r1 = r + sz;
-            const c2 = c + sx;
-            const f1 =
-              r1 >= 0 && r1 < nz ? fetchScratch[r1 * nx + c] : edgeOpenFetch(r, c);
-            const f2 =
-              r1 >= 0 && r1 < nz && c2 >= 0 && c2 < nx
-                ? fetchScratch[r1 * nx + c2]
-                : edgeOpenFetch(r, c);
-            upFetch = f1 * (1 - tFrac) + f2 * tFrac;
-          }
-
-          const localF = Math.min(85000.0, (upFetch + stepDistFt) * tr);
-          fetchScratch[i] = localF;
-          fetchAccum[i] += localF * wFan;
-        }
-      }
-    }
-
-    // USACE Shore Protection Manual (SMB) shallow-water fetch-limited Hs
-    const U = Math.max(0.8, windKt * 0.514444);
-    const U2 = U * U;
-    const g = 9.81;
-
-    const fHatOpen = (g * (65000.0 * FT_TO_M)) / U2;
-    const hsOpenFt = Math.max(
-      0.35,
-      (U2 / g) * 0.283 * Math.tanh(0.0125 * Math.pow(fHatOpen, 0.42)) * M_TO_FT
-    );
-
+  function recomputeWaves(): void {
+    const conditions = [currentWaterLevel, state.activeWindDirDeg, state.activeWindKt] as const;
+    waves.run(...conditions, marineConnectedMask);
+    const formulas = readPlaces();
+    const swan = swanTable && wavePlaces.map(([place]) => swanTable!.at(place, ...conditions));
+    if (state.waveModel === "swan") swanTable!.fill(...conditions, marineConnectedMask, nx, hsGridFt, waves.periodSec);
+    state.waveModels = swan && { formulas, swan };
+    state.waves = state.waveModel === "swan" ? swan! : formulas;
+    // The same wind over the widest part of the bay, to color the map and to say what is sheltered.
+    const hsOpenFt = Math.max(0.35, windWave(state.activeWindKt, 18 * 6076, 60).heightFt);
     let maxHs = 0;
     for (let i = 0; i < count; i++) {
-      const dFt = cellDepthFt[i];
-      if (dFt <= 0.15 || !marineConnectedMask[i]) {
-        hsGridFt[i] = 0;
-        shelterGrid01[i] = 0.05;
-        continue;
-      }
-
-      const fM = Math.max(10.0, fetchAccum[i] * FT_TO_M);
-      const dM = Math.max(0.15, dFt * FT_TO_M);
-      const fHat = (g * fM) / U2;
-      const dHat = (g * dM) / U2;
-      const tanhD = Math.tanh(0.53 * Math.pow(dHat, 0.75));
-      const hsM =
-        (U2 / g) *
-        0.283 *
-        tanhD *
-        Math.tanh((0.0125 * Math.pow(fHat, 0.42)) / Math.max(1e-4, tanhD));
-      const hsFt = Math.min(dFt * 0.58, hsM * M_TO_FT);
-      const shelter = Math.max(0.05, Math.min(1.0, hsFt / hsOpenFt));
-
-      hsGridFt[i] = hsFt;
-      shelterGrid01[i] = shelter;
-      if (hsFt > maxHs) maxHs = hsFt;
+      shelterGrid01[i] = Math.max(0.05, Math.min(1, hsGridFt[i] / hsOpenFt));
+      maxHs = Math.max(maxHs, hsGridFt[i]);
     }
 
     for (let r = 0; r < nz; r++) {
       for (let c = 0; c < nx; c++) {
         const i = r * nx + c;
         const o = i * 4;
-        if (marineConnectedMask[i] && cellDepthFt[i] > 0.15) {
+        if (hsGridFt[i] > 0) {
           waveTexBytes[o] = Math.max(0, Math.min(255, Math.round((hsGridFt[i] / 10.0) * 255)));
           waveTexBytes[o + 1] = Math.max(12, Math.min(255, Math.round(shelterGrid01[i] * 255)));
           waveTexBytes[o + 2] = 255;
@@ -822,7 +680,7 @@ export async function createMarineOps(params: {
               const nc = c + dc;
               if (nc < 0 || nc >= nx) continue;
               const nidx = nr * nx + nc;
-              if (marineConnectedMask[nidx] && cellDepthFt[nidx] > 0.15) {
+              if (hsGridFt[nidx] > 0) {
                 sumHs += hsGridFt[nidx];
                 sumSh += shelterGrid01[nidx];
                 nWet++;
@@ -856,8 +714,22 @@ export async function createMarineOps(params: {
     water.setWaveShelterGrid(shelterGrid01, hb.bounds, nx, nz);
 
     state.maxHarborHsFt = Math.round(maxHs * 100) / 100;
-    const pierSamp = sampleHarborGrid(720, 640);
-    state.pierHsFt = Math.round(pierSamp.hs * 100) / 100;
+    for (const cb of waveListeners) cb();
+  }
+
+  let swanTable: WaveTable | null = null;
+  async function setWaveModel(model: WaveModel): Promise<void> {
+    if (model === "swan") swanTable ??= await loadWaveTable(baseUrl);
+    state.waveModel = model;
+    recomputeWaves();
+  }
+
+  const waveListeners: (() => void)[] = [];
+  let waveTimer = 0;
+  /** The waves take longer than a frame, so a moving slider waits for its last step. */
+  function scheduleWaves(): void {
+    clearTimeout(waveTimer);
+    waveTimer = window.setTimeout(recomputeWaves, 60);
   }
 
   function sampleHarborGrid(x: number, z: number): { hs: number; shelter: number } {
@@ -989,7 +861,6 @@ export async function createMarineOps(params: {
   waveHeatMesh.name = "marine-wave-exposure-heatmap";
   waveHeatMesh.renderOrder = 3;
   waveHeatMesh.frustumCulled = false;
-  (waveHeatMesh.userData as ClickableUserData).noExport = true;
   waveExposureGroup.add(waveHeatMesh);
 
   // 2. UKC Grounding Overlay Mesh (world-XZ LOD2/LOD1 seabed evaluation + marine mask)
@@ -1020,7 +891,6 @@ export async function createMarineOps(params: {
   ukcMesh.name = "marine-ukc-grounding-overlay";
   ukcMesh.renderOrder = 2;
   ukcMesh.frustumCulled = false;
-  (ukcMesh.userData as ClickableUserData).noExport = true;
   ukcOverlayGroup.add(ukcMesh);
 
   // -------------------------------------------------------------------------
@@ -1201,7 +1071,6 @@ export async function createMarineOps(params: {
         mesh.name = `eelgrass-${bed.id}`;
         mesh.renderOrder = 2;
         mesh.frustumCulled = false;
-        (mesh.userData as ClickableUserData).noExport = true;
         registerClick(mesh, "eelgrassBed", bed);
         eelgrassGroup.add(mesh);
       }
@@ -1234,7 +1103,6 @@ export async function createMarineOps(params: {
         lines.name = `eelgrass-outline-${bed.id}`;
         lines.renderOrder = 3;
         lines.frustumCulled = false;
-        (lines.userData as ClickableUserData).noExport = true;
         eelgrassGroup.add(lines);
       }
     }
@@ -1288,7 +1156,6 @@ export async function createMarineOps(params: {
       lanternLocalY = aid.focalNavd88Ft - aid.seabedNavd88Ft;
       const optic = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 8), lensMat);
       optic.position.y = lanternLocalY;
-      optic.userData.noExport = true;
       registerClick(optic, "navAid", aid);
       root.add(optic);
     } else if (aid.kind === "breakwater_light" || aid.kind === "beacon") {
@@ -1319,7 +1186,6 @@ export async function createMarineOps(params: {
       lanternLocalY = towerH + 2.2;
       const optic = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.2, 10), lensMat);
       optic.position.y = lanternLocalY;
-      optic.userData.noExport = true;
       root.add(base, mast, dayboard, optic);
       registerClick(base, "navAid", aid);
       registerClick(mast, "navAid", aid);
@@ -1340,7 +1206,6 @@ export async function createMarineOps(params: {
       lanternLocalY = 11.2;
       const optic = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.0, 10), lensMat);
       optic.position.y = lanternLocalY;
-      optic.userData.noExport = true;
       root.add(skirt, tower, topPlate, optic);
       registerClick(skirt, "navAid", aid);
       registerClick(tower, "navAid", aid);
@@ -1353,7 +1218,6 @@ export async function createMarineOps(params: {
       haloMat
     );
     haloMesh.position.y = lanternLocalY;
-    haloMesh.userData.noExport = true;
     root.add(haloMesh);
 
     let ptLight: THREE.PointLight | null = null;
@@ -1395,6 +1259,12 @@ export async function createMarineOps(params: {
   // -------------------------------------------------------------------------
   // Sample Location Helper & Inspector Registrations
   // -------------------------------------------------------------------------
+  function periodAt(x: number, z: number): number {
+    const c = Math.max(0, Math.min(nx - 1, Math.floor((x - xMin) / dx)));
+    const r = Math.max(0, Math.min(nz - 1, Math.floor((z - zMin) / dz)));
+    return waves.periodSec[r * nx + c];
+  }
+
   function sampleLocation(x: number, z: number): MarineLocationSample {
     const bed = sampleHarborBathyNAVD88(x, z);
     const inBounds = bed !== null;
@@ -1411,6 +1281,7 @@ export async function createMarineOps(params: {
       seabedNavd88Ft,
       waterDepthFt,
       waveHsFt: hs,
+      wavePeriodSec: periodAt(x, z),
       shelterFactor: shelter,
       ukcFt,
       draftFt,
@@ -1451,7 +1322,7 @@ export async function createMarineOps(params: {
         <div class="insp-row"><div class="insp-lbl">Under-Keel Clearance (Scene Tide)</div><span class="rating-pill" style="background:${badge.color}">${badge.label}</span></div>
         <div class="insp-row"><div class="insp-lbl">Assignment &amp; Swing Circle</div><div><strong>${m.status}</strong><br>Swing Radius <strong>${m.swingRadiusFt.toFixed(0)} ft</strong> · Max Assigned Draft ${m.maxDraftFt.toFixed(1)}'</div></div>
         <div class="insp-row"><div class="insp-lbl">Seabed &amp; Scene Water Depth</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}<br>Water Depth: <strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(1)} ft` : "Exposed / Dry"}</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">Wind-Fetch Wave Exposure (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div>Local Wave Hs: <strong>${samp.waveHsFt.toFixed(2)} ft</strong> &nbsp;·&nbsp; Basin Shelter: <strong>${shelterPct}% attenuated</strong></div></div>
+        <div class="insp-row"><div class="insp-lbl">Estimated waves (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div><strong>${samp.waveHsFt.toFixed(1)} ft</strong>, ${samp.wavePeriodSec.toFixed(1)} s &nbsp;·&nbsp; ${shelterPct}% lower than in the open bay</div></div>
         <div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${m.x.toFixed(0)}, ${m.z.toFixed(0)})</div></div>
       `,
     };
@@ -1518,7 +1389,7 @@ export async function createMarineOps(params: {
         <div class="insp-row"><div class="insp-lbl">Seabed Elevation</div><div>${formatBedRow(samp.seabedNavd88Ft, ctx.datum)}</div></div>
         <div class="insp-row"><div class="insp-lbl">Water Depth at Current Tide</div><div><strong>${samp.waterDepthFt > 0 ? `${samp.waterDepthFt.toFixed(2)} ft` : "Dry / Intertidal"}</strong></div></div>
         <div class="insp-row"><div class="insp-lbl">UKC Matrix by Vessel Draft</div><div style="font-family:var(--mono);font-size:10.5px">${draftTable}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Directional Wave Exposure (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div>Significant Wave Hs: <strong>${samp.waveHsFt.toFixed(2)} ft</strong> &nbsp;·&nbsp; Shelter: <strong>${shelterPct}%</strong></div></div>
+        <div class="insp-row"><div class="insp-lbl">Estimated waves (${Math.round(state.activeWindKt)} kt ${compassLabel(state.activeWindDirDeg)})</div><div><strong>${samp.waveHsFt.toFixed(1)} ft</strong>, ${samp.wavePeriodSec.toFixed(1)} s &nbsp;·&nbsp; ${shelterPct}% lower than in the open bay</div></div>
         <div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft (Town ${pt.x.toFixed(0)}, ${pt.z.toFixed(0)})</div></div>
       `,
     };
@@ -1527,18 +1398,6 @@ export async function createMarineOps(params: {
   // -------------------------------------------------------------------------
   // Public Control API & Per-Frame Update
   // -------------------------------------------------------------------------
-  function applyActiveWindFromState(): void {
-    if (state.windPreset === "live") {
-      state.activeWindDirDeg = envWindDirDeg;
-      state.activeWindKt = envWindKt;
-    } else {
-      const p = MARINE_WIND_PRESETS[state.windPreset];
-      state.activeWindDirDeg = p.dirDeg;
-      state.activeWindKt = p.kt;
-    }
-    recomputeWaveExposure();
-  }
-
   function setVisualTide(waterLevelNAVD88: number): void {
     currentWaterLevel = waterLevelNAVD88;
     waveHeatMat.uniforms.uWaterLevel.value = waterLevelNAVD88;
@@ -1548,22 +1407,26 @@ export async function createMarineOps(params: {
   function setWaterLevel(waterLevelNAVD88: number): void {
     setVisualTide(waterLevelNAVD88);
     recomputeMarineConnectedMask(waterLevelNAVD88);
-    recomputeWaveExposure();
+    scheduleWaves();
     recomputeUkcOverlay();
     syncMooringsVertical(performance.now() * 0.001);
+  }
+
+  function applyWind(windDirDeg: number, windKt: number): void {
+    state.activeWindDirDeg = windDirDeg;
+    state.activeWindKt = windKt;
+    scheduleWaves();
   }
 
   function setEnvWind(windDirDeg: number, windKt: number): void {
     envWindDirDeg = windDirDeg;
     envWindKt = windKt;
-    if (state.windPreset === "live") {
-      applyActiveWindFromState();
-    }
+    if (!state.windSet) applyWind(windDirDeg, windKt);
   }
 
-  function setWindPreset(preset: MarineWindPresetId): void {
-    state.windPreset = preset;
-    applyActiveWindFromState();
+  function setWind(wind: [number, number] | null): void {
+    state.windSet = wind !== null;
+    applyWind(...(wind ?? [envWindDirDeg, envWindKt]));
   }
 
   function setWaveExposureVisible(visible: boolean): void {
@@ -1614,7 +1477,7 @@ export async function createMarineOps(params: {
 
   // Initial computation
   recomputeMarineConnectedMask(currentWaterLevel);
-  recomputeWaveExposure();
+  recomputeWaves();
   recomputeUkcOverlay();
   syncMooringsVertical(0);
 
@@ -1633,7 +1496,9 @@ export async function createMarineOps(params: {
     clickableObjects,
     setWaterLevel,
     setEnvWind,
-    setWindPreset,
+    setWind,
+    setWaveModel,
+    onWaves: (cb) => { waveListeners.push(cb); },
     setWaveExposureVisible,
     setUkcDraftFt,
     setVisualTide,

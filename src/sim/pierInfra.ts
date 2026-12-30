@@ -9,7 +9,6 @@ import {
 } from "../core/coords";
 import {
   detectAndConvertGeoJsonCoord,
-  exportFeatureCollection4326,
   parseGeoJsonFeatures,
   resolveFeatureElevationNavd88,
   type GeoJsonCrsKind,
@@ -18,10 +17,10 @@ import type { SceneContext } from "../core/scene";
 import { resolveCatalogPath } from "../core/catalog";
 import type {
   ClickableUserData,
+  Datum,
   InfraAssetType,
   InfraMountKind,
   InfraSystemKind,
-  InfraTelemetryMode,
   PierInfraAsset,
 } from "../core/types";
 import type { MacMillanPierBuild } from "../pier/buildMacMillanPier";
@@ -39,12 +38,8 @@ export interface PierInfraController {
   getUpstreamChain: (id: string) => PierInfraAsset[];
   setVisible: (visible: boolean) => void;
   setSystemFilter: (system: InfraSystemKind | "all") => void;
-  importGeoJsonText: (
-    text: string,
-    fileName?: string
-  ) => { count: number; crsDetected: string; kind: "points" | "lines" | "mixed" };
-  exportGeoJson: (kind: "points" | "lines" | "all") => string;
-  onAssetsChanged: (cb: () => void) => void;
+  /** Move the camera to an asset and open its record. False when the ID is unknown. */
+  openAsset: (id: string) => boolean;
 }
 
 interface ManagedInfraEntry {
@@ -83,12 +78,6 @@ const VALID_MOUNTS = new Set<InfraMountKind>([
   "buried",
   "float",
   "building",
-]);
-
-const VALID_TELEMETRY_MODES = new Set<InfraTelemetryMode>([
-  "auto",
-  "manual",
-  "hybrid",
 ]);
 
 const SYSTEM_COLORS: Record<InfraSystemKind, { hex: string; num: number; label: string }> = {
@@ -236,16 +225,6 @@ function normalizeMount(
   if (hasExplicitBury) return "buried";
   if (geometryKind === "line") return onPierSurface ? "under_deck" : "buried";
   return "deck";
-}
-
-function normalizeTelemetryMode(raw: unknown, sensorId: string | null): InfraTelemetryMode {
-  const s = String(raw ?? "")
-    .trim()
-    .toLowerCase();
-  if (VALID_TELEMETRY_MODES.has(s as InfraTelemetryMode)) {
-    return s as InfraTelemetryMode;
-  }
-  return sensorId ? "auto" : "manual";
 }
 
 function formatAssetTypeLabel(assetType: InfraAssetType): string {
@@ -968,8 +947,9 @@ export async function createPierInfraController(params: {
   pier: MacMillanPierBuild;
   floodEngine: FloodSimulationEngine;
   inspector: InspectorController;
+  getCtx: () => { datum: Datum; waterLevelNAVD88: number };
 }): Promise<PierInfraController> {
-  const { sceneCtx, pier, floodEngine, inspector } = params;
+  const { sceneCtx, pier, floodEngine, inspector, getCtx } = params;
 
   // Consume the prefetch once. Retry starts fresh, before any layer or
   // inspector hooks are registered, including when a file fails to parse.
@@ -995,7 +975,6 @@ export async function createPierInfraController(params: {
   const entryById = new Map<string, ManagedInfraEntry>();
   const childrenByUpstream = new Map<string, string[]>();
   const clickableObjects: THREE.Object3D[] = [];
-  const changeListeners = new Set<() => void>();
 
   function syncEntryVisibility(entry: ManagedInfraEntry): void {
     const matchesSystem =
@@ -1047,33 +1026,6 @@ export async function createPierInfraController(params: {
       }
       for (const m of entry.meshes) {
         clickableObjects.push(m);
-      }
-    }
-  }
-
-  function disposeEntry(entry: ManagedInfraEntry): void {
-    entry.object.parent?.remove(entry.object);
-    for (const m of entry.meshes) {
-      m.geometry?.disposeBoundsTree?.();
-      m.geometry?.dispose();
-      if (Array.isArray(m.material)) {
-        for (const mat of m.material) mat.dispose();
-      } else {
-        m.material?.dispose();
-      }
-    }
-  }
-
-  function clearByKind(kind: "points" | "lines" | "mixed"): void {
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const gKind = entries[i].asset.geometryKind;
-      const shouldRemove =
-        kind === "mixed" ||
-        (kind === "points" && gKind === "point") ||
-        (kind === "lines" && gKind === "line");
-      if (shouldRemove) {
-        disposeEntry(entries[i]);
-        entries.splice(i, 1);
       }
     }
   }
@@ -1286,7 +1238,6 @@ export async function createPierInfraController(params: {
       const assetId = claimUniqueId(rawId);
       const name =
         toNullableString(props.name ?? props.label ?? props.title) ?? assetId;
-      const sensorId = toNullableString(props.sensor_id ?? props.sensorId);
 
       const asset: PierInfraAsset = {
         assetId,
@@ -1308,11 +1259,6 @@ export async function createPierInfraController(params: {
         headingRad,
         floatGroupId,
         upstreamId: toNullableString(props.upstream_id ?? props.upstreamId),
-        telemetryMode: normalizeTelemetryMode(
-          props.telemetry_mode ?? props.telemetryMode,
-          sensorId
-        ),
-        sensorId,
         asBuiltRef: toNullableString(props.as_built_ref ?? props.asBuiltRef),
         notes: toNullableString(props.notes ?? props.note),
         source: toNullableString(props.source) ?? defaultSource,
@@ -1424,7 +1370,6 @@ export async function createPierInfraController(params: {
       const assetId = claimUniqueId(rawId);
       const name =
         toNullableString(props.name ?? props.label ?? props.title) ?? assetId;
-      const sensorId = toNullableString(props.sensor_id ?? props.sensorId);
 
       const asset: PierInfraAsset = {
         assetId,
@@ -1446,11 +1391,6 @@ export async function createPierInfraController(params: {
         headingRad,
         floatGroupId,
         upstreamId: toNullableString(props.upstream_id ?? props.upstreamId),
-        telemetryMode: normalizeTelemetryMode(
-          props.telemetry_mode ?? props.telemetryMode,
-          sensorId
-        ),
-        sensorId,
         asBuiltRef: toNullableString(props.as_built_ref ?? props.asBuiltRef),
         notes: toNullableString(props.notes ?? props.note),
         source: toNullableString(props.source) ?? defaultSource,
@@ -1581,101 +1521,6 @@ export async function createPierInfraController(params: {
     return { assets, crsDetected, kind };
   }
 
-  function applyParsedAssets(
-    parsedAssets: PierInfraAsset[],
-    replaceKind: "points" | "lines" | "mixed"
-  ): void {
-    clearByKind(replaceKind);
-    for (const asset of parsedAssets) {
-      entries.push(mountAssetObject(asset));
-    }
-    rebuildIndices();
-  }
-
-  function importGeoJsonText(
-    text: string,
-    fileName = "pier_infra.geojson"
-  ): { count: number; crsDetected: string; kind: "points" | "lines" | "mixed" } {
-    // Parse with an initially empty ID set so re-imported files keep their exact asset_ids,
-    // except colliding with surviving opposite-kind IDs if any.
-    const { features } = parseGeoJsonFeatures(text);
-    let hasPt = false;
-    let hasLine = false;
-    for (const f of features) {
-      const t = f.geometry?.type;
-      if (t === "Point" || t === "MultiPoint" || t === "Polygon" || t === "MultiPolygon") {
-        hasPt = true;
-      } else if (t === "LineString" || t === "MultiLineString") {
-        hasLine = true;
-      }
-    }
-    const replaceKind: "points" | "lines" | "mixed" =
-      hasPt && hasLine ? "mixed" : hasLine ? "lines" : "points";
-
-    const survivingIds = new Set<string>();
-    for (const entry of entries) {
-      const gKind = entry.asset.geometryKind;
-      const willKeep =
-        replaceKind !== "mixed" &&
-        ((replaceKind === "points" && gKind === "line") ||
-          (replaceKind === "lines" && gKind === "point"));
-      if (willKeep) survivingIds.add(entry.asset.assetId);
-    }
-
-    const parsed = parseGeoJsonToAssets(
-      text,
-      `Imported GeoJSON (${fileName})`,
-      survivingIds
-    );
-    if (parsed.assets.length === 0) {
-      return { count: 0, crsDetected: parsed.crsDetected, kind: parsed.kind };
-    }
-
-    applyParsedAssets(parsed.assets, parsed.kind);
-    for (const cb of changeListeners) cb();
-    return {
-      count: parsed.assets.length,
-      crsDetected: parsed.crsDetected,
-      kind: parsed.kind,
-    };
-  }
-
-  function exportGeoJson(kind: "points" | "lines" | "all"): string {
-    const selected = entries
-      .map((e) => e.asset)
-      .filter((a) => {
-        if (kind === "all") return true;
-        if (kind === "points") return a.geometryKind === "point";
-        return a.geometryKind === "line";
-      });
-
-    return exportFeatureCollection4326(
-      selected.map((asset) => {
-        const props: Record<string, unknown> = {
-          ...asset.rawProperties,
-          asset_id: asset.assetId,
-          name: asset.name,
-          system: asset.system,
-          asset_type: asset.assetType,
-          mount: asset.mount,
-        };
-        if (asset.upstreamId !== null && props.upstream_id === undefined) {
-          props.upstream_id = asset.upstreamId;
-        }
-        return {
-          geometryType: asset.geometryKind === "point" ? "Point" : "LineString",
-          townPoints: asset.townPoints.map(([x, _y, z]) => [x, z] as [number, number]),
-          townElevNavd88:
-            asset.geometryKind === "point"
-              ? asset.elevNavd88Ft
-              : asset.townPoints.map(([_x, y, _z]) => y),
-          includeZ: true,
-          properties: props,
-        };
-      })
-    );
-  }
-
   function getAssets(): PierInfraAsset[] {
     return entries.map((e) => e.asset);
   }
@@ -1746,11 +1591,21 @@ export async function createPierInfraController(params: {
     syncAllVisibility();
   }
 
-  function onAssetsChanged(cb: () => void): void {
-    changeListeners.add(cb);
+  function openAsset(id: string): boolean {
+    const asset = assetById.get(id);
+    if (!asset) return false;
+    setVisible(true);
+    const { controls } = sceneCtx;
+    controls.tTarget.copy(getAssetWorldPosition(id) ?? new THREE.Vector3(...asset.centerTown));
+    controls.tRadius = asset.geometryKind === "line" ? 260 : 175;
+    if (controls.tPhi < 0.35 || controls.tPhi > 1.32) controls.tPhi = 1.04;
+    document
+      .querySelectorAll<HTMLElement>("#board-views-popover [data-cam]")
+      .forEach((b) => b.classList.remove("active"));
+    inspector.open({ inspKey: "pierInfra", customData: asset }, getCtx());
+    return true;
   }
 
-  // Register default Inspector handler (Phase 4C infraAlerts.ts may enhance/override)
   inspector.registerHandler("pierInfra", (payload, ctx) => {
     const asset = payload.customData as PierInfraAsset | undefined;
     if (!asset) return null;
@@ -1784,10 +1639,6 @@ export async function createPierInfraController(params: {
         ? `${Math.round(asset.lengthFt).toLocaleString()} ft length · ${asset.diameterIn}" diameter`
         : `${asset.widthFt.toFixed(1)}' W × ${asset.lengthFt.toFixed(1)}' L × ${asset.heightFt.toFixed(1)}' H`;
 
-    const telemetryHtml =
-      `${escapeHtml(asset.telemetryMode.toUpperCase())}` +
-      (asset.sensorId ? ` · Sensor <code>${escapeHtml(asset.sensorId)}</code>` : "");
-
     const freeboardBadge =
       asset.mount === "float"
         ? `Float (+${Math.max(1.2, asset.elevMlwFt).toFixed(1)}' above WL)`
@@ -1802,7 +1653,6 @@ export async function createPierInfraController(params: {
         <div class="insp-row"><div class="insp-lbl">Mount &amp; Geometry</div><div><strong>${escapeHtml(mountLabel)}</strong>${asset.floatGroupId ? ` <span style="color:var(--muted)">(${escapeHtml(asset.floatGroupId)})</span>` : ""}<br>${dimsHtml}${asset.mount === "buried" ? ` · Bury ${asset.buryDepthFt.toFixed(1)} ft` : ""}</div></div>
         <div class="insp-row"><div class="insp-lbl">Elevation</div><div><strong>${activeElev}</strong> (${asset.elevNavd88Ft >= 0 ? "+" : ""}${asset.elevNavd88Ft.toFixed(2)}' NAVD88 / ${mlwElev >= 0 ? "+" : ""}${mlwElev.toFixed(2)}' MLW)<br><span style="color:var(--muted)">${freeboardBadge}</span></div></div>
         <div class="insp-row"><div class="insp-lbl">Upstream Link</div><div>${upstreamHtml}${downstreamIds.length > 0 ? `<br><span style="color:var(--muted)">Feeds ${downstreamIds.length} downstream asset${downstreamIds.length === 1 ? "" : "s"}</span>` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Telemetry Mode</div><div>${telemetryHtml}</div></div>
         <div class="insp-row"><div class="insp-lbl">As-Built Reference</div><div>${escapeHtml(asset.asBuiltRef || "N/A")}</div></div>
         ${asset.notes ? `<div class="insp-row"><div class="insp-lbl">Notes</div><div>${escapeHtml(asset.notes)}</div></div>` : ""}
         <div class="insp-row"><div class="insp-lbl">Source &amp; Coordinates</div><div>${escapeHtml(asset.source)}${formatCoordBlock(asset.centerTown[0], asset.centerTown[2])}</div></div>
@@ -1810,7 +1660,8 @@ export async function createPierInfraController(params: {
     };
   });
 
-  applyParsedAssets(initialAssets, "mixed");
+  for (const asset of initialAssets) entries.push(mountAssetObject(asset));
+  rebuildIndices();
 
   return {
     group,
@@ -1823,8 +1674,6 @@ export async function createPierInfraController(params: {
     getUpstreamChain,
     setVisible,
     setSystemFilter,
-    importGeoJsonText,
-    exportGeoJson,
-    onAssetsChanged,
+    openAsset,
   };
 }

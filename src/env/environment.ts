@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { NAVD88_IN_MLW, azDegToTownXZ } from "../core/coords";
+import { toNavd88, azDegToTownXZ } from "../core/coords";
 import type { SceneContext } from "../core/scene";
 import type { PierTextures } from "../core/textures";
-import type { EnvState, WeatherKind } from "../core/types";
+import type { EnvState } from "../core/types";
 import type { MacMillanPierBuild } from "../pier/buildMacMillanPier";
 import type { WaterSurfaceController } from "../town/waterShader";
 import { isFreshTimestamp, resolveServiceUrl } from "../core/catalog";
@@ -29,23 +29,8 @@ const OPEN_METEO_MARINE_URL =
   "?latitude=42.0497&longitude=-70.1822" +
   "&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period";
 
-export const WEATHER_LABELS: Record<WeatherKind, string> = {
-  clear: "Clear",
-  partly_cloudy: "Partly Cloudy",
-  overcast: "Overcast",
-  fog: "Harbor Fog",
-  rain: "Rain",
-  snow: "Snow",
-};
-
-export const DEFAULT_WIND_BY_WEATHER: Record<WeatherKind, number> = {
-  clear: 6,
-  partly_cloudy: 9,
-  overcast: 12,
-  fog: 5,
-  rain: 18,
-  snow: 14,
-};
+/** Wind when nothing else is chosen. */
+export const CALM_WIND_KT = 6;
 
 export interface SolarPosition {
   altDeg: number;
@@ -223,13 +208,6 @@ export function computeSolarPosition(isoDate: string, clockHour: number): SolarP
   return { altDeg, azDeg, sunriseHr, sunsetHr, tzAbbr, doy };
 }
 
-function markNoExport<T extends THREE.Object3D>(obj: T): T {
-  obj.traverse((node) => {
-    node.userData.noExport = true;
-  });
-  return obj;
-}
-
 async function fetchJsonWithTimeout(url: string, ms = 12000): Promise<unknown> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ms);
@@ -240,25 +218,6 @@ async function fetchJsonWithTimeout(url: string, ms = 12000): Promise<unknown> {
   } finally {
     clearTimeout(timer);
   }
-}
-
-function mapWmoToWeather(
-  code: number,
-  rainMm: number,
-  snowCm: number,
-  cloudPct: number,
-  visM: number
-): WeatherKind {
-  if ((snowCm && snowCm > 0) || [71, 73, 75, 77, 85, 86].includes(code)) return "snow";
-  if (
-    (rainMm && rainMm > 0) ||
-    [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code)
-  )
-    return "rain";
-  if ([45, 48].includes(code) || (Number.isFinite(visM) && visM < 1800)) return "fog";
-  if (code === 3 || cloudPct >= 80) return "overcast";
-  if (code === 2 || code === 1 || cloudPct >= 28) return "partly_cloudy";
-  return "clear";
 }
 
 function wmoDescription(code: number): string {
@@ -284,9 +243,7 @@ function wmoDescription(code: number): string {
     95: "Thunderstorm",
   };
   return (
-    map[code] ||
-    WEATHER_LABELS[mapWmoToWeather(code, 0, 0, 50, 10000)] ||
-    "Clear"
+    map[code] || "Weather code " + code
   );
 }
 
@@ -306,11 +263,7 @@ export interface EnvironmentController {
   applyEnvironment: () => void;
   applySun: (hour: number) => void;
   applyDateIso: (iso: string) => void;
-  applyWeather: (
-    wx: WeatherKind,
-    customWindKt?: number | null,
-    customWindDeg?: number | null
-  ) => void;
+  applyWind: (knots: number, fromDeg: number) => void;
   setLivePinned: (pin: boolean) => void;
   refreshLiveConditions: () => Promise<void>;
   syncLiveClockOnly: () => void;
@@ -322,13 +275,6 @@ export interface EnvironmentController {
 export interface EnvironmentCallbacks {
   onLiveTideNAVD88: (waterLevelNAVD88: number, labelName: string) => void;
   onWindChange?: (windDirDeg: number, windKt: number) => void;
-}
-
-function wrapAround(val: number, center: number, span: number): number {
-  const half = span * 0.5;
-  const rel = val - center + half;
-  const wrapped = ((rel % span) + span) % span;
-  return center - half + wrapped;
 }
 
 const SKY_DOME_VERTEX = /* glsl */ `
@@ -403,10 +349,8 @@ export function createEnvironment(
   const state: EnvState = {
     hour: 10.5,
     isoDate: initPtown.isoDate,
-    weather: "clear",
-    windKt: 6,
+    windKt: CALM_WIND_KT,
     windDirDeg: 225,
-    windCustom: false,
   };
 
   // Full-horizon camera-anchored sky dome (spans beyond 64,000' peninsula)
@@ -426,9 +370,7 @@ export function createEnvironment(
     fog: false,
     toneMapped: true,
   });
-  const skyDomeMesh = markNoExport(
-    new THREE.Mesh(new THREE.SphereGeometry(56000, 32, 18), skyDomeMat)
-  );
+  const skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(56000, 32, 18), skyDomeMat);
   skyDomeMesh.name = "camera-sky-dome";
   skyDomeMesh.frustumCulled = false;
   skyDomeMesh.renderOrder = -10;
@@ -436,65 +378,9 @@ export function createEnvironment(
 
   // Camera-anchored Sun / Moon sky disc at 44,000 ft horizon distance
   const skyDiscMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, fog: false });
-  const skyDiscMesh = markNoExport(
-    new THREE.Mesh(new THREE.SphereGeometry(480, 16, 12), skyDiscMat)
-  );
+  const skyDiscMesh = new THREE.Mesh(new THREE.SphereGeometry(480, 16, 12), skyDiscMat);
   skyDiscMesh.frustumCulled = false;
   scene.add(skyDiscMesh);
-
-  // High-altitude cloud deck spanning full 64,000' peninsula horizon (camera-wrapped)
-  const CLOUD_SPAN = 58000;
-  const cloudGroup = new THREE.Group();
-  cloudGroup.name = "horizon-cloud-deck";
-  const cloudMat = new THREE.MeshBasicMaterial({
-    map: textures.cloud,
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    fog: true,
-  });
-  const cloudPlanes: Array<{ mesh: THREE.Mesh; speed: number }> = [];
-  for (let i = 0; i < 42; i++) {
-    const cw = 3200 + (i % 5) * 950;
-    const cm = new THREE.Mesh(new THREE.PlaneGeometry(cw, cw * 0.72), cloudMat);
-    cm.rotation.x = Math.PI / 2;
-    cm.frustumCulled = false;
-    const baseX = -CLOUD_SPAN * 0.5 + ((i * 7919) % CLOUD_SPAN);
-    const baseZ = -CLOUD_SPAN * 0.5 + ((i * 11497) % CLOUD_SPAN);
-    const baseY = 9600 + (i % 6) * 420;
-    cm.position.set(baseX, baseY, baseZ);
-    cloudPlanes.push({ mesh: cm, speed: 0.45 + (i % 4) * 0.2 });
-    cloudGroup.add(cm);
-  }
-  markNoExport(cloudGroup);
-  scene.add(cloudGroup);
-
-  // 3D Rain / Snow precipitation particle system (camera-anchored 1,600' x 500' x 1,600' volume)
-  const PRECIP_SPAN_XZ = 1600;
-  const PRECIP_SPAN_Y = 500;
-  const PRECIP_COUNT = 2000;
-  const precipPos = new Float32Array(PRECIP_COUNT * 3);
-  const precipVel = new Float32Array(PRECIP_COUNT);
-  for (let i = 0; i < PRECIP_COUNT; i++) {
-    precipPos[i * 3] = (Math.random() - 0.5) * PRECIP_SPAN_XZ;
-    precipPos[i * 3 + 1] = Math.random() * PRECIP_SPAN_Y;
-    precipPos[i * 3 + 2] = (Math.random() - 0.5) * PRECIP_SPAN_XZ;
-    precipVel[i] = 0.75 + Math.random() * 0.5;
-  }
-  const precipGeo = new THREE.BufferGeometry();
-  precipGeo.setAttribute("position", new THREE.BufferAttribute(precipPos, 3));
-  const precipMat = new THREE.PointsMaterial({
-    color: 0xcbe7ff,
-    size: 3.2,
-    transparent: true,
-    opacity: 0.72,
-    depthWrite: false,
-  });
-  const precipPoints = markNoExport(new THREE.Points(precipGeo, precipMat));
-  precipPoints.visible = false;
-  precipPoints.frustumCulled = false;
-  scene.add(precipPoints);
 
   const sunDirVec = new THREE.Vector3();
   const sunColor = new THREE.Color();
@@ -517,25 +403,6 @@ export function createEnvironment(
       )
       .normalize();
 
-    const sunLabelEl = document.getElementById("sun-label");
-    if (sunLabelEl) sunLabelEl.textContent = `${fmtClockHr(state.hour)} ${sol.tzAbbr}`;
-    const solarInfoEl = document.getElementById("solar-info");
-    if (solarInfoEl) {
-      solarInfoEl.textContent = `Sun ${alt >= 0 ? "+" : ""}${alt.toFixed(0)}° · Rise ${fmtClockHr(sol.sunriseHr)} · Set ${fmtClockHr(sol.sunsetHr)}`;
-    }
-    let phaseTxt = "Daylight";
-    if (alt < -6) phaseTxt = "Night";
-    else if (alt < 2) phaseTxt = state.hour < 12 ? "Dawn Twilight" : "Dusk Twilight";
-    else if (alt < 16) phaseTxt = state.hour < 12 ? "Golden Morning" : "Golden Hour";
-    else if (Math.abs(state.hour - 12) < 1.5) phaseTxt = "Solar Noon";
-
-    const todEl = document.getElementById("tod-phase");
-    if (todEl) todEl.textContent = phaseTxt;
-    const windEl = document.getElementById("wind-label");
-    if (windEl) {
-      windEl.textContent = `${WEATHER_LABELS[state.weather] || "Clear"} · ${Math.round(state.windKt)} kt ${degToCompass(state.windDirDeg)}`;
-    }
-
     const dayF = Math.max(0, Math.min(1, (alt + 5) / 35));
     const goldenF = Math.max(0, 1 - Math.abs(alt - 5) / 11);
 
@@ -548,71 +415,12 @@ export function createEnvironment(
 
     zenithColor.setHex(0x030914).lerp(new THREE.Color(0x1d70b8), dayF);
 
-    if (
-      goldenF > 0 &&
-      (state.weather === "clear" || state.weather === "partly_cloudy")
-    ) {
+    if (goldenF > 0) {
       sky.lerp(new THREE.Color(state.hour < 12 ? 0xf9a9a0 : 0xff9b4d), goldenF * 0.55);
       zenithColor.lerp(new THREE.Color(0x6b4c7a), goldenF * 0.28);
     }
 
-    let fogDensity = 0.000021 + goldenF * 0.000013;
-    let sunGain = 1.0;
-    let hemiGain = 1.0;
-    let cloudOp = 0.0;
-    let cloudTint = 0xffffff;
-    let waterHex = 0xffffff;
-
-    switch (state.weather) {
-      case "partly_cloudy":
-        sky.lerp(new THREE.Color(0x94a3b8), 0.16 * dayF);
-        zenithColor.lerp(new THREE.Color(0x64748b), 0.18 * dayF);
-        fogDensity = 0.000028;
-        sunGain = 0.85;
-        hemiGain = 0.96;
-        cloudOp = 0.34;
-        break;
-      case "overcast":
-        sky.lerp(new THREE.Color(dayF > 0.15 ? 0x64748b : 0x0f172a), 0.62);
-        zenithColor.lerp(new THREE.Color(dayF > 0.15 ? 0x475569 : 0x0b1220), 0.7);
-        fogDensity = 0.000042;
-        sunGain = 0.42;
-        hemiGain = 0.85;
-        cloudOp = 0.78;
-        cloudTint = 0xcbd5e1;
-        waterHex = 0xc4d3db;
-        break;
-      case "fog":
-        sky.lerp(new THREE.Color(dayF > 0.15 ? 0xb4c2ce : 0x1e293b), 0.82);
-        zenithColor.lerp(new THREE.Color(dayF > 0.15 ? 0x9aa9b8 : 0x1e293b), 0.84);
-        fogDensity = 0.00032;
-        sunGain = 0.3;
-        hemiGain = 0.82;
-        cloudOp = 0.55;
-        cloudTint = 0xdde5ed;
-        waterHex = 0xcbd5dc;
-        break;
-      case "rain":
-        sky.lerp(new THREE.Color(dayF > 0.15 ? 0x475569 : 0x0b1322), 0.76);
-        zenithColor.lerp(new THREE.Color(dayF > 0.15 ? 0x334155 : 0x09101d), 0.8);
-        fogDensity = 0.000065;
-        sunGain = 0.3;
-        hemiGain = 0.72;
-        cloudOp = 0.86;
-        cloudTint = 0x94a3b8;
-        waterHex = 0x9ab0bf;
-        break;
-      case "snow":
-        sky.lerp(new THREE.Color(dayF > 0.15 ? 0x94a3b8 : 0x162033), 0.74);
-        zenithColor.lerp(new THREE.Color(dayF > 0.15 ? 0x64748b : 0x10192b), 0.78);
-        fogDensity = 0.00008;
-        sunGain = 0.36;
-        hemiGain = 0.88;
-        cloudOp = 0.82;
-        cloudTint = 0xe2e8f0;
-        waterHex = 0xb5c9d6;
-        break;
-    }
+    const fogDensity = 0.000021 + goldenF * 0.000013;
 
     if (scene.background instanceof THREE.Color) {
       scene.background.copy(sky);
@@ -624,13 +432,13 @@ export function createEnvironment(
 
     // Three r174 physically-based irradiance scaling (PI factor vs legacy r128)
     const baseSun = (0.22 + Math.pow(dayF, 0.75) * 1.28) * 2.4;
-    const sunIntensity = baseSun * sunGain;
+    const sunIntensity = baseSun;
     sunColor.setHex(0xfff7ed).lerp(new THREE.Color(0xfdba74), goldenF * 0.55);
     sceneCtx.setSun(sunDirVec, sunColor, sunIntensity, 1400);
 
-    hemiLight.intensity = (0.34 + dayF * 0.46) * hemiGain * 2.2;
+    hemiLight.intensity = (0.34 + dayF * 0.46) * 2.2;
 
-    waterTintColor.setHex(waterHex).multiplyScalar(0.28 + 0.72 * dayF);
+    waterTintColor.setHex(0xffffff).multiplyScalar(0.28 + 0.72 * dayF);
     water.setSun(sunDirVec, sunColor, sunIntensity);
     water.setEnvironment({
       zenithColor,
@@ -656,71 +464,30 @@ export function createEnvironment(
       l.intensity = nightBoost * 1400;
     });
 
-    discVisible =
-      alt > -1 && (state.weather === "clear" || state.weather === "partly_cloudy");
+    discVisible = alt > -1;
     skyDiscMesh.visible = discVisible;
     if (discVisible) {
       skyDiscMat.color
         .setHex(0xfffbeb)
         .lerp(new THREE.Color(0xfb923c), goldenF * 0.65);
     }
-
-    cloudMat.opacity = cloudOp * (0.35 + 0.65 * dayF);
-    cloudMat.color.setHex(cloudTint);
-    cloudGroup.visible = cloudOp > 0.01;
-
-    if (state.weather === "rain") {
-      precipPoints.visible = true;
-      precipMat.color.setHex(0xcbe7ff);
-      precipMat.size = 3.0;
-      precipMat.opacity = 0.72;
-    } else if (state.weather === "snow") {
-      precipPoints.visible = true;
-      precipMat.color.setHex(0xf8fafc);
-      precipMat.size = 5.0;
-      precipMat.opacity = 0.88;
-    } else {
-      precipPoints.visible = false;
-    }
   }
 
   function applySun(hour: number): void {
     state.hour = Math.max(0, Math.min(23.75, hour));
-    const slider = document.getElementById("sun-slider") as HTMLInputElement | null;
-    if (slider) slider.value = String(state.hour);
     applyEnvironment();
   }
 
   function applyDateIso(iso: string): void {
     if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
     state.isoDate = iso;
-    const picker = document.getElementById("date-picker") as HTMLInputElement | null;
-    if (picker) picker.value = iso;
-    const doySlider = document.getElementById("doy-slider") as HTMLInputElement | null;
-    if (doySlider) doySlider.value = String(dateToDoy(iso));
     applyEnvironment();
   }
 
-  function applyWeather(
-    wx: WeatherKind,
-    customWindKt: number | null = null,
-    customWindDeg: number | null = null
-  ): void {
-    state.weather = wx;
-    if (customWindKt !== null && Number.isFinite(customWindKt)) {
-      state.windKt = customWindKt;
-      state.windCustom = true;
-    } else if (!state.windCustom) {
-      state.windKt = DEFAULT_WIND_BY_WEATHER[wx] || 8;
-    }
-    if (customWindDeg !== null && Number.isFinite(customWindDeg)) {
-      state.windDirDeg = customWindDeg;
-    }
-    document
-      .querySelectorAll<HTMLElement>("#weather-grid .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b.dataset.weather === wx));
-    applyEnvironment();
-    callbacks.onWindChange?.(state.windDirDeg, state.windKt);
+  function applyWind(knots: number, fromDeg: number): void {
+    state.windKt = knots;
+    state.windDirDeg = fromDeg;
+    callbacks.onWindChange?.(fromDeg, knots);
   }
 
   let livePinned = false;
@@ -730,11 +497,6 @@ export function createEnvironment(
 
   function syncLiveClockOnly(): void {
     const pt = getPtownNowParts();
-    applyDateIso(pt.isoDate);
-    applySun(pt.hourFloat);
-    document
-      .querySelectorAll<HTMLElement>("#tod-presets .mini-btn, #season-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
     const liveClock = document.getElementById("live-clock");
     if (liveClock) {
       liveClock.textContent = `${pt.isoDate} ${fmtClockHr(pt.hourFloat)} ${pt.tzAbbr}`;
@@ -815,21 +577,11 @@ export function createEnvironment(
       const g = gaugeRes.value as GaugeResponse;
       const obs = g.status!.observed!;
       const mllwVal = Number(obs.primary);
-      const datums = g.datums?.vertical?.value || [];
-      const mlwEntry = datums.find(
-        (d) => String(d.abbrev || "").replace("*", "") === "MLW"
-      );
-      const mlwOffset =
-        mlwEntry && Number.isFinite(Number(mlwEntry.value))
-          ? Number(mlwEntry.value)
-          : -0.328;
-
       const validMs = Date.parse(obs.validTime || "");
       if (!isFreshTimestamp("water.observed", validMs) || !navigator.onLine) {
         if (tideOut) tideOut.textContent = "Stale or undated tide · level unchanged";
       } else if (obs.primary != null && Number.isFinite(mllwVal) && mllwVal > -50) {
-        // Canonical NAVD88 conversion: mllw + mlwOffset - 4.95 (= mllw - 5.28)
-        const valNAVD88 = mllwVal + mlwOffset - NAVD88_IN_MLW;
+        const valNAVD88 = toNavd88(mllwVal, "MLLW");
         let trendTxt = "";
         if (
           stageRes.status === "fulfilled" &&
@@ -919,18 +671,10 @@ export function createEnvironment(
       (wxRes.value as OpenMeteoResponse)?.current
     ) {
       const c = (wxRes.value as OpenMeteoResponse).current!;
-      const wxMode = mapWmoToWeather(
-        c.weather_code,
-        c.rain,
-        c.snowfall,
-        c.cloud_cover,
-        c.visibility
-      );
       const wspd = Number(c.wind_speed_10m);
       const wgust = Number(c.wind_gusts_10m);
       const wdir = Number(c.wind_direction_10m);
-      applyWeather(
-        wxMode,
+      applyWind(
         Number.isFinite(wspd) ? wspd : kpvcWindKt ?? 6,
         Number.isFinite(wdir) ? wdir : kpvcWindDir ?? 225
       );
@@ -944,7 +688,7 @@ export function createEnvironment(
       }
     } else {
       if (kpvcWindKt !== null && kpvcWindDir !== null) {
-        applyWeather(state.weather, kpvcWindKt, kpvcWindDir);
+        applyWind(kpvcWindKt, kpvcWindDir);
       }
       if (wxOut) {
         wxOut.textContent = "Weather feed unavailable";
@@ -1010,7 +754,6 @@ export function createEnvironment(
     }
 
     if (livePinned) {
-      state.windCustom = false;
       syncLiveClockOnly();
       void refreshLiveConditions();
       liveClockTimer = window.setInterval(() => {
@@ -1025,7 +768,7 @@ export function createEnvironment(
     }
   }
 
-  function updateFrame(dt: number, tSec: number): void {
+  function updateFrame(_dt: number, tSec: number): void {
     const camPos = camera.position;
     const windowEmissive = scene.userData.analysis ? 0 : 0.72 * currentNightBoost;
     windows.forEach(mat => { mat.emissiveIntensity = windowEmissive; });
@@ -1038,56 +781,6 @@ export function createEnvironment(
 
     // Update GPU ocean waves & wind direction uniformly
     water.setWind(state.windDirDeg, state.windKt, tSec);
-
-    const [wxDir, wzDir] = azDegToTownXZ(state.windDirDeg + 180);
-
-    if (cloudGroup.visible) {
-      const driftSpd = (14 + state.windKt * 2.5) * dt;
-      for (const c of cloudPlanes) {
-        c.mesh.position.x = wrapAround(
-          c.mesh.position.x + wxDir * driftSpd * c.speed,
-          camPos.x,
-          CLOUD_SPAN
-        );
-        c.mesh.position.z = wrapAround(
-          c.mesh.position.z + wzDir * driftSpd * c.speed,
-          camPos.z,
-          CLOUD_SPAN
-        );
-      }
-    }
-
-    if (precipPoints.visible) {
-      const isSnow = state.weather === "snow";
-      const fallBase = isSnow ? 24 : 185;
-      const windPush = (isSnow ? 0.55 : 0.85) * state.windKt;
-      const arr = precipGeo.attributes.position.array as Float32Array;
-      const yCenter = Math.max(PRECIP_SPAN_Y * 0.45, camPos.y);
-      for (let i = 0; i < PRECIP_COUNT; i++) {
-        const j = i * 3;
-        const v = precipVel[i];
-        arr[j] = wrapAround(
-          arr[j] +
-            wxDir * windPush * dt +
-            (isSnow ? Math.sin(tSec * 1.8 + i) * 4 * dt : 0),
-          camPos.x,
-          PRECIP_SPAN_XZ
-        );
-        arr[j + 1] = wrapAround(
-          arr[j + 1] - fallBase * v * dt,
-          yCenter,
-          PRECIP_SPAN_Y
-        );
-        arr[j + 2] = wrapAround(
-          arr[j + 2] +
-            wzDir * windPush * dt +
-            (isSnow ? Math.cos(tSec * 1.4 + i) * 4 * dt : 0),
-          camPos.z,
-          PRECIP_SPAN_XZ
-        );
-      }
-      precipGeo.attributes.position.needsUpdate = true;
-    }
   }
 
   return {
@@ -1095,7 +788,7 @@ export function createEnvironment(
     applyEnvironment,
     applySun,
     applyDateIso,
-    applyWeather,
+    applyWind,
     setLivePinned,
     refreshLiveConditions,
     syncLiveClockOnly,

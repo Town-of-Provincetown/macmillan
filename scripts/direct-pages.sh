@@ -31,7 +31,6 @@ case "$1" in
     current ;;
   verify)
     verify site "$CANDIDATE"
-    bash scripts/relay-recovery.sh verify
     current
     git push --force-with-lease="$hold:$CANDIDATE" origin ":$hold" ;;
   recover)

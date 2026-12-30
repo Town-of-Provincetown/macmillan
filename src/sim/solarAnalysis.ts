@@ -17,6 +17,8 @@ export interface SolarAnalysisController {
   toggle: () => void;
   applySolarPreset: (mmdd: SolarPresetMmDd) => void;
   refreshReadout: () => void;
+  /** Stop the study and return to plain daylight. */
+  reset: () => void;
   update: (dt: number) => void;
 }
 
@@ -28,11 +30,8 @@ function fmtDurationHours(hours: number): string {
   return `${h}h ${String(m).padStart(2, "0")}m`;
 }
 
-export function createSolarAnalysis(params: {
-  env: EnvironmentController;
-  onStopLive?: () => void;
-}): SolarAnalysisController {
-  const { env, onStopLive } = params;
+export function createSolarAnalysis(env: EnvironmentController): SolarAnalysisController {
+  const { isoDate, hour } = env.state;
 
   let playing = false;
   let speed: SolarSweepSpeed = 1;
@@ -92,7 +91,6 @@ export function createSolarAnalysis(params: {
   }
 
   function play(): void {
-    onStopLive?.();
     const sol = computeSolarPosition(env.state.isoDate, env.state.hour);
     if (env.state.hour < sol.sunriseHr + 0.05 || env.state.hour >= sol.sunsetHr - 0.1) {
       env.applySun(Math.min(23.5, sol.sunriseHr + 0.15));
@@ -109,6 +107,14 @@ export function createSolarAnalysis(params: {
     syncPlayBtnUI();
   }
 
+  function reset(): void {
+    if (env.state.isoDate === isoDate && env.state.hour === hour) return;
+    pause();
+    env.applyDateIso(isoDate);
+    env.applySun(hour);
+    refreshReadout();
+  }
+
   function toggle(): void {
     if (playing) pause();
     else play();
@@ -120,21 +126,9 @@ export function createSolarAnalysis(params: {
   }
 
   function applySolarPreset(mmdd: SolarPresetMmDd): void {
-    onStopLive?.();
     const yr = parseInt(env.state.isoDate.slice(0, 4), 10) || 2026;
     const iso = `${yr}-${mmdd}`;
     env.applyDateIso(iso);
-
-    // Keep main Season preset buttons in sync
-    const seasonMap: Record<SolarPresetMmDd, string> = {
-      "06-21": "summer",
-      "12-21": "winter",
-      "03-20": "spring",
-    };
-    const seasonKey = seasonMap[mmdd];
-    document
-      .querySelectorAll<HTMLElement>("#season-presets .mini-btn")
-      .forEach((b) => b.classList.toggle("active", b.dataset.season === seasonKey));
 
     refreshReadout();
   }
@@ -155,9 +149,6 @@ export function createSolarAnalysis(params: {
     if (nextHr > endHr || nextHr < startHr) {
       nextHr = startHr;
     }
-    document
-      .querySelectorAll("#tod-presets .mini-btn")
-      .forEach((b) => b.classList.remove("active"));
     env.applySun(nextHr);
     refreshReadout();
   }
@@ -194,6 +185,7 @@ export function createSolarAnalysis(params: {
     toggle,
     applySolarPreset,
     refreshReadout,
+    reset,
     update,
   };
 }

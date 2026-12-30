@@ -6,4 +6,4 @@ Before choosing a branch or editing, read the [Town CI/CD standard](https://gith
 
 MacMillan is Alpha. Only a person may approve a classification change.
 Open a PR from current production into production. Require Alpha production checks.
-Check the deployed production revision and the production relay. Never force-push a shared branch.
+Check the deployed production revision. Never force-push a shared branch.

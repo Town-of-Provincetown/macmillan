@@ -1,3 +1,4 @@
+import { drawingLink } from "../focus/drawings";
 import { Plane, Vector3 } from "three";
 import { PIER_ROT_Y, pierLocalToTown, townXZToPierLocal, approxStation } from "../core/coords";
 import type { SceneContext } from "../core/scene";
@@ -69,12 +70,10 @@ export function initSection(
       controls.phi = controls.tPhi = 1.49;
     }
     inspect.onclick = () => inspector.open({ inspKey: frame.zone }, app.state);
-    // Reuse the normal asset inspector and its current source / heartbeat.
-    // Opening evidence must never trigger a camera move, write or simulation.
+    // Opening the record must never move the camera.
     let nearest = "";
     let distance = Infinity;
     for (const asset of infra.getAssets()) {
-      if (!asset.sensorId && asset.telemetryMode === "manual") continue;
       const p = infra.getAssetWorldPosition(asset.assetId);
       if (!p || plane.distanceToPoint(p) < 0) continue;
       const d = target.distanceTo(p);
@@ -86,7 +85,7 @@ export function initSection(
     equipment.disabled = !nearest;
     equipment.textContent = nearest
       ? `Equipment · ${nearest} (${Math.round(distance)} ft away)`
-      : "No telemetry asset on this side";
+      : "No equipment on this side";
     equipment.onclick = () => {
       const asset = infra.getAssetById(nearest);
       if (asset) inspector.open({ inspKey: "pierInfra", customData: asset }, app.state);
@@ -105,18 +104,17 @@ export function initSection(
       html: `<p>No individual assessment or inspection date available for this component.</p>
         <div class="insp-row"><div class="insp-lbl">Zone condition · ${info.title}</div>
         <span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
-        <p>${info.structure}</p><p>${info.source}</p>`
+        <p>${info.structure}</p><p>${info.source}</p>${drawingLink(zone)}`
     };
   });
   inspector.registerHandler("proposedPier", ({ customData }) => ({
     title: String(customData),
     html: "<p>Oct 2026 · Foth Phase 1 proposal. Cyan volumes illustrate approximate footprints. Final elevations, structural details and equipment are unknown. Existing geometry remains for comparison.</p>"
   }));
-  document.querySelectorAll("#public-modes [data-workspace=explore]").forEach(button => {
+  document.querySelectorAll("#public-modes [data-workspace=scenarios]").forEach(button => {
     button.addEventListener("click", () => { profile.root.open = false; });
   });
   return {
-    snapshot: profile.snapshot,
     restore: profile.restore,
     update() {
       const visible = layers.isVisible("modernization");

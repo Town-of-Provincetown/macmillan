@@ -1,43 +1,40 @@
 #!/usr/bin/env python3
 """
-Comprehensive Chromium/Playwright release verification suite for MacMillan Pier (#29–#45).
+Chromium/Playwright release verification suite for the Digital Twin.
 
-Covers Blocks A–I from SPEC.md Milestone 3:
-  A (#29)        Adaptive layout & graphics detection, localStorage, URL overrides, zoom non-oscillation
-  B (#30)        Runtime WEBGL_lose_context -> 2D fallback -> single-click Try 3D, 2D nav, deferred chunk
-  C (#31, #33)   Explore/Simulate/Inspect flow, feature checklist, a11y/layout, Presentation Mode, Globe handoff
-  D (#32)        Lighting & water (Approach/Waterfront/T-Head x Dawn/Noon/Sunset/Night, Balanced/High, analysis)
-  E (#34)        Share view link (clipboard-denied, /macmillan/ subpath 3D/2D, notices, ?asset=, exclusions)
-  F (#36, #37)   All 4 barriers + all 3D/2D parity (incl. parcel values), <=200ms settle, race test, paths, exercise
-  G (#39)        3D offline open under /macmillan/, skip-prep check, offline metrics, manifest refresh
-  H (#41–#43)    Pier cutaway presets/tides, hidden-face pick exclusion, toggle invariance/leaks/ROI, proposal, profile
-  I (#45)        60s Summer/Winter harbor replay, controls, camera/alert isolation, ?view= restore, buffer stability
+  A  Adaptive layout and graphics detection, localStorage, URL overrides, zoom non-oscillation
+  B  Graphics loss and offline notices
+  C  Pier and Scenarios screens, feature checklist, layout, map controls, layer groups
+  D  Lighting and water (Approach/Waterfront/T-Head x Dawn/Noon/Sunset/Night, Balanced/High, analysis)
+  E  Scenario addresses and old view links (/macmillan/ subpath, notices, ?asset=)
+  F  All 4 barriers + all, <=200ms settle, race test, trace, storm exercise
+  H  Pier cutaway presets/tides, hidden-face pick exclusion, toggle invariance/leaks, proposal, profile
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import functools
 import http.server
 import json
 import os
 import re
 import socketserver
-import statistics
 import sys
 import threading
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
-from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright, expect
+from playwright.sync_api import Browser, Page, sync_playwright, expect
 
 
 DEFAULT_URL = "http://127.0.0.1:4173/"
 SUBPATH_PREFIX = "/macmillan"
+SUN_HOURS = {"dawn": 6.0, "noon": 12.0, "sunset": 18.5, "night": 22.0}
 
 
 class _ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
@@ -46,9 +43,8 @@ class _ThreadedTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 class _SubpathProxyHandler(http.server.BaseHTTPRequestHandler):
-    def __init__(self, *args, upstream_base: str, manifest_override: dict[str, Any], **kwargs):
+    def __init__(self, *args, upstream_base: str, **kwargs):
         self.upstream_base = upstream_base.rstrip("/")
-        self.manifest_override = manifest_override
         super().__init__(*args, **kwargs)
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -73,22 +69,6 @@ class _SubpathProxyHandler(http.server.BaseHTTPRequestHandler):
             return
 
         rel_path = path[len(SUBPATH_PREFIX):]
-        if rel_path == "/meeting.json" and self.manifest_override.get("patch"):
-            # Proxy original manifest and patch version/terrain to simulate a new deployment
-            upstream_url = self.upstream_base + rel_path
-            with urllib.request.urlopen(upstream_url, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            data.update(self.manifest_override["patch"])
-            body = json.dumps(data).encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            if method != "HEAD":
-                self.wfile.write(body)
-            return
-
         upstream_url = self.upstream_base + rel_path + (("?" + parsed.query) if parsed.query else "")
         req = urllib.request.Request(upstream_url, method=method)
         try:
@@ -109,18 +89,16 @@ class _SubpathProxyHandler(http.server.BaseHTTPRequestHandler):
             self.send_error(502, str(exc))
 
 
-def start_subpath_proxy(upstream_base: str) -> tuple[str, dict[str, Any], _ThreadedTCPServer]:
-    manifest_override: dict[str, Any] = {"patch": None}
+def start_subpath_proxy(upstream_base: str) -> tuple[str, _ThreadedTCPServer]:
     handler = functools.partial(
         _SubpathProxyHandler,
         upstream_base=upstream_base,
-        manifest_override=manifest_override,
     )
     server = _ThreadedTCPServer(("127.0.0.1", 0), handler)
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    return f"http://127.0.0.1:{port}{SUBPATH_PREFIX}/", manifest_override, server
+    return f"http://127.0.0.1:{port}{SUBPATH_PREFIX}/", server
 
 
 def install_offline_external_guard(page: Page) -> list[str]:
@@ -134,34 +112,29 @@ def open_local_3d(
     page: Page,
     url: str,
     *,
-    via_globe: bool = False,
-    reveal_tools: bool = True,
     timeout_ms: int = 120000,
 ) -> None:
     page.goto(url, wait_until="domcontentloaded")
-    if via_globe:
-        page.locator("#earth-pier").wait_for(state="visible", timeout=30000)
-        page.click("#earth-pier")
-        page.wait_for_function(
-            "() => !!window.__PTOWN_APP__ && getComputedStyle(document.getElementById('world-map')).visibility === 'hidden'",
-            timeout=timeout_ms,
-        )
-        if reveal_tools and page.locator("#local-tools").is_visible():
-            page.click("#local-tools")
-    else:
-        page.wait_for_function(
-            "() => !!window.__PTOWN_APP__ || (document.getElementById('load-town') && getComputedStyle(document.getElementById('load-town')).display !== 'none')",
-            timeout=30000,
-        )
-        btn = page.locator("#load-town")
-        if btn.count() > 0 and btn.is_visible():
-            btn.click()
-        page.wait_for_function("() => !!window.__PTOWN_APP__", timeout=timeout_ms)
+    page.wait_for_function("() => !!window.__PTOWN_APP__", timeout=timeout_ms)
     # Wait for floodEngine & search ready
     page.wait_for_function(
         "() => !!window.__PTOWN_APP__?.floodEngine && !!window.__PTOWN_APP__?.search",
         timeout=timeout_ms,
     )
+
+
+def old_view_link(base_url: str, **view: Any) -> str:
+    """A link in the format that people copied before scenarios had addresses."""
+    full = {"target": [-250, 15, 700], "tide": 9.5, "scenarios": [], "datum": "NAVD88", **view}
+    code = base64.urlsafe_b64encode(json.dumps(full).encode()).decode().rstrip("=")
+    return f"{base_url}?view=1.{code}"
+
+
+def show(page: Page, screen: str) -> None:
+    """Open a screen and its panel. A second press on the current screen hides the panel."""
+    button = page.locator(f'#public-modes [data-workspace="{screen}"]')
+    if button.get_attribute("aria-expanded") != "true":
+        button.click()
 
 
 def sample_frame_times(page: Page, frames: int = 36) -> dict[str, float]:
@@ -272,7 +245,7 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         });
     })"""
 
-    # 1. Touch CrOS laptop (1366x768 coarse + fine) -> must stay Desktop
+    # 1. Touch CrOS laptop (1366x768 coarse + fine) -> must keep the normal button size
     ctx_cros = browser.new_context(
         viewport={"width": 1366, "height": 768},
         has_touch=True,
@@ -284,13 +257,12 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
         page.add_init_script(media_mock_js + "({ coarse: true, fineHover: true, screenW: 1366, screenH: 768, reducedMotion: true });")
-        open_local_3d(page, base_url, via_globe=True)
+        open_local_3d(page, base_url)
         cros_state = page.evaluate("""() => ({
-            uiMode: __PTOWN_APP__.boardMode.state.uiMode,
-            autoDetectedBoard: __PTOWN_APP__.boardMode.state.autoDetectedBoard,
-            hasBoardClass: document.body.classList.contains('board-mode'),
+            touch: __PTOWN_APP__.screen.state.touch,
+            touchClass: document.body.classList.contains('touch'),
         })""")
-        assert cros_state["uiMode"] == "desktop" and not cros_state["autoDetectedBoard"] and not cros_state["hasBoardClass"], cros_state
+        assert cros_state == {"touch": False, "touchClass": False}, cros_state
         assert not errors, errors
     finally:
         ctx_cros.close()
@@ -301,29 +273,17 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         page = ctx_laptop.new_page()
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
-        open_local_3d(page, base_url, via_globe=True)
-        assert page.evaluate("__PTOWN_APP__.boardMode.state.uiMode") == "desktop"
+        open_local_3d(page, base_url)
+        assert not page.evaluate("__PTOWN_APP__.screen.state.touch")
 
-        # Toggle Board ON + Balanced perf via UI -> verify localStorage persistence across reload
-        page.click("#btn-board-mode")
-        page.wait_for_function("() => document.body.classList.contains('board-mode')")
-        page.click('#public-modes [data-workspace="inspect"]')
-        page.click('[data-tab-btn="tools"]')
+        # The picture quality choice stays after a reload, and the address wins over it.
         page.click('#perf-profile-grid [data-perf-pref="balanced"]')
-        stored = page.evaluate("""() => [localStorage.getItem('ptown.uiMode'), localStorage.getItem('ptown.perfMode')]""")
-        assert stored == ["board", "balanced"], stored
-
         page.reload(wait_until="domcontentloaded")
-        page.locator("#earth-pier").wait_for(state="visible", timeout=30000)
-        page.click("#earth-pier")
         page.wait_for_function("() => !!window.__PTOWN_APP__")
-        assert page.evaluate("__PTOWN_APP__.boardMode.state.uiMode") == "board"
-        assert page.evaluate("document.body.classList.contains('board-mode')")
-
-        # URL ?mode=desktop overrides saved localStorage["ptown.uiMode"] === "board"
-        open_local_3d(page, base_url + "?mode=desktop&perf=balanced")
-        assert page.evaluate("__PTOWN_APP__.boardMode.state.uiMode") == "desktop"
-        assert page.evaluate("localStorage.getItem('ptown.uiMode')") == "board"
+        assert page.evaluate("__PTOWN_APP__.screen.state.perfPreference") == "balanced"
+        page.evaluate("localStorage.setItem('ptown.perfMode', 'high')")
+        open_local_3d(page, base_url + "?perf=balanced")
+        assert page.evaluate("__PTOWN_APP__.screen.state.perfProfile") == "balanced"
 
         # Zoom quality non-oscillation across repeated zoom-in / zoom-out steps
         levels = []
@@ -356,13 +316,12 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
         page.add_init_script(media_mock_js + "({ coarse: true, fineHover: false, screenW: 3840, screenH: 2160, reducedMotion: true });")
-        open_local_3d(page, base_url, via_globe=True)
+        open_local_3d(page, base_url)
         board_state = page.evaluate("""() => ({
-            uiMode: __PTOWN_APP__.boardMode.state.uiMode,
-            autoDetectedBoard: __PTOWN_APP__.boardMode.state.autoDetectedBoard,
-            hasBoardClass: document.body.classList.contains('board-mode'),
+            touch: __PTOWN_APP__.screen.state.touch,
+            touchClass: document.body.classList.contains('touch'),
         })""")
-        assert board_state == {"uiMode": "board", "autoDetectedBoard": True, "hasBoardClass": True}, board_state
+        assert board_state == {"touch": True, "touchClass": True}, board_state
 
         # Redetection on orientation/size & pointer change while preference is auto
         page.set_viewport_size({"width": 1024, "height": 768})
@@ -372,7 +331,7 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
             window.dispatchEvent(new Event('orientationchange'));
             window.dispatchEvent(new Event('resize'));
         }""")
-        page.wait_for_function("() => __PTOWN_APP__.boardMode.state.uiMode === 'desktop'")
+        page.wait_for_function("() => !__PTOWN_APP__.screen.state.touch")
 
         page.set_viewport_size({"width": 1366, "height": 768})
         page.evaluate("""() => {
@@ -380,11 +339,11 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
             window.__MQ_CFG__.screenH = 768;
             window.dispatchEvent(new Event('orientationchange'));
         }""")
-        page.wait_for_function("() => __PTOWN_APP__.boardMode.state.uiMode === 'board'")
+        page.wait_for_function("() => __PTOWN_APP__.screen.state.touch")
 
         # Fine hover attached -> redetects back to desktop
         page.evaluate("() => window.__triggerMqChange__({ fineHover: true })")
-        page.wait_for_function("() => __PTOWN_APP__.boardMode.state.uiMode === 'desktop'")
+        page.wait_for_function("() => !__PTOWN_APP__.screen.state.touch")
         assert not errors, errors
     finally:
         ctx_board.close()
@@ -394,158 +353,72 @@ def run_block_a(browser: Browser, base_url: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Block B (#30): Runtime WebGL loss -> 2D fallback -> single-click Try 3D
+# Block B: Graphics loss and offline notices
 # ---------------------------------------------------------------------------
 def run_block_b(browser: Browser, base_url: str) -> dict[str, Any]:
-    print("\n=== Block B (#30): Deferred 2D chunk, runtime WEBGL_lose_context -> 2D -> single-click Try 3D, 2D keyboard nav ===")
-    ctx = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
+    print("\n=== Block B: Graphics loss and offline notices ===")
+    ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
     try:
         page = ctx.new_page()
-        page.set_default_timeout(120000)
+        page.set_default_timeout(60000)
         errors = install_offline_external_guard(page)
-        reqs: list[str] = []
-        page.on("request", lambda r: reqs.append(urlsplit(r.url).path))
-
-        open_local_3d(page, base_url + "?mode=desktop")
-        assert not any("waterfrontMap" in p for p in reqs), f"waterfrontMap loaded eagerly during 3D startup: {reqs}"
-
-        # Select Ryder Street and set +9.50 ft NAVD88
-        page.evaluate("""() => {
-            const app = __PTOWN_APP__;
-            app.search.selectById('road:ryder');
-            app.setDatum('NAVD88');
-            app.applyTideNAVD88(9.5);
-        }""")
-
-        # Trigger runtime WebGL context loss via Three's WEBGL_lose_context hook
-        page.evaluate("""() => {
-            const gl = __PTOWN_APP__.sceneCtx.renderer.getContext();
-            if (!gl.getExtension('WEBGL_lose_context')) throw new Error('WEBGL_lose_context unsupported');
-            __PTOWN_APP__.sceneCtx.renderer.forceContextLoss();
-        }""")
-
-        expect(page.locator("#waterfront-map")).to_be_visible(timeout=20000)
-        expect(page.locator("#map-results")).to_contain_text("352")
-        expect(page.locator("#map-selection")).to_contain_text("Ryder")
-        assert page.evaluate("document.querySelector('#map-level').value") == "9.50"
-
-        # 2D keyboard navigation at 1366x768 and 1280x720
-        for w, h in [(1366, 768), (1280, 720)]:
-            page.set_viewport_size({"width": w, "height": h})
-            page.wait_for_timeout(100)
-            canvas_2d = page.locator("#waterfront-map canvas")
-            before_png = canvas_2d.screenshot()
-            canvas_2d.focus()
-            page.keyboard.press("ArrowRight")
-            page.keyboard.press("ArrowDown")
-            page.keyboard.press("+")
-            page.wait_for_timeout(100)
-            after_png = canvas_2d.screenshot()
-            assert before_png != after_png, f"2D keyboard pan/zoom did not update canvas at {w}x{h}"
-            page.keyboard.press("-")
-
-        # Single-click Try 3D recovery preserving selection & water level with zero duplicate loops
-        page.set_viewport_size({"width": 1366, "height": 768})
-        page.click("#recover")
-        expect(page.locator("#waterfront-map")).to_have_count(0, timeout=15000)
-
-        recovered = page.evaluate("""() => ({
-            water: __PTOWN_APP__.state.waterLevelNAVD88,
-            selected: __PTOWN_APP__.search.selectedId(),
-            lost: __PTOWN_APP__.sceneCtx.renderer.getContext().isContextLost(),
-            dialogs: document.querySelectorAll('#waterfront-map').length,
-        })""")
-        assert abs(recovered["water"] - 9.5) < 1e-6, recovered
-        assert recovered["selected"] == "road:ryder", recovered
-        assert recovered["lost"] is False, recovered
-        assert recovered["dialogs"] == 0, recovered
-
-        # Verify rAF frame cadence is normal (not duplicated by recovery) and wheel zoom fires once
-        cadence = page.evaluate("""() => new Promise(resolve => {
-            const c = __PTOWN_APP__.sceneCtx.controls;
-            const beforeR = c.tRadius;
-            const el = __PTOWN_APP__.sceneCtx.renderer.domElement;
-            const rect = el.getBoundingClientRect();
-            el.dispatchEvent(new WheelEvent('wheel', {
-                clientX: rect.left + rect.width / 2,
-                clientY: rect.top + rect.height / 2,
-                deltaY: -100, bubbles: true, cancelable: true,
-            }));
-            const afterR = c.tRadius;
-            let rafCount = 0;
-            const t0 = performance.now();
-            function step() {
-                rafCount++;
-                if (performance.now() - t0 >= 250) {
-                    resolve({ beforeR, afterR, ratio: afterR / beforeR, rafCount });
-                    return;
-                }
-                requestAnimationFrame(step);
-            }
-            requestAnimationFrame(step);
-        })""")
-        assert 0.85 < cadence["ratio"] < 0.95, f"Unexpected wheel zoom ratio (duplicate listener?): {cadence}"
+        open_local_3d(page, base_url)
+        ctx.set_offline(True)
+        expect(page.locator("#offline-notice")).to_contain_text("Offline")
+        expect(page.locator("#btn-live")).to_be_disabled()
+        ctx.set_offline(False)
+        expect(page.locator("#offline-notice")).to_be_hidden()
+        page.evaluate("""() => document.querySelector('#canvas-wrap canvas')
+            .getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()""")
+        expect(page.locator("#graphics-notice")).to_contain_text("The 3D view stopped")
+        page.click("#graphics-notice button")
+        page.wait_for_function("() => !!window.__PTOWN_APP__")
+        expect(page.locator("#graphics-notice")).to_have_count(0)
         assert not errors, errors
-
-        # Regression (#30): webglcontextlost on #world-map canvas AFTER approach imagery tiles have loaded
-        page_globe = ctx.new_page()
-        page_globe.set_default_timeout(120000)
-        globe_errors = install_offline_external_guard(page_globe)
-        open_local_3d(page_globe, base_url, via_globe=True, reveal_tools=False)
-        # Return to Earth so #world-map is visible with approach imagery layers active
-        page_globe.click("#local-earth")
-        page_globe.wait_for_function(
-            "() => { const w = document.getElementById('world-map'); return w && getComputedStyle(w).visibility === 'visible' && parseFloat(getComputedStyle(w).opacity) > 0.95; }",
-            timeout=30000,
-        )
-        page_globe.evaluate("""() => {
-            const c = document.querySelector('#world-map canvas');
-            if (!c) throw new Error('Missing #world-map canvas');
-            const gl = c.getContext('webgl2') || c.getContext('webgl');
-            const ext = gl?.getExtension('WEBGL_lose_context');
-            if (ext) ext.loseContext();
-            else c.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
-        }""")
-        expect(page_globe.locator("#world-map")).to_have_count(0, timeout=15000)
-        assert page_globe.evaluate("() => !!window.__PTOWN_APP__ || !!document.getElementById('waterfront-map')")
-        assert not globe_errors, f"Page errors on globe webglcontextlost after approach tiles: {globe_errors}"
-        page_globe.close()
-
-        print("  [Block B] PASS")
-        return {"recovered": recovered, "cadence": cadence}
     finally:
         ctx.close()
 
+    ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+    try:
+        page = ctx.new_page()
+        page.add_init_script("HTMLCanvasElement.prototype.getContext = () => null")
+        page.goto(base_url, wait_until="domcontentloaded")
+        expect(page.locator("#graphics-notice")).to_contain_text("can't show the 3D view")
+    finally:
+        ctx.close()
+    print("  [Block B] PASS")
+    return {"graphicsNotice": True, "offlineNotice": True}
+
 
 # ---------------------------------------------------------------------------
-# Block C (#31, #33): Workspaces, Checklist, A11y, Presentation Mode, Globe
+# Block C (#31, #33): Screens, checklist, keyboard, map controls
 # ---------------------------------------------------------------------------
 def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
-    print("\n=== Block C (#31, #33): Explore/Simulate/Inspect, checklist, layout/a11y, Presentation Mode, Globe handoff ===")
+    print("\n=== Block C (#31, #33): Pier and Scenarios, checklist, layout, map controls ===")
     frame_metrics: dict[str, Any] = {}
 
-    # 1. Main desktop flow, checklist, Presentation Mode, layout/a11y at 1280x720 and 200% zoom (640x360)
+    # Main desktop flow, checklist and layout at 1280x720 and 200% zoom (640x360)
     ctx = browser.new_context(viewport={"width": 1280, "height": 720}, reduced_motion="reduce")
     try:
         page = ctx.new_page()
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, base_url, via_globe=True)
+        open_local_3d(page, base_url)
 
-        # Explore -> Places quick jump -> Pilgrim Monument
-        page.click("#btn-quick-jump")
+        # An empty search lists places
+        page.click("#town-search-input")
         page.click('[data-quick-id="pilgrim_monument"]')
         expect(page.locator("#inspector")).to_be_visible()
 
-        # Simulate tide change
-        page.click('#public-modes [data-workspace="simulate"]')
-        expect(page.locator("body")).to_have_attribute("data-workspace", "simulate")
+        # Change the tide in Scenarios
+        show(page, "scenarios")
+        expect(page.locator("body")).to_have_attribute("data-workspace", "scenarios")
         page.evaluate("__PTOWN_APP__.applyTideNAVD88(9.5)")
 
-        # Inspect pier asset -> record camera -> return to Explore preserving camera
-        page.click('#public-modes [data-workspace="inspect"]')
-        expect(page.locator("body")).to_have_attribute("data-workspace", "inspect")
+        # Open a pier asset. A change of screen does not move the camera.
+        show(page, "pier")
+        expect(page.locator("body")).to_have_attribute("data-workspace", "pier")
         page.evaluate("""() => {
             const a = __PTOWN_APP__.pierInfra.getAssets()[0];
             __PTOWN_APP__.inspector.open({ inspKey: 'pierInfra', customData: a }, __PTOWN_APP__.state);
@@ -555,21 +428,20 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
             const c = __PTOWN_APP__.sceneCtx.controls;
             return { x: c.tTarget.x, y: c.tTarget.y, z: c.tTarget.z, r: c.tRadius, th: c.tTheta, ph: c.tPhi };
         }""")
-        page.click('#public-modes [data-workspace="explore"]')
-        expect(page.locator("body")).to_have_attribute("data-workspace", "explore")
+        show(page, "scenarios")
+        expect(page.locator("body")).to_have_attribute("data-workspace", "scenarios")
         cam_after = page.evaluate("""() => {
             const c = __PTOWN_APP__.sceneCtx.controls;
             return { x: c.tTarget.x, y: c.tTarget.y, z: c.tTarget.z, r: c.tRadius, th: c.tTheta, ph: c.tPhi };
         }""")
         assert cam_before == cam_after, (cam_before, cam_after)
 
-        # Feature checklist: search, measure, GIS export, routing, scorecard, critical alert HUD
+        # Feature checklist: search, measure, planning tools and scorecard
         page.fill("#town-search-input", "Town Hall")
         page.locator("#town-search-results .search-item").first.wait_for(state="visible", timeout=10000)
         page.locator("#town-search-results .search-item").first.click()
 
-        page.click('#public-modes [data-workspace="inspect"]')
-        page.click('[data-tab-btn="tools"]')
+        show(page, "pier")
         page.click("#btn-measure")
         expect(page.locator("#measure-hud")).to_have_class(re.compile(r"\bopen\b"))
         page.evaluate("""() => {
@@ -579,27 +451,16 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
         expect(page.locator("#measure-text")).to_contain_text("3D: 50.16 ft")
         page.click("#measure-exit")
 
-        with page.expect_download() as dl_pts:
-            page.click("#btn-infra-export-pts")
-        assert dl_pts.value.suggested_filename.endswith(".geojson")
-
-        page.click('#public-modes [data-workspace="simulate"]')
+        show(page, "scenarios")
         expect(page.locator("#impact-scorecard")).to_be_visible()
         expect(page.locator("#sc-bldgs")).not_to_be_empty()
-        page.click('[data-tab-btn="plan"]')
-        expect(page.locator("#routing-summary-badge")).to_be_visible()
+        page.click("#viewshed-subpanel > summary")
+        expect(page.locator("#btn-viewshed-pick")).to_be_visible()
 
-        # Critical alert HUD visible in Explore/Simulate and Presentation Mode
-        page.evaluate("__PTOWN_APP__.infraAlerts.triggerScenario('ice_machine_fault')")
-        expect(page.locator("body")).to_have_class(re.compile(r"\bhas-alerts\b"))
-        expect(page.locator("#pier-alerts-hud")).to_be_visible()
-
-        # Check #hide-tools >= 44px touch target & zero overlaps at 1280x720
-        hide_box = page.locator("#hide-tools").bounding_box()
-        assert hide_box is not None and hide_box["width"] >= 44 and hide_box["height"] >= 44, hide_box
+        # No overlaps at 1280x720
         overlaps_1280 = check_no_ui_overlaps(page, [
-            "#public-modes", "#town-search-wrap", "#btn-board-mode",
-            "#impact-scorecard", "#pier-alerts-hud", "#btn-compass",
+            "#public-modes", "#town-search-wrap", "#btn-fullscreen", "#drawer",
+            "#impact-scorecard", "#map-controls", "#btn-compass",
         ])
         assert not overlaps_1280, overlaps_1280
 
@@ -614,14 +475,13 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
         # 200% zoom (640x360 CSS viewport) zero crash & no topbar button collision
         page.set_viewport_size({"width": 640, "height": 360})
         page.wait_for_timeout(150)
-        overlaps_200 = check_no_ui_overlaps(page, ["#public-modes", "#btn-views", "#btn-board-mode"])
+        overlaps_200 = check_no_ui_overlaps(page, ["#public-modes", "#btn-views", "#btn-fullscreen"])
         assert not overlaps_200, overlaps_200
         page.set_viewport_size({"width": 1280, "height": 720})
         page.wait_for_timeout(150)
+        frame_metrics["1280x720"] = sample_frame_times(page, 24)
 
-        # Presentation Mode (#33) + Fullscreen sync (#btn-fullscreen / #btn-dock-fullscreen):
-        # enter from Simulate with drawer open; verify localStorage unchanged, alerts visible, Escape restores
-        local_ui_before = page.evaluate("localStorage.getItem('ptown.uiMode')")
+        # Full screen keeps the button in step with the browser.
         page.evaluate("""() => {
             let fsEl = null;
             Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl });
@@ -634,52 +494,55 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
                 document.dispatchEvent(new Event('fullscreenchange'));
             };
         }""")
+        full = page.locator("#btn-fullscreen")
+        expect(full).to_have_attribute("aria-pressed", "false")
+        full.click()
+        expect(full).to_have_attribute("aria-pressed", "true")
+        expect(full).to_have_text("Exit full screen")
+        full.click()
+        expect(full).to_have_attribute("aria-pressed", "false")
+
+        # Five views. A choice closes the menu and Escape returns to the button.
         page.click("#btn-views")
-        expect(page.locator("#btn-fullscreen")).to_be_visible()
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "false")
-        page.click("#btn-fullscreen")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#btn-fullscreen")).to_have_text("Exit full screen")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "true")
-        page.click("#btn-fullscreen")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "false")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "false")
-
-        expect(page.locator("#btn-present")).to_be_visible()
-        page.click("#btn-present")
-        expect(page.locator("body")).to_have_class(re.compile(r"\bpresentation-mode\b"))
-        expect(page.locator("body")).to_have_class(re.compile(r"\bboard-mode\b"))
-        assert page.evaluate("localStorage.getItem('ptown.uiMode')") == local_ui_before
-        expect(page.locator("#pier-alerts-hud")).to_be_visible()
-
-        # Toggle Fullscreen + Clean View inside Presentation Mode, then Exit via Escape
-        page.click("#btn-dock-fullscreen")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "true")
-        page.click("#btn-dock-annotate")
-        expect(page.locator("body")).to_have_class(re.compile(r"\bannotate-mode\b"))
-        expect(page.locator("#pier-alerts-hud")).to_be_visible()
+        expect(page.locator("#board-views-popover .views-pop-grid button")).to_have_count(5)
         page.keyboard.press("Escape")
-        page.wait_for_function("() => !document.body.classList.contains('presentation-mode')")
-        expect(page.locator("#btn-fullscreen")).to_have_attribute("aria-pressed", "false")
-        expect(page.locator("#btn-dock-fullscreen")).to_have_attribute("aria-pressed", "false")
-        assert page.evaluate("document.fullscreenElement === null")
-        restored_ui = page.evaluate("""() => ({
-            uiMode: __PTOWN_APP__.boardMode.state.uiMode,
-            workspace: document.body.dataset.workspace,
-            drawerCollapsed: document.getElementById('drawer').classList.contains('collapsed'),
-            annotateMode: __PTOWN_APP__.boardMode.state.annotateMode,
-            stored: localStorage.getItem('ptown.uiMode'),
-        })""")
-        assert restored_ui["uiMode"] == "desktop"
-        assert restored_ui["workspace"] == "simulate"
-        assert restored_ui["drawerCollapsed"] is False
-        assert restored_ui["annotateMode"] is False
-        assert restored_ui["stored"] == local_ui_before
+        expect(page.locator("#btn-views")).to_be_focused()
+        page.click("#btn-views")
+        page.click('#board-views-popover [data-cam="townOverview"]')
+        expect(page.locator("#board-views-popover")).to_be_hidden()
 
-        # Direct deep link ?asset= must NOT auto-enter presentation-mode
+        # Map controls: zoom by pointer and by key, slide, and plan view.
+        radius = "() => __PTOWN_APP__.sceneCtx.controls.tRadius"
+        before = page.evaluate(radius)
+        page.click("#btn-zoom-in")
+        assert page.evaluate(radius) < before
+        before = page.evaluate(radius)
+        page.focus("#btn-zoom-out")
+        page.keyboard.press("Enter")
+        assert page.evaluate(radius) > before
+        page.click("#btn-pan")
+        expect(page.locator("#btn-pan")).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("__PTOWN_APP__.sceneCtx.controls.getTouchDragMode()") == "pan"
+        page.click("#btn-pan")
+        phi = page.evaluate("__PTOWN_APP__.sceneCtx.controls.tPhi")
+        page.click("#btn-tilt")
+        assert page.evaluate("__PTOWN_APP__.sceneCtx.controls.tPhi") != phi
+        page.click("#btn-tilt")
+
+        # A layer group switches every layer in it, and shows a partial choice.
+        show(page, "pier")
+        for group in page.locator("#layer-groups input").all():
+            ids = group.get_attribute("data-layers").split()
+            read = "ids => ids.map(id => document.querySelector(`#layer-list input[data-layer=\"${id}\"]`).checked)"
+            on = group.is_checked()
+            group.click()
+            assert all(v is not on for v in page.evaluate(read, ids)), ids
+            group.click()
+            assert all(v is on for v in page.evaluate(read, ids)), ids
+
+        # A link to one asset opens it.
         open_local_3d(page, base_url + "?asset=elec-panel-thead")
-        assert not page.evaluate("document.body.classList.contains('presentation-mode')")
+        expect(page.locator("#inspector.open")).to_be_visible()
 
         # Tab suspension (visibilitychange) dt clamping & no NaNs
         page.evaluate("""() => {
@@ -698,55 +561,6 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
     finally:
         ctx.close()
 
-    # 2. Escape mid-flight (focus outside #world-map) + Globe entry & return-to-Earth at 1366x768 & 3840x2160
-    for label, vp, touch in [("laptop-1366x768", {"width": 1366, "height": 768}, False),
-                             ("board-3840x2160", {"width": 3840, "height": 2160}, True)]:
-        ctx_g = browser.new_context(viewport=vp, has_touch=touch, reduced_motion="no-preference")
-        try:
-            page = ctx_g.new_page()
-            page.set_default_timeout(120000)
-            errors = install_offline_external_guard(page)
-            page.goto(base_url, wait_until="domcontentloaded")
-            expect(page.locator("#town-light")).to_be_visible(timeout=30000)
-
-            # Verify #town-light placement & #labels-layer hidden on globe
-            light_box = page.locator("#town-light").bounding_box()
-            assert light_box is not None and light_box["width"] > 10, light_box
-            expect(page.locator("#labels-layer")).to_be_hidden()
-
-            # Start flight with #earth-pier, move focus outside #world-map, press Escape mid-flight
-            page.click("#earth-pier")
-            page.wait_for_timeout(150)
-            page.evaluate("document.body.focus()")
-            page.keyboard.press("Escape")
-            page.wait_for_timeout(250)
-            # Globe should still be visible (flight canceled before handoff completed)
-            still_globe = page.evaluate("""() => {
-                const w = document.getElementById('world-map');
-                return w && getComputedStyle(w).visibility === 'visible';
-            }""")
-            assert still_globe, f"Escape mid-flight failed to cancel flight on {label}"
-
-            # Now complete globe entry -> pier -> record frame times -> return-to-Earth
-            page.click("#earth-pier")
-            page.wait_for_function(
-                "() => window.__PTOWN_APP__ && getComputedStyle(document.getElementById('world-map')).visibility === 'hidden'",
-                timeout=60000,
-            )
-            expect(page.locator("#town-light")).to_be_hidden()
-            frame_metrics[label + "_local"] = sample_frame_times(page, 24)
-
-            page.click("#local-earth")
-            page.wait_for_function(
-                "() => { const w = document.getElementById('world-map'); return w && getComputedStyle(w).visibility === 'visible' && parseFloat(getComputedStyle(w).opacity) > 0.95; }",
-                timeout=30000,
-            )
-            expect(page.locator("#labels-layer")).to_be_hidden()
-            frame_metrics[label + "_globe"] = sample_frame_times(page, 24)
-            assert not errors, errors
-        finally:
-            ctx_g.close()
-
     print(f"  [Block C] PASS (frames={frame_metrics})")
     return frame_metrics
 
@@ -763,7 +577,7 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
             page = ctx.new_page()
             page.set_default_timeout(120000)
             errors = install_offline_external_guard(page)
-            open_local_3d(page, f"{base_url}?mode=desktop&perf={perf}")
+            open_local_3d(page, f"{base_url}?perf={perf}")
             page.evaluate("__PTOWN_APP__.setDatum('NAVD88'); __PTOWN_APP__.applyTideNAVD88(9.5); void __PTOWN_APP__.applyScenarios(['ryder_dune']);")
             page.wait_for_function("() => __PTOWN_APP__.floodEngine.getLastScorecard().floodedBuildings === 255")
 
@@ -787,13 +601,12 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
                 assert prof_info["uDecor"] == 1, prof_info
 
             # Matched Approach, Waterfront, T-Head x Dawn, Noon, Sunset, Night + high/low tide
-            page.click('#public-modes [data-workspace="simulate"]')
-            page.click('[data-tab-btn="marine"]')
+            show(page, "scenarios")
             tod_metrics = {}
             for cam in ("approach", "waterfront", "thead"):
                 page.evaluate("(c) => __PTOWN_APP__.sceneCtx.setCameraPreset(c)", cam)
-                for tod in ("dawn", "noon", "sunset", "night"):
-                    page.click(f'#tod-presets [data-tod="{tod}"]')
+                for tod, hour in SUN_HOURS.items():
+                    page.evaluate("h => __PTOWN_APP__.env.applySun(h)", hour)
                     page.wait_for_timeout(80)
                     sc = page.evaluate("""() => {
                         const s = __PTOWN_APP__.floodEngine.getLastScorecard();
@@ -810,7 +623,7 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
             assert abs(low_u - (-4.95)) < 1e-4 and abs(high_u - 7.5) < 1e-4, (low_u, high_u)
 
             # Analytical mode cleanliness: Night + switch to xray/condition/bathy WITHOUT moving sun slider
-            page.click('#tod-presets [data-tod="night"]')
+            page.evaluate("h => __PTOWN_APP__.env.applySun(h)", SUN_HOURS["night"])
             page.wait_for_timeout(80)
             # Check 16m window emissiveIntensity > 0 in realistic night, and === 0 in analysis modes
             realistic_glow = page.evaluate("""() => {
@@ -863,55 +676,71 @@ def run_block_d(browser: Browser, base_url: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Block E (#34): Share View Link & Subpath Restoration
+# Block E (#34): Scenario Addresses & Old View Links
 # ---------------------------------------------------------------------------
 def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
-    print("\n=== Block E (#34): Clipboard-denied fallback, /macmillan/ 3D & 2D restore, notices, ?asset= precedence, exclusions, extensions ===")
+    print("\n=== Block E (#34): Scenario addresses, old view links, notices, ?asset= precedence ===")
     ctx = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
     try:
         page = ctx.new_page()
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        # Open under /macmillan/?mode=desktop&relay=http://127.0.0.1:8787
-        open_local_3d(page, subpath_url + "?mode=desktop&relay=http://127.0.0.1:8787")
-
-        # Put token & fault simulator active, apply section + replay/shore + tide + scenarios
-        page.evaluate("""async () => {
+        # A scenario address sets every part of the scenario.
+        settings = """() => {
             const app = __PTOWN_APP__;
-            const tokenInput = document.getElementById('relay-staff-token');
-            if (tokenInput) tokenInput.value = 'secret-staff-token';
-            app.infraAlerts.triggerScenario('ice_machine_fault');
-            app.setDatum('NAVD88');
-            app.applyTideNAVD88(9.5);
-            await app.applyScenarios(['ryder_dune']);
-            app.search.selectById('road:ryder');
-            navigator.clipboard.writeText = () => Promise.reject(new Error('Clipboard denied'));
-            document.getElementById('btn-views').click();
-            document.getElementById('share-view').click();
-        }""")
-        # Wait for clipboard fallback input[readonly]
-        link_input = page.locator('#explore-tools input[readonly]')
-        expect(link_input).to_be_visible(timeout=5000)
-        expect(page.locator('#explore-tools > span[role="status"]')).to_contain_text("Copy the selected link")
-        shared_url = link_input.input_value()
-        assert "/macmillan/?view=1." in shared_url, shared_url
-        assert "relay" not in shared_url and "secret" not in shared_url and "fault" not in shared_url, shared_url
+            const sc = app.floodEngine.getLastScorecard();
+            return {
+                screen: document.body.dataset.workspace,
+                level: app.state.waterLevelNAVD88, rain: app.state.rainfallInHr, flood: app.state.floodMode,
+                wind: [app.marineOps.state.windSet, app.marineOps.state.activeWindDirDeg, app.marineOps.state.activeWindKt], projects: app.state.activeScenarios,
+                counts: [sc.baselineFloodedBuildings, sc.floodedBuildings],
+            };
+        }"""
+        open_local_3d(page, subpath_url + "?scenarios=level950-wind45x30-ryder")
+        assert page.evaluate(settings) == {"screen": "scenarios", "level": 9.5, "rain": 0, "flood": "connected",
+            "wind": [True, 45, 30], "projects": ["ryder_dune"], "counts": [352, 255]}
+        open_local_3d(page, subpath_url + "?scenarios=year2050-rain20")
+        got = page.evaluate(settings)
+        assert (got["rain"], got["flood"], got["projects"]) == (2, "mcfrm2050", []), got
+        open_local_3d(page, subpath_url + "?scenarios=level435-moat")
+        assert "This scenario address is not valid" in page.content()
 
-        # Open section + replay extension roundtrip
-        page.click('#public-modes [data-workspace="inspect"]')
-        page.click('#inspect-tools details.pier-profile summary')
-        page.click('#inspect-tools [data-bent="65"]')
-        page.evaluate("""() => {
-            const el = document.querySelector('#inspect-tools input[aria-label="Sample offset in feet"]');
-            el.value = '12';
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-        }""")
-        page.click('#btn-views')
-        page.click('#share-view')
-        ext_url = link_input.input_value()
+        # Wind from any direction: the sliders, the dial and the readings agree.
+        open_local_3d(page, subpath_url + "?scenarios=level435-wind180x30")
+        rows = "() => Object.fromEntries(__PTOWN_APP__.marineOps.state.waves.map(w => [w.place, w.heightFt]))"
+        south = page.evaluate(rows)
+        assert 0.5 < south["Off the T-Head"] < 6, south
+        page.click("#compare-keep")
+        expect(page.locator("#compare-table .changed")).to_have_count(0)
+        page.locator("#wind-from").fill("0")
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 0 && document.querySelectorAll('#compare-table .changed').length > 1")
+        north = page.evaluate(rows)
+        assert north["Off the T-Head"] < south["Off the T-Head"], (north, south)
+        page.click("#compare-swap")
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 180")
+        page.wait_for_function("h => Math.abs(__PTOWN_APP__.marineOps.state.waves[0].heightFt - h) < 1e-6", arg=south["Off the T-Head"])
+        page.click("#compare-clear")
+        expect(page.locator("#compare-table")).to_be_hidden()
+        # SWAN beside the formulas. The address keeps the choice.
+        open_local_3d(page, subpath_url + "?scenarios=level435-wind180x30-swan")
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.waveModel === 'swan'")
+        page.click("#wave-models [data-waves=both]")
+        expect(page.locator("#wave-table tr")).to_have_count(9)
+        both = page.evaluate("() => __PTOWN_APP__.marineOps.state.waveModels")
+        assert [w["place"] for w in both["swan"]] == [w["place"] for w in both["formulas"]]
+        assert 1.5 < both["swan"][0]["heightFt"] < 2, both["swan"][0]
+        page.locator("#wind-speed").fill("65")
+        expect(page.locator("#wave-note")).to_be_visible()
+        page.click("#wave-models [data-waves=formulas]")
+        expect(page.locator("#wave-note")).to_be_hidden()
+        expect(page.locator("#wave-table tr")).to_have_count(8)
+        page.locator("#wind-dial").click(position={"x": 85, "y": 46})
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 90")
 
-        # Restore on /macmillan/ in 3D: verifies exclusions + section + scenario
+        # Old links still open: they hold a place, a scenario and the pier cutaway.
+        ext_url = old_view_link(subpath_url, scenarios=["ryder_dune"], feature="road:ryder",
+            section={"bent": 65, "longitudinal": False, "reverse": False, "offset": 12, "proposed": False})
         open_local_3d(page, ext_url)
         restored_3d = page.evaluate("""() => {
             const app = __PTOWN_APP__;
@@ -922,21 +751,13 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
                 tide: app.state.waterLevelNAVD88,
                 scenarios: app.state.activeScenarios,
                 counts: [sc.baselineFloodedBuildings, sc.floodedBuildings],
-                isLive: app.infraAlerts.getFeedStatus().isLive,
-                alarms: app.infraAlerts.getSummary().alarmCount,
                 bentText,
                 offsetVal,
             };
         }""")
         assert restored_3d["tide"] == 9.5 and restored_3d["scenarios"] == ["ryder_dune"]
         assert restored_3d["counts"] == [352, 255]
-        assert not restored_3d["isLive"] and restored_3d["alarms"] == 0, restored_3d
         assert "Bent 65" in restored_3d["bentText"] and restored_3d["offsetVal"] == "12", restored_3d
-
-        # Restore on /macmillan/ in 2D (&map=2d)
-        page.goto(ext_url + "&map=2d", wait_until="domcontentloaded")
-        expect(page.locator("#map-results")).to_contain_text("352 → 255", timeout=20000)
-        expect(page.locator("#map-section strong")).to_contain_text("Bent 65")
 
         # Invalid view notice
         open_local_3d(page, subpath_url + "?view=1.@@@")
@@ -948,7 +769,7 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
         assert page.evaluate("__PTOWN_APP__.inspector.selectedId()") == "infra:elec-panel-thead"
         assert not errors, errors
         print("  [Block E] PASS")
-        return {"sharedUrl": shared_url, "restored3d": restored_3d}
+        return {"restored3d": restored_3d}
     finally:
         ctx.close()
 
@@ -957,18 +778,18 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
 # Block F (#36, #37): Flood Comparison, Parity, Race Test, Trace, Storm Exercise
 # ---------------------------------------------------------------------------
 def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
-    print("\n=== Block F (#36, #37): 4 barriers + all 3D/2D parity, <=200ms settle, race test, trace, storm exercise ===")
+    print("\n=== Block F (#36, #37): 4 barriers + all, <=200ms settle, race test, trace, storm exercise ===")
     ctx = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
     try:
         page = ctx.new_page()
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, base_url + "?mode=desktop")
-        page.click('#public-modes [data-workspace="simulate"]')
+        open_local_3d(page, base_url)
+        show(page, "scenarios")
         page.evaluate("__PTOWN_APP__.setDatum('NAVD88'); __PTOWN_APP__.applyTideNAVD88(9.5);")
 
-        # 1. All 4 individual barriers + all: 3D vs 2D parity (buildings, roads, assessed parcel value)
+        # 1. All 4 individual barriers + all: expected counts (buildings, roads, assessed parcel value)
         cases = [
             (["ryder_dune"], "ryder_dune", [255, 105, 618294780]),
             (["west_end_barriers"], "west_end_barriers", [276, 99, 663797680]),
@@ -1022,8 +843,8 @@ def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
                 route.continue_()
 
         page_race.route("**/data/flood/scenarios/ryder_dune_*.bin", hold_ryder)
-        open_local_3d(page_race, base_url + "?mode=desktop")
-        page_race.click('#public-modes [data-workspace="simulate"]')
+        open_local_3d(page_race, base_url)
+        show(page_race, "scenarios")
         page_race.evaluate("__PTOWN_APP__.setDatum('NAVD88'); __PTOWN_APP__.applyTideNAVD88(9.5);")
         page_race.click("#compare-ryder")
         page_race.wait_for_timeout(100)
@@ -1097,7 +918,7 @@ def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
         assert trace_res["qUpper"] > 1 and trace_res["qLower"] == 0, trace_res
         assert trace_res["rainPath"] == 0 and trace_res["mcfrmPath"] == 0, trace_res
 
-        # Storm exercise: Play, Pause, Step, Scrub, Reset + 2D agreement
+        # Storm exercise: Play, Pause, Step, Scrub, Reset
         page.click("#exercise-panel summary")
         page.click("#exercise-play")
         page.wait_for_timeout(350)
@@ -1115,21 +936,6 @@ def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
         page.click("#exercise-reset")
         expect(page.locator("#exercise-time")).to_contain_text("4.00 ft NAVD88")
 
-        # 2D parity across all 4 barriers + all and storm exercise tide (13.50 ft)
-        page.goto(base_url + "?map=2d", wait_until="domcontentloaded")
-        expect(page.locator("#map-results")).not_to_be_empty(timeout=20000)
-        page.click("#map-nine")
-        for _, key, expected in cases:
-            page.select_option("#map-project", key)
-            txt = page.inner_text("#map-results")
-            assert f"→ {expected[0]:,}" in txt or f"→ {expected[0]}" in txt, (key, txt)
-            assert f"→ {expected[1]}" in txt, (key, txt)
-            assert f"→ ${expected[2]:,}" in txt, (key, txt)
-
-        page.select_option("#map-project", "")
-        page.fill("#map-level", "13.50")
-        page.press("#map-level", "Enter")
-        expect(page.locator("#map-results")).to_contain_text("1,051")
         assert not errors, errors
         print(f"  [Block F] PASS (settle={settle_ms:.1f} ms)")
         return {"parity3d": parity_3d, "settleMs": round(settle_ms, 2), "trace": trace_res}
@@ -1138,147 +944,28 @@ def run_block_f(browser: Browser, base_url: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Block G (#39): 3D Offline Open under /macmillan/ Subpath
-# ---------------------------------------------------------------------------
-def run_block_g(browser: Browser, subpath_url: str, manifest_override: dict[str, Any]) -> dict[str, Any]:
-    print("\n=== Block G (#39): 3D offline open under /macmillan/, skip-prep zero SW/bulk, offline metrics, manifest refresh ===")
-    ctx = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
-    try:
-        # 1. Skipping preparation triggers zero SW registration and zero bulk download
-        page = ctx.new_page()
-        page.set_default_timeout(120000)
-        errors = install_offline_external_guard(page)
-        reqs: list[str] = []
-        page.on("request", lambda r: reqs.append(urlsplit(r.url).path))
-        open_local_3d(page, subpath_url + "?mode=desktop")
-        sw_regs = page.evaluate("async () => (await navigator.serviceWorker.getRegistrations()).length")
-        assert sw_regs == 0, f"Unexpected SW registration without preparation: {sw_regs}"
-        assert not any(p.endswith("/meeting.json") or p.endswith("/meeting-sw.js") for p in reqs), reqs
-
-        # 2. Prepare offline copy under /macmillan/
-        page.click("#btn-views")
-        page.click("#meeting-pack summary")
-        page.locator("#meeting-pack .install:enabled").wait_for(state="visible", timeout=15000)
-        page.click("#meeting-pack .install")
-        page.wait_for_function(
-            "() => document.querySelector('#meeting-pack .saved')?.textContent.includes('Ready')",
-            timeout=120000,
-        )
-        prep_metrics = page.evaluate("""async () => {
-            const pack = await (await caches.match(new URL('meeting-active', location.href))).json();
-            const res = performance.getEntriesByType('resource').filter(e => e.name.startsWith(location.origin));
-            const transferBytes = res.reduce((sum, e) => sum + (e.transferSize || 0), 0);
-            const est = await navigator.storage.estimate();
-            return {
-                version: pack.version,
-                packBytes: pack.bytes,
-                packFiles: pack.files.length,
-                transferBytes,
-                storageUsageBytes: est.usage ?? null,
-            };
-        }""")
-        page.close()
-
-        # 3. Go offline and reopen GLOBE -> PIER -> RYDER +9.50 -> 352->255 in 3D!
-        ctx.set_offline(True)
-        offline_page = ctx.new_page()
-        offline_page.set_default_timeout(120000)
-        offline_errors = install_offline_external_guard(offline_page)
-        t0 = time.perf_counter()
-        offline_page.goto(subpath_url, wait_until="domcontentloaded")
-        expect(offline_page.locator("#earth-pier")).to_be_visible(timeout=30000)
-        offline_page.click("#earth-pier")
-        offline_page.wait_for_function(
-            "() => !!window.__PTOWN_APP__?.floodEngine && getComputedStyle(document.getElementById('world-map')).visibility === 'hidden'",
-            timeout=60000,
-        )
-        offline_3d_startup_ms = round((time.perf_counter() - t0) * 1000)
-        if offline_page.locator("#local-tools").is_visible():
-            offline_page.click("#local-tools")
-
-        # Must be 3D, NOT 2D fallback
-        assert offline_page.locator("#waterfront-map").count() == 0
-        assert offline_page.evaluate("!__PTOWN_APP__.sceneCtx.renderer.getContext().isContextLost()")
-
-        offline_scores = offline_page.evaluate("""async () => {
-            const app = __PTOWN_APP__;
-            app.setDatum('NAVD88');
-            app.applyTideNAVD88(9.5);
-            await app.applyScenarios(['ryder_dune']);
-            const sc = app.floodEngine.getLastScorecard();
-            document.getElementById('btn-views').click();
-            document.getElementById('share-view').click();
-            const link = document.querySelector('#explore-tools input[readonly]').value;
-            return { counts: [sc.baselineFloodedBuildings, sc.floodedBuildings], link };
-        }""")
-        assert offline_scores["counts"] == [352, 255], offline_scores
-        assert "/macmillan/?view=1." in offline_scores["link"], offline_scores
-
-        # Reopen in-scope ?view= link while still offline -> restores 352->255 in 3D
-        open_local_3d(offline_page, offline_scores["link"])
-        assert offline_page.evaluate("""() => {
-            const s = __PTOWN_APP__.floodEngine.getLastScorecard();
-            return [s.baselineFloodedBuildings, s.floodedBuildings];
-        }""") == [352, 255]
-        assert not offline_errors, offline_errors
-
-        # 4. Back online: simulate deployment manifest refresh -> updates copy cleanly
-        ctx.set_offline(False)
-        manifest_override["patch"] = {"version": "refresh-v2", "terrain": "2026-12-14T00:00:00Z"}
-        offline_page.evaluate("window.dispatchEvent(new Event('online'))")
-        offline_page.click("#btn-views")
-        offline_page.click("#meeting-pack summary")
-        offline_page.wait_for_function(
-            "() => document.querySelector('#meeting-pack [role=status]')?.textContent.includes('refresh-v2')",
-            timeout=20000,
-        )
-        offline_page.click("#meeting-pack .install")
-        offline_page.wait_for_function(
-            "() => document.querySelector('#meeting-pack .saved')?.textContent.includes('Ready · refresh-v2')",
-            timeout=120000,
-        )
-        # Cleanup offline pack
-        offline_page.click("#meeting-pack .remove")
-        offline_page.wait_for_function(
-            "() => document.querySelector('#meeting-pack .saved')?.textContent.includes('No saved')",
-            timeout=20000,
-        )
-        assert not errors, errors
-        metrics = {
-            **prep_metrics,
-            "offline3dStartupMs": offline_3d_startup_ms,
-        }
-        print(f"  [Block G] PASS ({metrics})")
-        return metrics
-    finally:
-        manifest_override["patch"] = None
-        ctx.close()
-
-
-# ---------------------------------------------------------------------------
 # Block H (#41, #42, #43): Pier Cutaway, Profile Measurements, Proposal & Inspection
 # ---------------------------------------------------------------------------
 def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
-    print("\n=== Block H (#41, #42, #43): Cutaway presets/tides, pick exclusion, toggle invariance/leaks/ROI, proposal, profile ===")
+    print("\n=== Block H (#41, #42, #43): Cutaway presets/tides, pick exclusion, toggle invariance/leaks, proposal, profile ===")
     ctx = browser.new_context(viewport={"width": 1366, "height": 768}, has_touch=True, reduced_motion="reduce")
     try:
         page = ctx.new_page()
         page.set_default_timeout(120000)
         errors = install_offline_external_guard(page)
 
-        open_local_3d(page, base_url + "?mode=desktop")
-        page.click('#public-modes [data-workspace="inspect"]')
+        open_local_3d(page, base_url)
+        show(page, "pier")
 
-        # Baseline ROI export & Measure 3D invariance check before cutaway
-        roi_before = page.evaluate("""async () => {
+        # Baseline Measure 3D check before cutaway
+        measure_before = page.evaluate("""async () => {
             const app = __PTOWN_APP__;
-            const res = await app.roiExport.exportRoi('pier', 'glb', { includeTerrainRoads: false });
             app.measure.setActive(true);
             app.measure.addPoint(new app.sceneCtx.camera.position.constructor(100, 12, 700), 'NAVD88');
             app.measure.addPoint(new app.sceneCtx.camera.position.constructor(130, 12, 740), 'NAVD88');
             const mText = document.getElementById('measure-text').textContent;
             app.measure.setActive(false);
-            return { tris: res.triangleCount, meshes: res.meshCount, bytes: res.byteLength, mText };
+            return { mText };
         }""")
 
         # Open Pier cutaway
@@ -1342,15 +1029,8 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         # Cutaway p95 frame time & render calls
         cutaway_frames = sample_frame_times(page, 30)
 
-        # Verify ROI GLB export is NOT cropped even while cutaway is open
-        roi_during_cutaway = page.evaluate("""async () => {
-            const res = await __PTOWN_APP__.roiExport.exportRoi('pier', 'glb', { includeTerrainRoads: false });
-            return { tris: res.triangleCount, meshes: res.meshCount, bytes: res.byteLength };
-        }""")
-        assert roi_during_cutaway["tris"] == roi_before["tris"] and roi_during_cutaway["meshes"] == roi_before["meshes"], (roi_before, roi_during_cutaway)
-
-        # Repeated toggling of Cutaway + X-ray + Bathymetry -> check WebGL memory, stale clipping, Measure 3D & ROI invariance
-        # Run 1 warmup cycle so lazy-loaded layers (townXray) & shaders are initialized before measuring leak stability.
+        # Repeated toggling of Cutaway + X-ray + Bathymetry -> check WebGL memory, stale clipping, Measure 3D invariance
+        # Run 1 warmup cycle so shaders are initialized before measuring leak stability.
         page.click('#inspect-tools details.pier-profile button:has-text("Close section")')
         for cycle in range(5):
             page.click("#inspect-tools details.pier-profile summary")
@@ -1369,8 +1049,6 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
             const app = __PTOWN_APP__;
             const m = app.sceneCtx.renderer.info.memory;
             const progs = app.sceneCtx.renderer.info.programs?.length ?? 0;
-            app.townXray.setVisible(false);
-            const res = await app.roiExport.exportRoi('pier', 'glb', { includeTerrainRoads: false });
             app.measure.setActive(true);
             app.measure.addPoint(new app.sceneCtx.camera.position.constructor(100, 12, 700), 'NAVD88');
             app.measure.addPoint(new app.sceneCtx.camera.position.constructor(130, 12, 740), 'NAVD88');
@@ -1382,9 +1060,6 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
                 geoms: m.geometries,
                 textures: m.textures,
                 progs,
-                tris: res.triangleCount,
-                meshes: res.meshCount,
-                bytes: res.byteLength,
                 mText,
             };
         }""")
@@ -1392,8 +1067,7 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         assert after_toggles["geoms"] == mem_baseline["geoms"], (mem_baseline, after_toggles)
         assert after_toggles["textures"] == mem_baseline["textures"], (mem_baseline, after_toggles)
         assert after_toggles["progs"] == mem_baseline["progs"], (mem_baseline, after_toggles)
-        assert after_toggles["tris"] == roi_before["tris"] and after_toggles["meshes"] == roi_before["meshes"], (roi_before, after_toggles)
-        assert after_toggles["mText"] == roi_before["mText"], (roi_before, after_toggles)
+        assert after_toggles["mText"] == measure_before["mText"], (measure_before, after_toggles)
 
         # Lazy modernization creation on Proposed & Existing <-> Proposed at fixed camera/station/tide
         page.click("#inspect-tools details.pier-profile summary")
@@ -1420,14 +1094,14 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         if eq_btn.count() > 0 and eq_btn.is_enabled():
             eq_btn.click()
             assert page.evaluate("__PTOWN_APP__.inspector.selectedId()?.startsWith('infra:')")
-            expect(page.locator("#insp-body")).to_contain_text("Simulated")
+            expect(page.locator("#insp-body")).not_to_contain_text(re.compile("simulated|telemetry", re.I))
         page.evaluate("""() => {
             const pt = __PTOWN_APP__.sceneCtx.controls.target.clone();
             __PTOWN_APP__.inspector.open({ inspKey: 'pierSupport', customData: 'Pier pile', hitPoint: pt, instanceId: 0 }, __PTOWN_APP__.state);
         }""")
         expect(page.locator("#insp-body")).to_contain_text("No individual assessment or inspection date available for this component")
 
-        # Profile offset drag, aria attributes, interaction latency, ?view= restore + 2D schematic agreement
+        # Profile offset drag, aria attributes, interaction latency, ?view= restore 
         offset_slider = page.locator('#inspect-tools input[aria-label="Sample offset in feet"]')
         lat_ms = page.evaluate("""() => {
             const t0 = performance.now();
@@ -1440,16 +1114,14 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         out_3d = page.locator('#inspect-tools details.pier-profile output[aria-live="polite"]').inner_text()
         assert "Offset -15 ft" in out_3d, out_3d
 
-        page.click("#btn-views")
-        page.click("#share-view")
-        sec_url = page.locator("#explore-tools input[readonly]").input_value()
-
-        # Restore in 3D & 2D schematic and compare output readings
-        open_local_3d(page, sec_url)
-        page.click('#public-modes [data-workspace="inspect"]')
+        # An old link opens the same section with the same reading.
+        section = {"bent": 65, "longitudinal": False, "reverse": False, "offset": -15, "proposed": False}
+        section["bent"] = int(page.locator('#inspect-tools input[type="range"]').first.input_value())
+        tide = page.evaluate("__PTOWN_APP__.state.waterLevelNAVD88")
+        datum = page.evaluate("__PTOWN_APP__.state.datum")
+        open_local_3d(page, old_view_link(base_url, tide=tide, datum=datum, section=section))
+        show(page, "pier")
         expect(page.locator('#inspect-tools details.pier-profile output[aria-live="polite"]')).to_have_text(out_3d, timeout=10000)
-        page.goto(sec_url + "&map=2d", wait_until="domcontentloaded")
-        expect(page.locator("#map-section output")).to_have_text(out_3d, timeout=20000)
 
         assert not errors, errors
         metrics = {"cutawayFrames": cutaway_frames, "offsetLatencyMs": round(lat_ms, 2)}
@@ -1459,205 +1131,17 @@ def run_block_h(browser: Browser, base_url: str) -> dict[str, Any]:
         ctx.close()
 
 
-# ---------------------------------------------------------------------------
-# Block I (#45): 60s Harbor Replay (Summer & Winter)
-# ---------------------------------------------------------------------------
-def run_block_i(browser: Browser, base_url: str) -> dict[str, Any]:
-    print("\n=== Block I (#45): Summer & Winter 60s replay, Play/Pause/Seek/Time/Restart, camera/alert isolation, ?view= restore, buffer check ===")
-    ctx = browser.new_context(viewport={"width": 1366, "height": 768}, reduced_motion="reduce")
-    try:
-        page = ctx.new_page()
-        page.set_default_timeout(120000)
-        errors = install_offline_external_guard(page)
-
-        open_local_3d(page, base_url + "?mode=desktop")
-        # Set session tide, flood & simulated fault BEFORE starting replay
-        page.evaluate("""async () => {
-            const app = __PTOWN_APP__;
-            app.setDatum('NAVD88');
-            app.applyTideNAVD88(9.5);
-            await app.applyScenarios(['ryder_dune']);
-            app.infraAlerts.triggerScenario('ice_machine_fault');
-        }""")
-        page.click('#public-modes [data-workspace="simulate"]')
-        page.click('[data-tab-btn="marine"]')
-
-        day_sel = page.locator('#marine-tools select[aria-label="Harbor day"]')
-        play_btn = page.locator('#marine-tools [data-play]')
-        seek_slider = page.locator('#marine-tools input[aria-label="Seek harbor day"]')
-        time_input = page.locator('#marine-tools input[aria-label="Eastern local time"]')
-        reset_btn = page.locator('#marine-tools [data-reset]')
-        exit_btn = page.locator('#marine-tools [data-exit]')
-        out_el = page.locator('#marine-tools output')
-
-        # Select Summer (2024-07-15)
-        day_sel.select_option("2024-07-15")
-        expect(out_el).to_contain_text("EDT", timeout=15000)
-        assert page.locator('#marine-tools select[aria-label="Playback speed"]').input_value() == "1440"
-
-        # Play -> verify clock advances -> Pause
-        play_btn.click()
-        expect(play_btn).to_have_text("Pause")
-        t_start = out_el.inner_text()
-        page.wait_for_timeout(350)
-        t_mid = out_el.inner_text()
-        assert t_mid != t_start, f"Replay clock did not advance during Play: {t_start}"
-        play_btn.click()
-        expect(play_btn).to_have_text("Play")
-
-        # Seek slider & Time picker & Restart
-        page.evaluate("""() => {
-            const s = document.querySelector('#marine-tools input[aria-label="Seek harbor day"]');
-            s.value = '21600';
-            s.dispatchEvent(new Event('input', { bubbles: true }));
-        }""")
-        expect(out_el).to_contain_text("06:00:00 EDT")
-
-        # Missing wind direction in 2024-07-15 at 18:00:00 EDT (sec 64800)
-        page.evaluate("""() => {
-            const s = document.querySelector('#marine-tools input[aria-label="Seek harbor day"]');
-            s.value = '64800';
-            s.dispatchEvent(new Event('input', { bubbles: true }));
-        }""")
-        expect(out_el).to_contain_text("wind direction unavailable (illustrative)")
-
-        time_input.fill("12:00:00")
-        time_input.dispatch_event("change")
-        expect(out_el).to_contain_text("12:00:00 EDT")
-
-        # Free navigation during playback
-        play_btn.click()
-        cam_before_nav = page.evaluate("__PTOWN_APP__.sceneCtx.controls.tRadius")
-        canvas = page.locator("#canvas-wrap canvas")
-        box = canvas.bounding_box()
-        assert box is not None
-        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-        page.mouse.wheel(0, -180)
-        page.wait_for_timeout(150)
-        cam_after_nav = page.evaluate("__PTOWN_APP__.sceneCtx.controls.tRadius")
-        assert cam_after_nav < cam_before_nav, (cam_before_nav, cam_after_nav)
-        play_btn.click()
-
-        # Switch season at same local time preserving camera
-        # Missing wind direction in 2024-07-15 at 18:00:00 EDT (sec 64800)
-        page.evaluate("""() => {
-            const s = document.querySelector('#marine-tools input[aria-label="Seek harbor day"]');
-            s.value = '64800';
-            s.dispatchEvent(new Event('input', { bubbles: true }));
-        }""")
-        expect(out_el).to_contain_text("wind direction unavailable (illustrative)")
-
-        time_input.fill("12:00:00")
-        time_input.dispatch_event("change")
-        cam_pre_season = page.evaluate("""() => {
-            const c = __PTOWN_APP__.sceneCtx.controls;
-            return [c.tTarget.x, c.tTarget.y, c.tTarget.z, c.tRadius, c.tTheta, c.tPhi];
-        }""")
-        day_sel.select_option("2024-12-21")
-        expect(out_el).to_contain_text("12:00:00 EST", timeout=15000)
-        cam_post_season = page.evaluate("""() => {
-            const c = __PTOWN_APP__.sceneCtx.controls;
-            return [c.tTarget.x, c.tTarget.y, c.tTarget.z, c.tRadius, c.tTheta, c.tPhi];
-        }""")
-        assert cam_pre_season == cam_post_season, (cam_pre_season, cam_post_season)
-
-        # Verify session tide, flood scorecard & alerts remain untouched during replay
-        session_intact = page.evaluate("""() => {
-            const app = __PTOWN_APP__;
-            const sc = app.floodEngine.getLastScorecard();
-            return {
-                tide: app.state.waterLevelNAVD88,
-                counts: [sc.baselineFloodedBuildings, sc.floodedBuildings],
-                alarms: app.infraAlerts.getSummary().alarmCount,
-            };
-        }""")
-        assert session_intact == {"tide": 9.5, "counts": [352, 255], "alarms": 1}, session_intact
-
-        # Zero growing buffers across repeated 24h seeks / loops (after network/tile uploads settle)
-        page.wait_for_load_state("networkidle", timeout=15000)
-        for k in range(24):
-            sec = (k * 3600) % 86400
-            page.evaluate(
-                """(sec) => {
-                    const s = document.querySelector('#marine-tools input[aria-label="Seek harbor day"]');
-                    s.value = String(sec);
-                    s.dispatchEvent(new Event('input', { bubbles: true }));
-                }""",
-                sec,
-            )
-        page.wait_for_timeout(150)
-        mem_before = page.evaluate("""() => {
-            const m = __PTOWN_APP__.sceneCtx.renderer.info.memory;
-            return { geoms: m.geometries, textures: m.textures };
-        }""")
-        for k in range(24):
-            sec = (k * 3600) % 86400
-            page.evaluate(
-                """(sec) => {
-                    const s = document.querySelector('#marine-tools input[aria-label="Seek harbor day"]');
-                    s.value = String(sec);
-                    s.dispatchEvent(new Event('input', { bubbles: true }));
-                }""",
-                sec,
-            )
-        page.wait_for_timeout(150)
-        mem_after = page.evaluate("""() => {
-            const m = __PTOWN_APP__.sceneCtx.renderer.info.memory;
-            return { geoms: m.geometries, textures: m.textures };
-        }""")
-        assert mem_after == mem_before, (mem_before, mem_after)
-
-        # Restart & ?view= share/restore
-        reset_btn.click()
-        expect(out_el).to_contain_text("00:00:00 EST")
-        page.evaluate("""() => {
-            const s = document.querySelector('#marine-tools input[aria-label="Seek harbor day"]');
-            s.value = '43200';
-            s.dispatchEvent(new Event('input', { bubbles: true }));
-        }""")
-        page.click("#btn-views")
-        page.click("#share-view")
-        replay_url = page.locator("#explore-tools input[readonly]").input_value()
-        open_local_3d(page, replay_url)
-        page.click('#public-modes [data-workspace="simulate"]')
-        page.click('[data-tab-btn="marine"]')
-        expect(page.locator("#marine-tools output")).to_contain_text("12:00:00 EST", timeout=15000)
-
-        # Return to session restores water & exits replay
-        page.click('#marine-tools [data-exit]')
-        expect(page.locator("#marine-tools div")).to_be_hidden()
-        assert abs(page.evaluate("__PTOWN_APP__.water.material.uniforms.uWaterLevel.value") - 9.5) < 1e-4
-
-        # Verify missing hourly weather record (!wx) explicitly surfaces "weather record unavailable"
-        def drop_first_wx(route):
-            resp = route.fetch()
-            data = resp.json()
-            data["weather"] = data["weather"][1:]
-            route.fulfill(response=resp, json=data)
-
-        page.route("**/data/replay/2024-07-15.json", drop_first_wx)
-        day_sel.select_option("2024-07-15")
-        expect(out_el).to_contain_text("weather record unavailable", timeout=15000)
-        page.click('#marine-tools [data-exit]')
-
-        assert not errors, errors
-        print("  [Block I] PASS")
-        return {"memBefore": mem_before, "memAfter": mem_after, "sessionIntact": session_intact}
-    finally:
-        ctx.close()
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL, help="Preview URL ending in /")
     parser.add_argument("--executable", default=os.environ.get("CHROME_BIN"), help="Chromium executable path")
-    parser.add_argument("--blocks", default="A,B,C,D,E,F,G,H,I", help="Comma-separated block letters to run")
+    parser.add_argument("--blocks", default="A,B,C,D,E,F,H", help="Comma-separated block letters to run")
     parser.add_argument("--out", type=Path, help="Optional path to write JSON metrics summary")
     args = parser.parse_args()
 
     base_url = args.url.rstrip("/") + "/"
     selected = {b.strip().upper() for b in args.blocks.split(",") if b.strip()}
-    subpath_url, manifest_override, proxy = start_subpath_proxy(base_url)
+    subpath_url, proxy = start_subpath_proxy(base_url)
 
     report: dict[str, Any] = {"baseUrl": base_url, "subpathUrl": subpath_url, "blocks": {}}
     try:
@@ -1679,12 +1163,8 @@ def main() -> int:
                     report["blocks"]["E"] = run_block_e(browser, subpath_url)
                 if "F" in selected:
                     report["blocks"]["F"] = run_block_f(browser, base_url)
-                if "G" in selected:
-                    report["blocks"]["G"] = run_block_g(browser, subpath_url, manifest_override)
                 if "H" in selected:
                     report["blocks"]["H"] = run_block_h(browser, base_url)
-                if "I" in selected:
-                    report["blocks"]["I"] = run_block_i(browser, base_url)
             finally:
                 browser.close()
     finally:

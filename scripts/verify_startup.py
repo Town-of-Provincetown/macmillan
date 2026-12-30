@@ -1,16 +1,10 @@
-"""Check on-demand town data, failed analysis recovery and direct asset entry."""
+"""Check early orbit, failed analysis recovery and direct asset entry."""
 import argparse
 import asyncio
 import re
 from urllib.parse import urlsplit
 
 from playwright.async_api import async_playwright, expect
-
-
-OPTIONAL = re.compile(
-    r"/data/(buildings/|roads/|canopy/|flood/|marine/|pier/infra_)"
-    r"|/assets/(routing|roiExport|search|floodEngine|marineOps|pierInfra)-"
-)
 
 
 def assert_priority(requests, suffix):
@@ -40,17 +34,12 @@ async def verify(page, base_url):
 
     await page.route("**/data/flood/manifest.json", intercept)
     await page.goto(base_url + "?mode=desktop")
-    await expect(page.locator("#load-town")).to_be_visible(timeout=30000)
-    await page.wait_for_load_state("networkidle", timeout=10000)
-    early = [path for path in requests if OPTIONAL.search(path)]
-    assert not early, f"Optional data requested before interaction: {early}"
-    assert await page.evaluate("!window.__PTOWN_APP__ && !window.__PIER_BENCH__")
+    await asyncio.wait_for(flood_requested.wait(), timeout=60)
 
-    # Keep the request pending until an actual drag rotates the early scene.
+    # The pier can be rotated while a flood request is still pending.
     await page.mouse.move(683, 384)
     await page.mouse.down()
     try:
-        await asyncio.wait_for(flood_requested.wait(), timeout=90)
         await expect(page.locator("#startup [role=status]")).to_contain_text("Flood")
         await expect(page.locator("#sc-bldgs")).to_be_hidden()
         before = await page.evaluate("document.querySelector('#compass-svg').style.transform")
@@ -67,10 +56,10 @@ async def verify(page, base_url):
     await expect(retry).to_be_visible(timeout=15000)
     await expect(page.locator("#sc-bldgs")).to_be_hidden()
     assert not await page.evaluate("!!window.__PTOWN_APP__")
-    await page.get_by_role("button", name="Simulate", exact=True).click()
+    await page.get_by_role("button", name="Scenarios", exact=True).click()
     pending = page.locator("#pending-tide")
     await expect(pending).to_be_visible()
-    for camera, tide in [("marina", "10"), ("thead", "15")]:
+    for camera, tide in [("marina", "10"), ("waterfront", "15")]:
         await page.locator("#btn-views").click(timeout=5000)
         await page.locator(f'[data-cam="{camera}"]').click(timeout=5000)
         await pending.fill(tide)
@@ -79,25 +68,15 @@ async def verify(page, base_url):
     await page.wait_for_function("!!window.__PTOWN_APP__")
     await expect(page.locator("#startup")).to_have_count(0)
     assert attempts == 2, attempts
-    await expect(page.locator("body")).to_have_attribute("data-workspace", "simulate")
+    await expect(page.locator("body")).to_have_attribute("data-workspace", "scenarios")
     state = await page.evaluate("""() => {
         const app = __PTOWN_APP__;
         return [app.sceneCtx.controls.tRadius, app.state.waterLevelNAVD88,
                 app.floodEngine.getLastScorecard().floodedBuildings];
     }""")
-    assert state[0] == 360 and abs(state[1] - 10.05) < 1e-6, state  # T-Head, 15 ft MLW
+    assert state[0] == 4800 and abs(state[1] - 10.05) < 1e-6, state  # Harbor, 15 ft MLW
     assert state[2] > 0, state
     assert await page.evaluate("__PTOWN_APP__.search.selectById('road:ryder')")
-    shared_url = await page.evaluate("""async () => {
-        const app = __PTOWN_APP__;
-        app.setDatum('NAVD88');
-        app.applyTideNAVD88(9.5);
-        await app.applyScenarios(['ryder_dune']);
-        document.getElementById('share-view').click();
-        return document.querySelector('#explore-tools input[readonly]').value;
-    }""")
-    assert "?view=1." in shared_url
-
     # The QR destination must start analysis and select its inspector without input.
     requests.clear()
     await page.goto(base_url + "?asset=elec-panel-thead")
@@ -108,7 +87,7 @@ async def verify(page, base_url):
     assert_priority(requests, "/pier/infra_lines.geojson")
 
     requests.clear()
-    await page.goto(shared_url)
+    await page.goto(base_url + "?scenarios=level950-ryder")
     await page.wait_for_function("!!window.__PTOWN_APP__")
     assert_priority(requests, "/flood/manifest.json")
     for grid in ("core", "town"):
@@ -128,7 +107,7 @@ async def verify(page, base_url):
     await page.wait_for_function("!!window.__PTOWN_APP__")
     assert await page.evaluate("__PTOWN_APP__.inspector.selectedId()") == "infra:elec-panel-thead"
     assert not errors, errors
-    print("Idle deferral, early orbit, flood recovery, queued controls and prioritized asset and scenario links passed.")
+    print("Early orbit, flood recovery, queued controls and prioritized asset and scenario links passed.")
 
 
 async def main():

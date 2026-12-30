@@ -9,16 +9,12 @@ export const CATALOG_CANONICAL_EDITION = "2026-12-14.1" as const;
 export const CATALOG_COMMIT = "65961c843694383d19be2aac4217e8196acc9cbb" as const;
 
 export type MacMillanConsumerId =
-  | "world"
   | "terrain"
   | "built"
   | "flood"
   | "marine"
   | "weather"
-  | "replay"
-  | "pier"
-  | "relay"
-  | "pack";
+  | "pier";
 
 export type CatalogAccessClass = "public" | "restricted" | "reference-only" | "mixed";
 
@@ -65,12 +61,6 @@ export interface CatalogPinManifest {
 const ED = CATALOG_CANONICAL_EDITION;
 
 export const CATALOG_CONSUMERS: Record<MacMillanConsumerId, CatalogConsumerDescriptor> = {
-  world: {
-    consumer: "world",
-    v2Issue: "#46",
-    accessClass: "public",
-    reads: ["imagery.satellite", "imagery.aerial"],
-  },
   terrain: {
     consumer: "terrain",
     v2Issue: "#48",
@@ -89,7 +79,6 @@ export const CATALOG_CONSUMERS: Record<MacMillanConsumerId, CatalogConsumerDescr
       "property.buildings",
       "property.landmarks",
       "infrastructure.roads",
-      "environment.canopy",
     ],
   },
   flood: {
@@ -132,52 +121,11 @@ export const CATALOG_CONSUMERS: Record<MacMillanConsumerId, CatalogConsumerDescr
     accessClass: "public",
     reads: ["water.observed", "water.forecast", "water.astronomical", "water.station-pvhm3"],
   },
-  replay: {
-    consumer: "replay",
-    v2Issue: "#58",
-    accessClass: "public",
-    reads: ["water.astronomical", "wind.observed"],
-  },
   pier: {
     consumer: "pier",
     v2Issue: "#62",
     accessClass: "public",
     reads: ["harbor.reconstruction", "harbor.float-layout"],
-  },
-  relay: {
-    consumer: "relay",
-    v2Issue: "#64",
-    accessClass: "restricted",
-    reads: ["infrastructure.asset-registry"],
-  },
-  pack: {
-    consumer: "pack",
-    v2Issue: "#66",
-    accessClass: "mixed",
-    reads: [
-      "imagery.satellite",
-      "imagery.aerial",
-      "terrain.elevation",
-      "terrain.topobathy",
-      "coast.structures",
-      "property.buildings",
-      "property.landmarks",
-      "infrastructure.roads",
-      "environment.canopy",
-      "flood.reach",
-      "flood.scenarios",
-      "flood.exposure",
-      "flood.reference",
-      "marine.harbor-depth",
-      "marine.navigation",
-      "coast.eelgrass-state",
-      "weather.current",
-      "coast.shoreline",
-      "harbor.replay",
-      "infrastructure.pier",
-      "infrastructure.asset-registry",
-      "operations.asset-status",
-    ],
   },
 };
 
@@ -205,18 +153,6 @@ export const CATALOG_RECORDS: Record<string, CatalogRecordDescriptor> = {
     provider: "Center for Coastal Studies",
     metadataOnly: true,
   },
-  "coast.shoreline": {
-    id: "coast.shoreline",
-    edition: ED,
-    title: "Long Point & Harbor High Water Shoreline",
-    status: "approved",
-    synthetic: false,
-    access: "public",
-    attribution: "MassGIS / NOAA",
-    provider: "MassGIS",
-    metadataOnly: false,
-    localPath: "data/replay/shore.json",
-  },
   "coast.structures": {
     id: "coast.structures",
     edition: ED,
@@ -228,18 +164,6 @@ export const CATALOG_RECORDS: Record<string, CatalogRecordDescriptor> = {
     provider: "Town of Provincetown",
     metadataOnly: false,
     localPath: "data/terrain/coastal_structures.json",
-  },
-  "environment.canopy": {
-    id: "environment.canopy",
-    edition: ED,
-    title: "Town Tree Canopy Crowns",
-    status: "approved",
-    synthetic: false,
-    access: "public",
-    attribution: "MassGIS / Town of Provincetown",
-    provider: "MassGIS",
-    metadataOnly: false,
-    localPath: "data/canopy/manifest.json",
   },
   "flood.exposure": {
     id: "flood.exposure",
@@ -313,18 +237,6 @@ export const CATALOG_RECORDS: Record<string, CatalogRecordDescriptor> = {
     metadataOnly: false,
     localPath: "data/pier/macmillan_pier.json",
   },
-  "harbor.replay": {
-    id: "harbor.replay",
-    edition: ED,
-    title: "Provincetown Harbor AIS Replay Days",
-    status: "approved",
-    synthetic: false,
-    access: "public",
-    attribution: "NOAA / MarineCadastre AIS",
-    provider: "NOAA",
-    metadataOnly: false,
-    localPath: "data/replay/manifest.json",
-  },
   "imagery.aerial": {
     id: "imagery.aerial",
     edition: ED,
@@ -336,20 +248,7 @@ export const CATALOG_RECORDS: Record<string, CatalogRecordDescriptor> = {
     provider: "MassGIS",
     metadataOnly: false,
     serviceUrl: "https://tiles.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/orthos2023/MapServer",
-    localPath: "data/earth/",
-  },
-  "imagery.satellite": {
-    id: "imagery.satellite",
-    edition: ED,
-    title: "NASA Blue Marble & EOxCloudless Global Satellite Imagery",
-    status: "approved",
-    synthetic: false,
-    access: "public",
-    attribution: "NASA Blue Marble · EOxCloudless by EOX IT Services GmbH",
-    provider: "NASA GIBS / EOX",
-    metadataOnly: false,
-    serviceUrl: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8",
-    localPath: "data/earth/",
+    localPath: "data/terrain/",
   },
   "infrastructure.asset-registry": {
     id: "infrastructure.asset-registry",

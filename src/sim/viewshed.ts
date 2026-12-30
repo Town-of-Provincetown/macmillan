@@ -116,7 +116,6 @@ export function createViewshedAndMassing(params: {
 
   const viewshedGroup = new THREE.Group();
   viewshedGroup.name = "viewshed-sightlines";
-  viewshedGroup.userData.noExport = true;
   sceneCtx.scene.add(viewshedGroup);
 
   const massingGroup = new THREE.Group();
@@ -248,7 +247,6 @@ export function createViewshedAndMassing(params: {
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
       edgesMat
     );
-    edges.userData.noExport = true;
 
     root.add(mesh, parapet, edges);
     massingGroup.add(root);
@@ -760,8 +758,8 @@ export function createViewshedAndMassing(params: {
       if (mode === null) {
         pickBannerEl.classList.remove("open");
       } else {
-        const isBoard = document.body.classList.contains("board-mode");
-        const verb = isBoard ? "Tap" : "Click";
+        const touch = document.body.classList.contains("touch");
+        const verb = touch ? "Tap" : "Click";
         pickBannerTextEl.textContent =
           mode === "viewshed"
             ? `Viewshed Vantage: ${verb} anywhere in 3D scene…`

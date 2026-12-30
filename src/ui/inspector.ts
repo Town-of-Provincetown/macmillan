@@ -1,3 +1,5 @@
+import { drawingLink } from "../focus/drawings";
+import { place } from "./place";
 import type * as THREE from "three";
 import {
   M_TO_FT,
@@ -136,7 +138,7 @@ export function createInspector(
     const twin = window.twinAddress;
     if (!twin || new URLSearchParams(location.search).has("focus")) return;
     const id = assetOf(lastPayload);
-    twin.set(id ? `asset/${id}` : "home");
+    twin.set(id ? `asset/${id}` : place());
   }
 
   function closeAsset(): void {
@@ -366,6 +368,7 @@ export function createInspector(
         <div class="insp-row"><div class="insp-lbl">Elevations</div><div>${info.elev}</div></div>
         <div class="insp-row"><div class="insp-lbl">Structural System</div><div>${info.structure}</div></div>
         <div class="insp-row"><div class="insp-lbl">Authoritative Source</div><div>${info.source}</div></div>
+        ${drawingLink(payload.inspKey)}
       `;
     }
 

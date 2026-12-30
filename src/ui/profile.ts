@@ -205,7 +205,6 @@ export function initProfile(
   close.onclick = () => { root.open = false; };
   return {
     root, proposal,
-    snapshot: () => root.open ? { ...state } : null,
     restore(value: unknown) {
       if (!value || typeof value !== "object") { root.open = false; return; }
       const v = value as SectionState;

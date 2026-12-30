@@ -80,7 +80,6 @@ export function installPierDetail(
       batch.castShadow = source.castShadow;
       batch.receiveShadow = source.receiveShadow;
       batch.layers.set(2);
-      batch.userData.noExport = true;
       indices.forEach((i, slot) => {
         source.getMatrixAt(i, matrix);
         batch.setMatrixAt(slot, matrix);
@@ -117,7 +116,6 @@ export function installPierDetail(
       batch.receiveShadow = first.receiveShadow;
       batch.renderOrder = first.renderOrder;
       batch.layers.set(2);
-      batch.userData.noExport = true;
       parent.add(batch);
       batches.push({originals, batch});
       for (const m of originals) standalone.delete(m);
@@ -133,7 +131,7 @@ export function installPierDetail(
     const distance = ctx.camera.position.distanceTo(center);
     lastDistanceFt = distance;
     const xrayOrSection = Boolean(
-      ctx.renderer.clippingPlanes.length || ctx.layers.isVisible("townXray")
+      ctx.renderer.clippingPlanes.length || ctx.scene?.userData.xray
     );
     // Keep supports in section and X-ray modes even at town scale.
     far = !xrayOrSection && distance > (far ? 3000 : 3800);

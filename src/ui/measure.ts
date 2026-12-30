@@ -21,7 +21,6 @@ export function createMeasureTool(
   let lastDatum: Datum = "MLW";
   const measureGroup = new THREE.Group();
   measureGroup.name = "measure-tool-markers";
-  measureGroup.userData.noExport = true;
   scene.add(measureGroup);
 
   const btnMeasure = document.getElementById("btn-measure");
@@ -31,7 +30,7 @@ export function createMeasureTool(
   const exitBtn = document.getElementById("measure-exit");
 
   function idlePromptText(): string {
-    return document.body.classList.contains("board-mode")
+    return document.body.classList.contains("touch")
       ? "Tap first point in 3D scene…"
       : "Click first point in 3D scene…";
   }
@@ -42,7 +41,7 @@ export function createMeasureTool(
       textEl.textContent = idlePromptText();
     } else if (measurePts.length === 1) {
       const p1Elev = convertElevation(measurePts[0].y, lastDatum);
-      const verb = document.body.classList.contains("board-mode")
+      const verb = document.body.classList.contains("touch")
         ? "Tap"
         : "Click";
       textEl.textContent = `P1 (${p1Elev >= 0 ? "+" : ""}${p1Elev.toFixed(1)}' ${lastDatum}) — ${verb} second point…`;
@@ -85,7 +84,6 @@ export function createMeasureTool(
       new THREE.SphereGeometry(2.2, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xf59e0b })
     );
-    dot.userData.noExport = true;
     dot.position.copy(worldPt);
     measureGroup.add(dot);
 
@@ -98,7 +96,6 @@ export function createMeasureTool(
         lineGeo,
         new THREE.LineBasicMaterial({ color: 0xfacc15 })
       );
-      line.userData.noExport = true;
       measureGroup.add(line);
       const d3 = a.distanceTo(b);
       const dh = Math.hypot(b.x - a.x, b.z - a.z);

@@ -2,7 +2,8 @@
 """
 Phase 3B (#5) Verification Suite:
 Validates harbor_bathy.bin, MassDEP eelgrass.json, navigation.json (USCG Aids to Navigation,
-mooring fields & depths, fairway spline depths), zero NaNs, and public/data/marine/ size <= 500 KB.
+mooring fields & depths, fairway spline depths), zero NaNs, and public/data/marine/ size <= 500 KB,
+without the SWAN results, which load only on request (<= 900 KB).
 """
 
 from __future__ import annotations
@@ -162,7 +163,10 @@ def main() -> int:
     print(f"  eelgrass.json: {len(beds)} polygons, {eel['totalAcres']:.2f} acres in harbor [PASS]")
 
     print("\n=== 4. Directory Size Check (<= 500 KB) ===")
-    files = [p for p in MARINE_DIR.rglob("*") if p.is_file()]
+    swan_kb = sum(p.stat().st_size for p in MARINE_DIR.glob("swan.*")) / 1024.0
+    print(f"  SWAN results, loaded on request = {swan_kb:.1f} KB (limit <= 900.0 KB)")
+    assert swan_kb <= 900.0, f"SWAN results {swan_kb:.1f} KB exceed 900 KB!"
+    files = [p for p in MARINE_DIR.rglob("*") if p.is_file() and not p.name.startswith("swan.")]
     total_bytes = sum(p.stat().st_size for p in files)
     total_kb = total_bytes / 1024.0
     for p in sorted(files):

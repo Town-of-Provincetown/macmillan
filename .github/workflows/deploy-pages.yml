@@ -29,7 +29,6 @@ jobs:
       - run: |
           npm ci --no-audit --no-fund
           npm run typecheck
-          node --check relay/server.mjs
           npm run build
           test -s dist/index.html
           mkdir -p bundles

@@ -1,6 +1,5 @@
-"""Exercise the integrated public demo in a clean browser with no relay."""
+"""Exercise the integrated public demo in a clean browser on a slow connection."""
 import argparse
-import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -33,18 +32,8 @@ with sync_playwright() as p:
       observer.observe(document.body, {subtree:true,childList:true});
     })""")
     page.on("console",lambda msg: print(msg.text,flush=True) if msg.text.startswith("Startup") else None)
-    page.goto(args.url + "?mode=desktop", wait_until="commit")
-    page.click("#load-town")
+    page.goto(args.url + "?perf=balanced", wait_until="commit")
     page.wait_for_function("!!window.__PTOWN_APP__")
-    assert page.evaluate("typeof window.__PIER_BENCH__ === 'undefined'"), "Benchmark must be opt-in"
-    page.goto(args.url+"?benchmark=1&mode=desktop",wait_until="commit")
-    page.wait_for_function("() => window.__PIER_BENCH__?.probe() || document.querySelector('.meeting-error')")
-    page.wait_for_function("window.__PTOWN_APP__ || document.querySelector('.meeting-error')", polling=300)
-    assert page.evaluate("!!window.__PTOWN_APP__"), "3D unavailable"
-    metrics = page.evaluate("__PIER_BENCH__.report()")
-    print("Startup",metrics["marks"],metrics["gpu"],flush=True)
-    (args.output/"startup.json").write_text(json.dumps(metrics,indent=2))
-    assert not any("/data/replay/" in row[0] for row in metrics["requests"])
     page.screenshot(path=args.output/"pier.jpg",quality=75)
     result = page.evaluate("""async () => {
       const app = __PTOWN_APP__;
@@ -56,7 +45,7 @@ with sync_playwright() as p:
         if (!app.sceneCtx.layers.getLayer(key)?.children.length) throw Error("Missing infrastructure "+key);
       }
       if (!app.search.selectById('road:ryder')) throw Error("Ryder missing");
-      document.querySelector('[data-workspace=simulate]').click();
+      document.querySelector('[data-workspace=scenarios]').click();
       app.setDatum("NAVD88");
       const scores = [];
       for (const tide of [9.5,13.5,14,9.5]) {
@@ -66,25 +55,11 @@ with sync_playwright() as p:
         scores.push([sc.baselineFloodedBuildings,sc.floodedBuildings,
                      sc.baselineExposedValUsd,sc.exposedValUsd]);
       }
-      const alerts = app.infraAlerts;
-      if (alerts.getFeedStatus().isLive) throw Error("Expected local simulation");
-      alerts.triggerScenario('ice_machine_fault');
-      if (!alerts.getSummary().alarmCount) throw Error("Simulated alarm missing");
-      alerts.triggerScenario('reset_all');
       return scores;
     }""")
     print("Ryder",result,flush=True)
     assert result[0] == [352,255,878131780,618294780]
     assert [s[:2] for s in result[1:]] == [[1051,859],[1080,1080],[352,255]]
     page.screenshot(path=args.output/"ryder.jpg",quality=75)
-    link = page.evaluate("""() => {
-      document.getElementById('share-view').click();
-      return document.querySelector('#explore-tools input[readonly]').value;
-    }""")
-    assert "?view=1." in link
-    page.goto(link+"&map=2d")
-    page.wait_for_function("document.querySelector('#map-results')?.textContent.includes('255')")
-    print("2D", page.locator("#map-results").text_content(),flush=True)
-    page.screenshot(path=args.output/"map.jpg",quality=75)
     assert not errors, errors
     browser.close()

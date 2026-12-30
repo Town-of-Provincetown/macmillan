@@ -24,8 +24,7 @@ const body = new NodeStub();
 const listeners = new Map();
 Object.assign(globalThis, {
   KeyboardEvent: class extends Event {},
-  location: {search: "?mode=desktop&benchmark=1"},
-  localStorage: {getItem: () => null},
+  location: {search: "?mode=desktop"},
   document: {
     body,
     createElement: () => new NodeStub(),
@@ -45,20 +44,10 @@ const click = (dataset, workspace = false) => {
 };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-const idle = startup();
-let requested = false;
-const waiting = idle.wait(scene).then(() => requested = true);
-await tick();
-assert.equal(requested, false, "layout and instrumentation alone cannot request analysis");
-assert.equal(body.children[0].children[1].id, "load-town");
-idle.request();
-await waiting;
-idle.finish();
-
 const progress = startup();
 click({cam:"marina"});
 click({cam:"thead"});
-await progress.wait(scene);
+progress.useScene(scene);
 assert.deepEqual(seen, ["thead"]);
 const camera = click({cam:"waterfront"});
 const workspace = click({workspace:"simulate"}, true);
@@ -73,7 +62,7 @@ assert.equal(listeners.size, 0);
 
 location.search = "?asset=example";
 const linked = startup();
-await linked.wait(scene);
+linked.useScene(scene);
 click({cam:"overview"});
 listeners.get("wheel")({target:scene.renderer.domElement});
 assert.equal(linked.finish().camera, undefined, "manual controls override a queued view");
@@ -81,8 +70,6 @@ assert.equal(linked.finish().camera, undefined, "manual controls override a queu
 const loading = startup();
 const [tray] = body.children;
 const [status] = tray.children;
-loading.setSuppressed(true);
-assert.equal(tray.hidden, true);
 let attempts = 0;
 const flood = loading.load("Flood", async () => {
   if (++attempts === 1) throw new Error("intentional test outage");
@@ -91,16 +78,14 @@ const flood = loading.load("Flood", async () => {
 const roads = Promise.withResolvers();
 const other = loading.load("Roads", () => roads.promise);
 await tick();
-assert.equal(tray.hidden, false, "a blocked handoff must still offer retry");
 assert.match(status.textContent, /Loading Roads.*Unavailable: Flood/);
 const retry = tray.children.find(node => node.dataset.layerName === "Flood");
 retry.onclick();
 assert.equal(await flood, 42);
 assert.equal(attempts, 2);
 assert.match(status.textContent, /^Loading Roads…$/);
-assert.equal(tray.hidden, true);
 roads.resolve("loaded");
 assert.equal(await other, "loaded");
 loading.finish();
 assert.equal(body.children.length, 0);
-console.log("Startup demand, latest camera and tide, manual override and per-layer retry passed.");
+console.log("Latest camera and tide, manual override and per-layer retry passed.");

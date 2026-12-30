@@ -1,12 +1,13 @@
-import type { Datum, FloodMode, ScenarioId, VisualizationMode, WeatherKind } from "./types";
+// Opens the view links that people copied before scenarios had WoodBlock addresses.
+import type { Datum, FloodMode, ScenarioId, VisualizationMode } from "./types";
 
-// Reserve retired layer bits as null to keep v1 links aligned. Only built-in, public layers can be shared.
+// Reserve retired layer bits as null to keep v1 links aligned.
 export const layers = [
   "pierDeck", "substructure", "fingers", "marina", "westFloats", "watersheet",
   "buildings", "ferry", "utilities", "pierInfra", null, "ccsBathy",
   "ccsVectors", "shore", "coastalStructures", "townBuildings", "landmarks",
-  "roads", "canopy", "modernization", "femaZones", "adaptationBarriers",
-  "emergencyRoutes", "townXray", "moorings", "eelgrass", "navAids", null, "labels",
+  "roads", null, "modernization", "femaZones", "adaptationBarriers",
+  null, null, "moorings", "eelgrass", "navAids", null, "labels",
 ];
 
 export interface PublicView {
@@ -20,11 +21,11 @@ export interface PublicView {
   mode?: VisualizationMode;
   flood?: FloodMode;
   visibility?: string;
-  sky?: [string, number, WeatherKind, number, number];
+  /** Date, hour, sky, wind in knots, direction. Only the wind still applies. */
+  sky?: [string, number, string, number, number];
   captured?: string;
   comparison?: unknown;
   section?: unknown;
-  replay?: unknown;
 }
 
 const finite = (v: unknown, min: number, max: number) =>
@@ -35,7 +36,7 @@ function validate(v: PublicView): PublicView | null {
       !v.target.every(n => finite(n,-100000,100000)) || !finite(v.tide,-15,35) ||
       !Array.isArray(v.scenarios) || new Set(v.scenarios).size !== v.scenarios.length ||
       !v.scenarios.every(id => ["ryder_dune","west_end_barriers","long_point_dike","east_end_corridor"].includes(id))) return null;
-  const {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,captured,comparison,section,replay} = v;
+  const {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,captured,comparison,section} = v;
   if (feature !== undefined && (typeof feature !== "string" || !/^[\w.:-]{1,100}$/.test(feature))) return null;
   if (rain !== undefined && !finite(rain,0,6)) return null;
   if (orbit !== undefined && (!Array.isArray(orbit) || orbit.length !== 3 ||
@@ -51,7 +52,7 @@ function validate(v: PublicView): PublicView | null {
       !finite(sky[3],0,200) || !finite(sky[4],0,360))) return null;
   if (captured !== undefined && (typeof captured !== "string" || new Date(captured).toISOString() !== captured)) return null;
   // Extension owners validate their own payload before applying it.
-  return {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,captured,comparison,section,replay};
+  return {target,tide,scenarios,feature,rain,orbit,datum,mode,flood,visibility,sky,captured,comparison,section};
 }
 
 export function readView(url = new URL(location.href)): PublicView | null {
@@ -62,14 +63,4 @@ export function readView(url = new URL(location.href)): PublicView | null {
     const raw = atob(values[0].slice(2).replaceAll("-","+").replaceAll("_","/"));
     return validate(JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, c => c.charCodeAt(0)))));
   } catch { return null; }
-}
-
-export function viewUrl(view: PublicView, base = new URL(location.href)): URL {
-  const url = new URL(base.pathname,base.origin);
-  const clean = validate(view);
-  if (!clean) throw new Error("This view is outside the supported range.");
-  const bytes = new TextEncoder().encode(JSON.stringify(clean));
-  if (bytes.length > 3000) throw new Error("View is too large to share.");
-  url.searchParams.set("view","1."+btoa(String.fromCharCode(...bytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,""));
-  return url;
 }

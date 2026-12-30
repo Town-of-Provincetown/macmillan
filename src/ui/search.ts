@@ -121,11 +121,9 @@ export async function createSearchBar(params: {
 
   const inputEl = document.getElementById("town-search-input") as HTMLInputElement | null;
   const clearEl = document.getElementById("town-search-clear") as HTMLButtonElement | null;
-  const quickJumpBtn = document.getElementById("btn-quick-jump") as HTMLButtonElement | null;
   const resultsEl = document.getElementById("town-search-results") as HTMLDivElement | null;
   const wrapEl = document.getElementById("town-search-wrap") as HTMLDivElement | null;
 
-  // Subtle temporary highlight marker group (noExport)
   const highlightGroup = new THREE.Group();
   highlightGroup.name = "search-highlight-marker";
   highlightGroup.visible = false;
@@ -140,7 +138,6 @@ export async function createSearchBar(params: {
   });
   const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.82, 1.0, 36), ringMat);
   ringMesh.rotation.x = -Math.PI * 0.5;
-  ringMesh.userData.noExport = true;
 
   const beaconMat = new THREE.MeshBasicMaterial({
     color: 0xfacc15,
@@ -149,7 +146,6 @@ export async function createSearchBar(params: {
     depthWrite: false,
   });
   const beaconMesh = new THREE.Mesh(new THREE.OctahedronGeometry(4.5, 0), beaconMat);
-  beaconMesh.userData.noExport = true;
 
   highlightGroup.add(ringMesh, beaconMesh);
 
@@ -160,7 +156,6 @@ export async function createSearchBar(params: {
 
   let currentMatches: SearchIndexEntry[] = [];
   let activeIndex = -1;
-  let showingQuickJump = false;
 
   let selected: string | undefined;
   function clearHighlight(): void {
@@ -190,16 +185,12 @@ export async function createSearchBar(params: {
     }
     currentMatches = [];
     activeIndex = -1;
-    showingQuickJump = false;
-    quickJumpBtn?.classList.remove("active");
-    quickJumpBtn?.setAttribute("aria-expanded", "false");
   }
 
   function renderQuickJumpChips(): void {
     if (!resultsEl) return;
     currentMatches = [];
     activeIndex = -1;
-    showingQuickJump = true;
     resultsEl.innerHTML = `
       <div class="search-chips-section">
         <div class="search-chips-title">Quick Jump — No Keyboard Needed</div>
@@ -215,8 +206,6 @@ export async function createSearchBar(params: {
       </div>
     `;
     resultsEl.classList.add("open");
-    quickJumpBtn?.classList.add("active");
-    quickJumpBtn?.setAttribute("aria-expanded", "true");
   }
 
   function findMatches(rawQuery: string): SearchIndexEntry[] {
@@ -270,9 +259,6 @@ export async function createSearchBar(params: {
 
   function renderDropdown(matches: SearchIndexEntry[]): void {
     if (!resultsEl) return;
-    showingQuickJump = false;
-    quickJumpBtn?.classList.remove("active");
-    quickJumpBtn?.setAttribute("aria-expanded", "false");
     currentMatches = matches;
     if (!matches.length) {
       const q = inputEl?.value.trim() || "";
@@ -453,15 +439,6 @@ export async function createSearchBar(params: {
       }
     });
   }
-
-  quickJumpBtn?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (resultsEl?.classList.contains("open") && showingQuickJump) {
-      closeDropdown();
-    } else {
-      renderQuickJumpChips();
-    }
-  });
 
   clearEl?.addEventListener("click", () => {
     if (inputEl) {

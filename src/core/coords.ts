@@ -21,8 +21,9 @@ export const EX = -UY;
 export const EY = UX;
 
 /** Vertical datum offsets (NOAA Station 8446121 & BCE 2018 Sheet 8). */
-export const NAVD88_IN_MLW = 4.95; // 0.0 ft NAVD88 = +4.95 ft MLW
-export const MLLW_OFFSET_FROM_MLW = 0.33; // elev_MLLW = elev_MLW + 0.33 = elev_NAVD88 + 5.28
+export const NAVD88_IN_MLW = 4.95; // 0.0 ft NAVD88 = +4.95 ft MLW, as on the pier drawings
+/** The Data Catalog's value. The Town's water level tools use the same one. */
+export const NAVD88_IN_MLLW = 5.462; // 0.0 ft NAVD88 = +5.462 ft MLLW
 export const M_TO_FT = 3.280839895;
 
 export const DEFAULT_CURVE: PierCurve = {
@@ -237,7 +238,7 @@ export function convertElevation(navd88Ft: number, toDatum: Datum): number {
     case "MLW":
       return navd88Ft + NAVD88_IN_MLW;
     case "MLLW":
-      return navd88Ft + NAVD88_IN_MLW + MLLW_OFFSET_FROM_MLW;
+      return navd88Ft + NAVD88_IN_MLLW;
   }
 }
 
@@ -249,7 +250,7 @@ export function toNavd88(val: number, fromDatum: Datum): number {
     case "MLW":
       return val - NAVD88_IN_MLW;
     case "MLLW":
-      return val - (NAVD88_IN_MLW + MLLW_OFFSET_FROM_MLW);
+      return val - NAVD88_IN_MLLW;
   }
 }
 
