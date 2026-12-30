@@ -16,7 +16,7 @@ function layerCheckbox(id: string) {
 function notice(text: string) {
   const note = document.createElement("button");
   note.type = "button";
-  note.style.cssText = "position:fixed;bottom:12%;left:50%;transform:translateX(-50%);background:#0a2336;color:white;padding:12px;z-index:500;border-radius:10px";
+  note.className = "wb-button notice";
   note.textContent = text + " · Dismiss";
   note.onclick = () => note.remove();
   document.body.append(note);

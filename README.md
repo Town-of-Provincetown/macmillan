@@ -34,6 +34,10 @@ npm run build
 npm run preview       # serves dist/ on port 4173 for the browser checks
 ```
 
+The menus, buttons and panels come from the [Design System](https://github.com/Town-of-Provincetown/design-system).
+`index.html` loads its kit from `/design-system/`. Locally, Vite reads that address from the live site.
+Set `DESIGN_SYSTEM_ORIGIN` to use another copy. `src/styles/main.css` only places the parts around the 3D view.
+
 Checks without a browser:
 
 ```bash

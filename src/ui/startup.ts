@@ -5,7 +5,7 @@ import { NAVD88_IN_MLW } from "../core/coords.ts";
 export function startup() {
   const tray = document.createElement("div");
   tray.id = "startup";
-  tray.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:12%;z-index:120;background:#0a2336ee;color:white;border:1px solid #487187;border-radius:12px;padding:10px 14px;font:14px system-ui;max-width:90vw;text-align:center";
+  tray.className = "twin-float notice";
   const status = document.createElement("span");
   status.setAttribute("role","status");
   status.textContent = "Opening MacMillan Pier…";
@@ -103,7 +103,7 @@ export function startup() {
         await new Promise<void>(resolve => {
           const retry = document.createElement("button");
           retry.type = "button";
-          retry.className = "mini-btn";
+          retry.className = "wb-button";
           retry.dataset.layerName = label;
           retry.textContent = label + " unavailable · Retry";
           retry.onclick = () => { retry.remove(); resolve(); };

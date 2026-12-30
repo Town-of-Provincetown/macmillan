@@ -438,8 +438,8 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
 
         # Feature checklist: search, measure, planning tools and scorecard
         page.fill("#town-search-input", "Town Hall")
-        page.locator("#town-search-results .search-item").first.wait_for(state="visible", timeout=10000)
-        page.locator("#town-search-results .search-item").first.click()
+        page.locator("#town-search-results [data-idx]").first.wait_for(state="visible", timeout=10000)
+        page.locator("#town-search-results [data-idx]").first.click()
 
         show(page, "pier")
         page.click("#btn-measure")
@@ -504,7 +504,7 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
 
         # Five views. A choice closes the menu and Escape returns to the button.
         page.click("#btn-views")
-        expect(page.locator("#board-views-popover .views-pop-grid button")).to_have_count(5)
+        expect(page.locator("#board-views-popover .wb-choices button")).to_have_count(5)
         page.keyboard.press("Escape")
         expect(page.locator("#btn-views")).to_be_focused()
         page.click("#btn-views")

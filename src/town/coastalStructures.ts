@@ -7,6 +7,7 @@ import type { ClickableUserData } from "../core/types";
 import type { InspectorController } from "../ui/inspector";
 import type { LabelManager } from "../ui/labels";
 import type { TownTerrainController } from "./terrain";
+import { status } from "../ui/status";
 
 export interface CoastalStructureRecord {
   id: string;
@@ -348,12 +349,12 @@ export async function buildCoastalStructures(
           : freeboardMin <= 0.5
           ? `LOW-SPOT OVERTOPPING RISK (${freeboardMed.toFixed(1)}' median freeboard)`
           : `+${freeboardMed.toFixed(1)} ft crest freeboard above ${tideD >= 0 ? "+" : ""}${tideD.toFixed(1)}' ${ctx.datum}`;
-      tideStatusHtml = `<div class="insp-row"><div class="insp-lbl">Tide / Surge Clearance</div><span class="rating-pill" style="background:${badgeColor}">${statusTxt}</span></div>`;
+      tideStatusHtml = `<div class="fact"><div class="wb-small wb-muted">Tide / Surge Clearance</div>${status(badgeColor, statusTxt)}</div>`;
     } else if (st.category === "wharf" || st.category === "pier") {
       const deckEst = 10.5;
       const freeboard = deckEst - ctx.waterLevelNAVD88;
       const badgeColor = freeboard <= 0 ? "#ef4444" : freeboard <= 2.5 ? "#f59e0b" : "#22c55e";
-      tideStatusHtml = `<div class="insp-row"><div class="insp-lbl">Deck Freeboard (Est. +${convertElevation(deckEst, ctx.datum).toFixed(1)}' ${ctx.datum})</div><span class="rating-pill" style="background:${badgeColor}">${freeboard >= 0 ? "+" : ""}${freeboard.toFixed(1)} ft clearance</span></div>`;
+      tideStatusHtml = `<div class="fact"><div class="wb-small wb-muted">Deck Freeboard (Est. +${convertElevation(deckEst, ctx.datum).toFixed(1)}' ${ctx.datum})</div>${status(badgeColor, `${freeboard >= 0 ? "+" : ""}${freeboard.toFixed(1)} ft clearance`)}</div>`;
     }
 
     const elevRangeLabel =
@@ -364,14 +365,14 @@ export async function buildCoastalStructures(
     return {
       title: st.inspector.title || st.name,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Asset Status</div><span class="rating-pill" style="background:${st.inspector.ratingColor}">${st.inspector.rating}</span></div>
+        <div class="fact"><div class="wb-small wb-muted">Asset Status</div>${status(st.inspector.ratingColor, st.inspector.rating)}</div>
         ${tideStatusHtml}
-        <div class="insp-row"><div class="insp-lbl">Built / Classification</div><div>${st.inspector.built}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Dimensions</div><div>${st.inspector.dims}${st.areaSqFt ? ` · Footprint ${Math.round(st.areaSqFt).toLocaleString()} sq ft` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Surveyed Elevations (${ctx.datum})</div><div>${elevRangeLabel}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Structural System</div><div>${st.inspector.structure}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Centroid (EPSG:2249)</div><div>E ${st.centroidEpsg2249[0].toFixed(1)} ft, N ${st.centroidEpsg2249[1].toFixed(1)} ft (Town ${st.centroidTownXZ[0].toFixed(0)}, ${st.centroidTownXZ[1].toFixed(0)})</div></div>
-        <div class="insp-row"><div class="insp-lbl">Authoritative Source</div><div>${st.inspector.source}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Built / Classification</div><div>${st.inspector.built}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Dimensions</div><div>${st.inspector.dims}${st.areaSqFt ? ` · Footprint ${Math.round(st.areaSqFt).toLocaleString()} sq ft` : ""}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Surveyed Elevations (${ctx.datum})</div><div>${elevRangeLabel}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Structural System</div><div>${st.inspector.structure}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Centroid (EPSG:2249)</div><div>E ${st.centroidEpsg2249[0].toFixed(1)} ft, N ${st.centroidEpsg2249[1].toFixed(1)} ft (Town ${st.centroidTownXZ[0].toFixed(0)}, ${st.centroidTownXZ[1].toFixed(0)})</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Authoritative Source</div><div>${st.inspector.source}</div></div>
       `,
     };
   });

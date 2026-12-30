@@ -848,7 +848,7 @@ export async function initTownTerrain(
       ? document.createElement("button")
       : null;
   if (retry) {
-    retry.className = "mini-btn";
+    retry.className = "wb-button";
     retry.hidden = true;
     retry.textContent = "Terrain incomplete · Retry";
     document.getElementById("explore-tools")?.append(retry);

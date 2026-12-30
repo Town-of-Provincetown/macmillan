@@ -10,44 +10,42 @@ export function installFloodComparison(app: AppController) {
   const { floodEngine: flood, env, state, townBuildings, inspector } = app;
   const panel = document.createElement("section");
   panel.className = "section";
-  panel.style.cssText = "font-size:12px;line-height:1.45;overflow-wrap:anywhere";
   panel.innerHTML = `
-    <div class="section-title">Compare proposed projects</div>
-    <div class="preset-row-4">
-      <button class="mini-btn" id="compare-base">Baseline</button>
-      <button class="mini-btn" id="compare-ryder">Ryder</button>
-      <button class="mini-btn" id="compare-all">All four</button>
-      <button class="mini-btn" id="compare-level">+9.50 ft NAVD88</button>
+    <h3>Compare proposed projects</h3>
+    <div class="wb-row">
+      <button class="wb-button" data-size="compact" id="compare-base">Baseline</button>
+      <button class="wb-button" data-size="compact" id="compare-ryder">Ryder</button>
+      <button class="wb-button" data-size="compact" id="compare-all">All four</button>
+      <button class="wb-button" data-size="compact" id="compare-level">+9.50 ft NAVD88</button>
     </div>
     <p id="compare-counts"></p>
-    <div id="compare-legend">Amber/red · exposed in both cases. Mint · baseline only. Raised lines · proposals.</div>
-    <div class="section-title">Trace a property</div>
+    <div id="compare-legend" class="wb-small wb-muted">Amber/red · exposed in both cases. Mint · baseline only. Raised lines · proposals.</div>
+    <h3>Trace a property</h3>
     <div id="compare-property"></div>
-    <label id="parcel-label" hidden>Choose a structure on this parcel
-      <select style="width:100%" id="parcel-building"></select>
+    <label class="wb-field" id="parcel-label" hidden>Choose a structure on this parcel
+      <select id="parcel-building"></select>
     </label>
-    <details><summary>How to read this model</summary>
+    <details class="wb-disclosure"><summary><b>How to read this model</b></summary>
       Building centers sample 31.25 ft core or 62.5 ft outer cells. The threshold also accounts for modeled ground.
       An illustrative cyan line follows connected cells at the threshold. Rain can pool independently.
       The model cannot establish surveyed floor levels, arrival times, safe routes or actual damage.
     </details>
-    <details id="exercise-panel"><summary>Simulated storm exercise</summary>
+    <details class="wb-disclosure" id="exercise-panel"><summary><b>Simulated storm exercise</b></summary>
       <p>Synthetic water levels, modeled exposure and hypothetical barriers. No observed storm.
       Live pinning stops during the exercise. Rain stays as you set it.</p>
       <output id="exercise-time"></output>
       <input id="exercise-index" type="range" min="0" max="${exercise.samples.length-1}" step="1" value="0"
-        aria-label="Exercise time in six-minute steps" style="width:100%">
-      <div class="preset-row-4">
-        <button class="mini-btn" id="exercise-reset">Reset</button>
-        <button class="mini-btn" id="exercise-back">−6 min</button>
-        <button class="mini-btn" id="exercise-play">Play</button>
-        <button class="mini-btn" id="exercise-next">+6 min</button>
+        aria-label="Exercise time in six-minute steps">
+      <div class="wb-row">
+        <button class="wb-button" data-size="compact" id="exercise-reset">Reset</button>
+        <button class="wb-button" data-size="compact" id="exercise-back">−6 min</button>
+        <button class="wb-button" data-size="compact" id="exercise-play">Play</button>
+        <button class="wb-button" data-size="compact" id="exercise-next">+6 min</button>
       </div>
-      <label>Speed <select id="exercise-rate"><option value="180">½×</option><option selected value="360">1×</option><option value="720">2×</option></select></label>
-      · 1× plays six hours in a minute
+      <label class="wb-field">Speed <select id="exercise-rate"><option value="180">½×</option><option selected value="360">1×</option><option value="720">2×</option></select></label>
+      <p class="wb-small wb-muted">1× plays six hours in a minute.</p>
     </details>`;
   document.getElementById("simulate-tools")!.append(panel);
-  for (const button of panel.querySelectorAll("button")) button.style.minHeight = "40px";
   const get = <T extends HTMLElement = HTMLElement>(id: string) => panel.querySelector<T>("#" + id)!;
   const select = get<HTMLSelectElement>("parcel-building");
   const assets = new Map(flood.exposure.buildings.map(b => [b.id, b]));

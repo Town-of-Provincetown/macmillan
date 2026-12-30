@@ -46,8 +46,8 @@ export function createSolarAnalysis(env: EnvironmentController): SolarAnalysisCo
 
   function syncPlayBtnUI(): void {
     if (!playBtn) return;
-    playBtn.classList.toggle("active", playing);
-    playBtn.textContent = playing ? "⏸ Pause Sweep" : "▶ Play Day Sweep";
+    playBtn.setAttribute("aria-pressed", String(playing));
+    playBtn.textContent = playing ? "Pause" : "Play the day";
     playBtn.setAttribute("aria-pressed", playing ? "true" : "false");
   }
 
@@ -55,13 +55,13 @@ export function createSolarAnalysis(env: EnvironmentController): SolarAnalysisCo
     const mmdd = env.state.isoDate.slice(5);
     presetsWrap
       ?.querySelectorAll<HTMLElement>("[data-solar-preset]")
-      .forEach((b) => b.classList.toggle("active", b.dataset.solarPreset === mmdd));
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.solarPreset === mmdd)));
   }
 
   function syncSpeedHighlight(): void {
     speedWrap
       ?.querySelectorAll<HTMLElement>("[data-solar-speed]")
-      .forEach((b) => b.classList.toggle("active", Number(b.dataset.solarSpeed) === speed));
+      .forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.solarSpeed) === speed)));
   }
 
   function refreshReadout(): void {
@@ -87,7 +87,7 @@ export function createSolarAnalysis(env: EnvironmentController): SolarAnalysisCo
     readoutEl.innerHTML =
       `<div>Alt <strong>${altStr}</strong> · Az <strong>${azStr}</strong> · Day <strong>${fmtDurationHours(daylightHrs)}</strong></div>` +
       `<div>${shadowTxt}</div>` +
-      `<div style="color:var(--muted)">${env.state.isoDate} · ${fmtClockHr(env.state.hour)} ${sol.tzAbbr} (${fmtClockHr(sol.sunriseHr)}–${fmtClockHr(sol.sunsetHr)})</div>`;
+      `<div class="wb-muted">${env.state.isoDate} · ${fmtClockHr(env.state.hour)} ${sol.tzAbbr} (${fmtClockHr(sol.sunriseHr)}–${fmtClockHr(sol.sunsetHr)})</div>`;
   }
 
   function play(): void {

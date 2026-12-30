@@ -15,7 +15,7 @@ import { handleGraphicsLoss, showGraphicsNotice, watchConnection } from "./ui/co
 import { initTownTerrain, type LoadedTileInfo } from "./town/terrain";
 import { createWaterSurface, type WaterSurfaceController } from "./town/waterShader";
 import type { AppController } from "./ui/controls";
-import { detectDisplay } from "./ui/screen";
+import { detectDisplay, type Workspace } from "./ui/screen";
 import { createLabelManager } from "./ui/labels";
 import { createInspector } from "./ui/inspector";
 import { focusIsOpen, focusName, followAddress, openFocus } from "./focus";
@@ -467,7 +467,10 @@ async function bootstrap(): Promise<void> {
     app.applyTideNAVD88(queued.tide, "Custom Tide");
   }
   queued.camera?.click();
-  queued.queuedButton?.click();
+  const screenName = queued.queuedButton?.dataset.workspace as Workspace | undefined;
+  // A click on the open screen would hide its panel, which the person has not seen yet.
+  if (screenName) app.screen.select(screenName);
+  else queued.queuedButton?.click();
   const input =
     document.querySelector<HTMLInputElement>("#town-search-input");
   if (input?.value && document.activeElement === input) {

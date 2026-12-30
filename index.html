@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Digital Twin | Provincetown, MA</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230284c7'/><text x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='14' fill='white'>PT</text></svg>">
+<link vite-ignore rel="stylesheet" href="/design-system/kit/v1/kit.css">
+<script vite-ignore src="/design-system/system.js"></script>
 <script>
 // Digital Twin opens inside WoodBlock. #/digital-twin/asset/<id> there is
 // ?asset=<id> here. The focus and scenarios sections work the same way.
@@ -93,138 +95,105 @@
 })()
 </script>
 </head>
-<body data-workspace="pier">
+<body class="wb" data-workspace="pier">
 
 <div id="canvas-wrap"></div>
 <div id="labels-layer"></div>
 
 <header class="topbar">
-  <div class="brand">
-    <div class="brand-badge">PT</div>
-    <div>
-      <h1>Digital Twin</h1>
-      <div class="sub">MacMillan Pier and Provincetown Harbor</div>
-    </div>
-  </div>
-
-  <nav id="public-modes" aria-label="Screen">
+  <strong class="brand">Digital Twin</strong>
+  <nav class="wb-choices" id="public-modes" aria-label="Screen">
     <button data-workspace="pier" aria-pressed="true" aria-controls="drawer">Pier</button>
     <button data-workspace="scenarios" aria-pressed="false" aria-controls="drawer">Scenarios</button>
   </nav>
-  <button id="btn-views" aria-expanded="false" aria-controls="board-views-popover">Views ▾</button>
-
-  <div class="topbar-right">
-    <div class="search-wrap" id="town-search-wrap">
-      <div class="search-field">
-        <span class="search-icon" aria-hidden="true">⌕</span>
-        <input
-          type="search"
-          id="town-search-input"
-          class="search-input"
-          placeholder="Search address, landmark, parcel…"
-          autocomplete="off"
-          spellcheck="false"
-          inputmode="search"
-          enterkeyhint="search"
-          aria-label="Search Provincetown address, landmark, or parcel"
-        >
-        <button type="button" id="town-search-clear" class="search-clear" title="Clear search" aria-label="Clear search">✕</button>
-      </div>
-      <div class="search-results" id="town-search-results" role="listbox"></div>
-    </div>
-    <div class="telemetry" id="hover-readout">Move cursor over town / pier / harbor</div>
-    <button type="button" id="btn-fullscreen" aria-pressed="false">Full screen</button>
+  <button type="button" class="wb-button" id="btn-views" aria-expanded="false" aria-controls="board-views-popover">Views ▾</button>
+  <div class="wb-field search" id="town-search-wrap">
+    <input type="search" id="town-search-input" placeholder="Search address, landmark, parcel…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search Provincetown address, landmark, or parcel">
+    <button type="button" id="town-search-clear" class="wb-link" aria-label="Clear search" hidden>Clear</button>
+    <div class="wb-popover search-results" id="town-search-results"></div>
   </div>
+  <div class="wb-small twin-float" id="hover-readout">Move cursor over town / pier / harbor</div>
+  <button type="button" class="wb-button" id="btn-fullscreen" aria-pressed="false">Full screen</button>
 </header>
 
-<aside class="drawer collapsed" id="drawer">
-  <div class="drawer-head">
-    <span><span id="workspace-title">Pier</span></span>
-    <button class="icon-btn" id="btn-collapse">Hide ◀</button>
+<aside class="twin-float drawer collapsed" id="drawer" aria-labelledby="workspace-title">
+  <div class="panel-head">
+    <h2 id="workspace-title">Pier</h2>
+    <button class="wb-button" data-size="compact" id="btn-collapse">Hide</button>
   </div>
-  <div class="drawer-body">
-    <!-- LIVE Conditions Pin -->
-    <div class="live-card">
-      <button class="live-btn" id="btn-live" type="button" title="Use the current water level and wind at MacMillan Pier">
-        <span class="live-btn-left">
-          <span class="live-dot"></span>
-          <span>
-            <div class="live-title">Live water level and wind</div>
-            <div class="live-sub" id="live-btn-sub">Use conditions at the pier now</div>
-          </span>
-        </span>
-        <span class="live-pill" id="live-pill">OFF</span>
+  <div class="drawer-body wb-rows">
+    <!-- Live conditions -->
+    <div class="section">
+      <button class="wb-button live" id="btn-live" type="button" aria-pressed="false" title="Use the current water level and wind at MacMillan Pier">
+        <span>Live water level and wind<small id="live-btn-sub">Use conditions at the pier now</small></span>
+        <span id="live-pill">Off</span>
       </button>
-      <div class="live-status" id="live-status">
-        <div class="live-row"><span class="k">Pier Clock</span><span class="v" id="live-clock">--</span></div>
-        <div class="live-row"><span class="k">PVHM3 Tide</span><span class="v" id="live-tide-readout">Fetching…</span></div>
-        <div class="live-row"><span class="k">Weather</span><span class="v" id="live-wx-readout">Fetching…</span></div>
-        <div class="live-row"><span class="k">KPVC METAR</span><span class="v" id="live-kpvc-readout">Fetching…</span></div>
-        <div class="live-row"><span class="k">Offshore Swell</span><span class="v" id="live-swell-readout">Fetching…</span></div>
-        <div class="live-links">
-          <span>
-            <a href="https://water.noaa.gov/gauges/PVHM3" target="_blank" rel="noopener">NOAA PVHM3 ↗</a>
-            &nbsp;·&nbsp;
-            <a href="https://www.weatherlink.com/bulletin" target="_blank" rel="noopener">WeatherLink ↗</a>
-          </span>
-          <button class="icon-btn" id="btn-live-refresh" type="button" title="Refresh live tide & weather" style="padding:1px 6px;font-size:10px;">↻</button>
+      <div id="live-status" hidden>
+        <dl class="wb-facts wb-small">
+          <dt>Pier clock</dt><dd id="live-clock">--</dd>
+          <dt>Tide, PVHM3</dt><dd id="live-tide-readout">Fetching…</dd>
+          <dt>Weather</dt><dd id="live-wx-readout">Fetching…</dd>
+          <dt>Airport, KPVC</dt><dd id="live-kpvc-readout">Fetching…</dd>
+          <dt>Offshore swell</dt><dd id="live-swell-readout">Fetching…</dd>
+        </dl>
+        <div class="wb-row wb-between wb-small">
+          <a href="https://water.noaa.gov/gauges/PVHM3" target="_blank" rel="noopener">NOAA PVHM3 ↗</a>
+          <a href="https://www.weatherlink.com/bulletin" target="_blank" rel="noopener">WeatherLink ↗</a>
+          <button class="wb-button" data-size="compact" id="btn-live-refresh" type="button">Refresh</button>
         </div>
       </div>
     </div>
 
     <!-- Tide & Surge -->
     <div class="section">
-      <div class="section-title">
-        <span>Water level</span>
-        <span id="tide-label" style="color:#fff;font-family:var(--mono)">MHW</span>
+      <div class="wb-row wb-between">
+        <h3>Water level</h3>
+        <span id="tide-label" class="wb-small wb-muted">MHW</span>
       </div>
-      <div class="datum-switch" id="datum-switch" role="group" aria-label="Display Vertical Datum">
-        <button class="mini-btn" data-datum="NAVD88" type="button">NAVD88</button>
-        <button class="mini-btn active" data-datum="MLW" type="button">MLW</button>
-        <button class="mini-btn" data-datum="MLLW" type="button">MLLW</button>
+      <div class="wb-choices cols-3" id="datum-switch" role="group" aria-label="Display Vertical Datum">
+        <button aria-pressed="false" data-datum="NAVD88" type="button">NAVD88</button>
+        <button aria-pressed="true" data-datum="MLW" type="button">MLW</button>
+        <button aria-pressed="false" data-datum="MLLW" type="button">MLLW</button>
       </div>
-      <div class="tide-readout">
-        <span class="tide-val" id="tide-primary">+9.30 ft MLW</span>
-        <span class="tide-sub" id="tide-secondary">+4.35 ft NAVD88 · +9.81 MLLW</span>
-      </div>
+      <div class="wb-row wb-between"><strong class="reading" id="tide-primary">+9.30 ft MLW</strong><span class="wb-small wb-muted" id="tide-secondary">+4.35 ft NAVD88 · +9.81 MLLW</span></div>
       <div class="range-stepper">
-        <button type="button" class="step-btn" data-step-for="tide-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease tide level">−</button>
+        <button type="button" class="wb-button step-btn" data-step-for="tide-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease tide level">−</button>
         <input type="range" aria-label="Tide level (ft MLW)" id="tide-slider" min="-2.0" max="19.0" step="0.1" value="9.3">
-        <button type="button" class="step-btn" data-step-for="tide-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase tide level">+</button>
+        <button type="button" class="wb-button step-btn" data-step-for="tide-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase tide level">+</button>
       </div>
-      <div class="tide-presets">
-        <button class="mini-btn" data-tide-mlw="-0.512" data-name="MLLW">MLLW -0.5'</button>
-        <button class="mini-btn" data-tide-mlw="0.0" data-name="MLW">MLW 0.0'</button>
-        <button class="mini-btn" data-tide-mlw="4.95" data-name="NAVD88">NAVD88 +5.0'</button>
-        <button class="mini-btn active" data-tide-mlw="9.30" data-name="MHW">MHW +9.3'</button>
-        <button class="mini-btn" data-tide-mlw="9.75" data-name="MHHW">MHHW +9.8'</button>
-        <button class="mini-btn" data-tide-mlw="11.60" data-name="HTL">HTL +11.6'</button>
-        <button class="mini-btn surge" data-tide-mlw="14.50" data-name="King+Surge">King +14.5'</button>
-        <button class="mini-btn surge" data-tide-mlw="17.00" data-name="Deck Edge">Deck +17.0'</button>
-        <button class="mini-btn surge" data-tide-mlw="18.95" data-name="100-Yr Surge">100-Yr +19.0'</button>
+      <div class="wb-choices cols-3" id="tide-presets">
+        <button aria-pressed="false" data-tide-mlw="-0.512" data-name="MLLW">MLLW -0.5'</button>
+        <button aria-pressed="false" data-tide-mlw="0.0" data-name="MLW">MLW 0.0'</button>
+        <button aria-pressed="false" data-tide-mlw="4.95" data-name="NAVD88">NAVD88 +5.0'</button>
+        <button aria-pressed="true" data-tide-mlw="9.30" data-name="MHW">MHW +9.3'</button>
+        <button aria-pressed="false" data-tide-mlw="9.75" data-name="MHHW">MHHW +9.8'</button>
+        <button aria-pressed="false" data-tide-mlw="11.60" data-name="HTL">HTL +11.6'</button>
+        <button aria-pressed="false" data-tide-mlw="14.50" data-name="King+Surge">King +14.5'</button>
+        <button aria-pressed="false" data-tide-mlw="17.00" data-name="Deck Edge">Deck +17.0'</button>
+        <button aria-pressed="false" data-tide-mlw="18.95" data-name="100-Yr Surge">100-Yr +19.0'</button>
       </div>
-      <div class="env-row-head" data-screen="scenarios">
-        <span class="env-sub-lbl">Use this level, or a state projection</span>
-        <span id="flood-mode-badge" style="color:#fff;font-family:var(--mono);font-size:9.5px">CONNECTED</span>
+      <div class="wb-row wb-between" data-screen="scenarios">
+        <span class="wb-small wb-muted">Use this level, or a state projection</span>
+        <span id="flood-mode-badge" class="wb-small wb-muted">CONNECTED</span>
       </div>
-      <div class="preset-row-4" id="flood-mode-grid" data-screen="scenarios">
-        <button class="mini-btn active" data-flood-mode="connected" type="button">This level</button>
-        <button class="mini-btn" data-flood-mode="mcfrm2030" type="button">2030</button>
-        <button class="mini-btn" data-flood-mode="mcfrm2050" type="button">2050</button>
-        <button class="mini-btn" data-flood-mode="mcfrm2070" type="button">2070</button>
+      <div class="wb-choices cols-4" id="flood-mode-grid" data-screen="scenarios">
+        <button aria-pressed="true" data-flood-mode="connected" type="button">This level</button>
+        <button aria-pressed="false" data-flood-mode="mcfrm2030" type="button">2030</button>
+        <button aria-pressed="false" data-flood-mode="mcfrm2050" type="button">2050</button>
+        <button aria-pressed="false" data-flood-mode="mcfrm2070" type="button">2070</button>
       </div>
-      <div class="tide-metrics">
-        <div>Main Pier Clear<strong id="metric-freeboard">+7.2 ft</strong></div>
-        <div>Ferry Gangway Slope<strong id="metric-slope">1 : 18.2 (ADA OK)</strong></div>
-      </div>
-      <div class="alert-badge" id="tide-alert"></div>
+      <dl class="wb-facts">
+        <dt>Pier deck above water</dt><dd id="metric-freeboard">+7.2 ft</dd>
+        <dt>Ferry gangway slope</dt><dd id="metric-slope">1 : 18.2 (ADA OK)</dd>
+      </dl>
+      <div class="wb-notice wb-small" id="tide-alert" hidden></div>
     </div>
 
     <div id="inspect-tools" data-screen="pier"></div>
     <!-- Wind and waves -->
     <div class="section" data-screen="scenarios">
-      <div class="section-title">
-        <span>Wind and waves</span>
+      <div class="wb-row wb-between">
+        <h3>Wind and waves</h3>
         <span id="marine-ops-badge"></span>
       </div>
       <div class="wind-row">
@@ -235,31 +204,29 @@
           <g id="wind-arrow"><path class="arrow" d="M50 62 41 26h6V6h6v20h6z"/></g>
         </svg>
         <div class="wind-sliders">
-          <label>From <output id="wind-from-label"></output>
-            <input type="range" id="wind-from" aria-label="Direction the wind comes from, degrees" min="0" max="355" step="5" value="225"></label>
-          <label>Speed <output id="wind-speed-label"></output>
-            <input type="range" id="wind-speed" aria-label="Wind speed, knots" min="0" max="70" step="1" value="6"></label>
+          <div class="wb-range"><div><span>From</span><output id="wind-from-label"></output></div>
+            <input type="range" id="wind-from" aria-label="Direction the wind comes from, degrees" min="0" max="355" step="5" value="225"></div>
+          <div class="wb-range"><div><span>Speed</span><output id="wind-speed-label"></output></div>
+            <input type="range" id="wind-speed" aria-label="Wind speed, knots" min="0" max="70" step="1" value="6"></div>
         </div>
       </div>
-      <div class="preset-row-4" id="wind-presets">
-        <button class="mini-btn" data-wind="live" type="button">Live</button>
-        <button class="mini-btn" data-wind="225x20" type="button">SW 20</button>
-        <button class="mini-btn" data-wind="135x28" type="button">SE 28</button>
-        <button class="mini-btn" data-wind="45x30" type="button">NE 30</button>
+      <div class="wb-choices cols-4" id="wind-presets">
+        <button aria-pressed="false" data-wind="live" type="button">Live</button>
+        <button aria-pressed="false" data-wind="225x20" type="button">SW 20</button>
+        <button aria-pressed="false" data-wind="135x28" type="button">SE 28</button>
+        <button aria-pressed="false" data-wind="45x30" type="button">NE 30</button>
       </div>
-      <div class="env-row-head"><span class="env-sub-lbl">Wave method</span></div>
-      <div id="wave-models" role="group" aria-label="Wave method">
-        <button class="mini-btn active" data-waves="formulas" type="button">Formulas</button>
-        <button class="mini-btn" data-waves="swan" type="button">SWAN model</button>
-        <button class="mini-btn" data-waves="both" type="button">Compare</button>
+      <div class="wb-row wb-between"><span class="wb-small wb-muted">Wave method</span></div>
+      <div class="wb-choices cols-3" id="wave-models" role="group" aria-label="Wave method">
+        <button aria-pressed="true" data-waves="formulas" type="button">Formulas</button>
+        <button aria-pressed="false" data-waves="swan" type="button">SWAN model</button>
+        <button aria-pressed="false" data-waves="both" type="button">Compare</button>
       </div>
-      <div class="env-sub-lbl" id="wave-note" role="status" hidden></div>
-      <table class="result-table" id="wave-table" aria-label="Estimated wave height and period"></table>
-      <label class="chk">
-        <span class="chk-left"><input type="checkbox" id="chk-wave-exposure"><span class="swatch" style="background:#f59e0b"></span>Show wave height on the map</span>
-      </label>
-      <div class="sub-readout marine-legend" id="marine-wave-legend" style="display:none">
-        <div class="marine-legend-row">
+      <div class="wb-small wb-muted" id="wave-note" role="status" hidden></div>
+      <table class="wb-table" id="wave-table" aria-label="Estimated wave height and period"></table>
+      <label class="wb-check"><input type="checkbox" id="chk-wave-exposure"><span class="swatch" style="background:#f59e0b"></span>Show wave height on the map</label>
+      <div class="legend" id="marine-wave-legend" style="display:none">
+        <div class="wb-row wb-between wb-small">
           <span>Calm</span>
           <div class="grad-wave"></div>
           <span id="marine-wave-max-lbl">Heavy</span>
@@ -275,93 +242,93 @@
 
     <!-- Rain -->
     <div class="section" data-screen="scenarios">
-      <div class="section-title"><span>Rain</span></div>
-      <div class="env-row-head">
-        <span class="env-sub-lbl">Rain with the tide (in/hr)</span>
-        <span id="rain-label" style="font-size:9.5px;color:var(--muted);font-family:var(--mono)">0.0 in/hr · Dry</span>
+      <div class="wb-row wb-between"><h3>Rain</h3></div>
+      <div class="wb-row wb-between">
+        <span class="wb-small wb-muted">Rain with the tide (in/hr)</span>
+        <span id="rain-label" class="wb-small wb-muted">0.0 in/hr · Dry</span>
       </div>
       <div class="range-stepper">
-        <button type="button" class="step-btn" data-step-for="rain-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease rainfall rate">−</button>
+        <button type="button" class="wb-button step-btn" data-step-for="rain-slider" data-step-dir="-1" data-step-delta="0.5" aria-label="Decrease rainfall rate">−</button>
         <input type="range" aria-label="Rain (in/hr)" id="rain-slider" min="0" max="6" step="0.5" value="0">
-        <button type="button" class="step-btn" data-step-for="rain-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase rainfall rate">+</button>
+        <button type="button" class="wb-button step-btn" data-step-for="rain-slider" data-step-dir="1" data-step-delta="0.5" aria-label="Increase rainfall rate">+</button>
       </div>
     </div>
 
     <!-- Projects -->
     <div class="section" data-screen="scenarios">
-      <div class="section-title"><span>Projects</span></div>
-      <div class="env-row-head">
-        <span class="env-sub-lbl">Show with these built</span>
-        <span id="scenario-count-lbl" style="font-size:9.5px;color:var(--muted);font-family:var(--mono)">Baseline</span>
+      <div class="wb-row wb-between"><h3>Projects</h3></div>
+      <div class="wb-row wb-between">
+        <span class="wb-small wb-muted">Show with these built</span>
+        <span id="scenario-count-lbl" class="wb-small wb-muted">Baseline</span>
       </div>
-      <div class="layer-list" id="scenario-list">
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-scenario="ryder_dune"><span class="swatch" style="background:#10b981"></span>Ryder St Dune (+14')</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-scenario="west_end_barriers"><span class="swatch" style="background:#06b6d4"></span>West End Barriers (+13.5')</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-scenario="long_point_dike"><span class="swatch" style="background:#f59e0b"></span>Long Point Dike (+13.5')</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-scenario="east_end_corridor"><span class="swatch" style="background:#38bdf8"></span>East End / Rt 6 (+14')</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" id="chk-foth-sync" data-sync-layer="modernization"><span class="swatch" style="background:#22d3ee"></span>Pier improvements (Foth Phase 1)</span></label>
+      <div class="checks" id="scenario-list">
+        <label class="wb-check"><input type="checkbox" data-scenario="ryder_dune"><span class="swatch" style="background:#10b981"></span>Ryder St Dune (+14')</label>
+        <label class="wb-check"><input type="checkbox" data-scenario="west_end_barriers"><span class="swatch" style="background:#06b6d4"></span>West End Barriers (+13.5')</label>
+        <label class="wb-check"><input type="checkbox" data-scenario="long_point_dike"><span class="swatch" style="background:#f59e0b"></span>Long Point Dike (+13.5')</label>
+        <label class="wb-check"><input type="checkbox" data-scenario="east_end_corridor"><span class="swatch" style="background:#38bdf8"></span>East End / Rt 6 (+14')</label>
+        <label class="wb-check"><input type="checkbox" id="chk-foth-sync" data-sync-layer="modernization"><span class="swatch" style="background:#22d3ee"></span>Pier improvements (Foth Phase 1)</label>
       </div>
     </div>
     <!-- Two scenarios side by side -->
     <div class="section" data-screen="scenarios">
-      <div class="section-title"><span>Compare two scenarios</span></div>
-      <div class="compare-buttons">
-        <button class="mini-btn" id="compare-keep" type="button">Keep this scenario</button>
-        <button class="mini-btn" id="compare-swap" type="button" hidden>Swap</button>
-        <button class="mini-btn" id="compare-clear" type="button" hidden>Clear</button>
+      <div class="wb-row wb-between"><h3>Compare two scenarios</h3></div>
+      <div class="wb-row">
+        <button class="wb-button" data-size="compact" id="compare-keep" type="button">Keep this scenario</button>
+        <button class="wb-button" data-size="compact" id="compare-swap" type="button" hidden>Swap</button>
+        <button class="wb-button" data-size="compact" id="compare-clear" type="button" hidden>Clear</button>
       </div>
-      <table class="result-table compare" id="compare-table" aria-label="The kept scenario and the scenario now" hidden></table>
+      <table class="wb-table compare" id="compare-table" aria-label="The kept scenario and the scenario now" hidden></table>
     </div>
 
     <div id="simulate-tools" data-screen="scenarios"></div>
 
     <!-- Vessel draft -->
     <div class="section">
-      <div class="section-title"><span>Water under the keel</span></div>
-      <div class="env-row-head" title="Color-codes marine waters by Under-Keel Clearance (water depth minus selected vessel draft) at the current tide">
-        <span class="env-sub-lbl">Vessel draft</span>
-        <span id="ukc-status-lbl" style="font-size:9.5px;color:var(--muted);font-family:var(--mono);white-space:nowrap">Off</span>
+      <div class="wb-row wb-between"><h3>Water under the keel</h3></div>
+      <div class="wb-row wb-between" title="Color-codes marine waters by Under-Keel Clearance (water depth minus selected vessel draft) at the current tide">
+        <span class="wb-small wb-muted">Vessel draft</span>
+        <span id="ukc-status-lbl" class="wb-small wb-muted">Off</span>
       </div>
-      <div class="ukc-draft-grid" id="ukc-draft-grid">
-        <button class="mini-btn active" data-draft="0" type="button">Off</button>
-        <button class="mini-btn" data-draft="4" type="button">4'</button>
-        <button class="mini-btn" data-draft="6" type="button">6'</button>
-        <button class="mini-btn" data-draft="10" type="button">10'</button>
-        <button class="mini-btn" data-draft="14" type="button">14'</button>
-        <button class="mini-btn" data-draft="18" type="button">18'</button>
+      <div class="wb-choices cols-6" id="ukc-draft-grid">
+        <button aria-pressed="true" data-draft="0" type="button">Off</button>
+        <button aria-pressed="false" data-draft="4" type="button">4'</button>
+        <button aria-pressed="false" data-draft="6" type="button">6'</button>
+        <button aria-pressed="false" data-draft="10" type="button">10'</button>
+        <button aria-pressed="false" data-draft="14" type="button">14'</button>
+        <button aria-pressed="false" data-draft="18" type="button">18'</button>
       </div>
-      <div class="sub-readout marine-legend" id="marine-ukc-legend" style="display:none">
-        <div class="marine-legend-row">
-          <span class="marine-chip"><i style="background:#22c55e"></i>Safe ≥2'</span>
-          <span class="marine-chip"><i style="background:#f59e0b"></i>Marginal 0–2'</span>
-          <span class="marine-chip"><i style="background:#ef4444"></i>Grounding ≤0'</span>
+      <div class="legend" id="marine-ukc-legend" style="display:none">
+        <div class="wb-row wb-between wb-small">
+          <span><i class="swatch" style="background:#22c55e"></i> Safe ≥2'</span>
+          <span><i class="swatch" style="background:#f59e0b"></i> Marginal 0–2'</span>
+          <span><i class="swatch" style="background:#ef4444"></i> Grounding ≤0'</span>
         </div>
-        <div class="marine-legend-note" id="marine-ukc-summary">Under-Keel Clearance = water depth minus draft at current tide</div>
+        <div class="wb-small wb-muted" id="marine-ukc-summary">Under-Keel Clearance = water depth minus draft at current tide</div>
       </div>
     </div>
 
     <!-- Display Mode -->
     <div class="section" data-screen="pier">
-      <div class="section-title"><span>Look</span></div>
-      <div class="mode-grid" id="mode-grid">
-        <button class="mini-btn active" data-mode="realistic">Realistic</button>
-        <button class="mini-btn" data-mode="xray">See through</button>
-        <button class="mini-btn" data-mode="condition">Condition</button>
-        <button class="mini-btn" data-mode="bathy">Depths</button>
+      <div class="wb-row wb-between"><h3>Look</h3></div>
+      <div class="wb-choices cols-2" id="mode-grid">
+        <button aria-pressed="true" data-mode="realistic">Realistic</button>
+        <button aria-pressed="false" data-mode="xray">See through</button>
+        <button aria-pressed="false" data-mode="condition">Condition</button>
+        <button aria-pressed="false" data-mode="bathy">Depths</button>
       </div>
     </div>
 
     <!-- Layers. A group switches the hidden layers named in data-layers. -->
     <div class="section">
-      <div class="section-title"><span>Show</span></div>
-      <div class="layer-list" id="layer-groups">
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="pierDeck substructure fingers buildings ferry utilities pierInfra"><span class="swatch" style="background:#cbd5e1"></span>Pier</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="marina westFloats watersheet"><span class="swatch" style="background:#2dd4bf"></span>Floats and berths</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="ccsBathy coastalStructures moorings navAids"><span class="swatch" style="background:#38bdf8"></span>Harbor depths, moorings and markers</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="ccsVectors eelgrass"><span class="swatch" style="background:#22c55e"></span>Eelgrass and sonar targets</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="shore townBuildings landmarks roads"><span class="swatch" style="background:#e2d6c3"></span>Town</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="femaZones"><span class="swatch" style="background:#f97316"></span>FEMA flood zones</span></label>
-        <label class="chk"><span class="chk-left"><input type="checkbox" data-layers="labels"><span class="swatch" style="background:#93c5fd"></span>Labels</span></label>
+      <div class="wb-row wb-between"><h3>Show</h3></div>
+      <div class="checks" id="layer-groups">
+        <label class="wb-check"><input type="checkbox" data-layers="pierDeck substructure fingers buildings ferry utilities pierInfra"><span class="swatch" style="background:#cbd5e1"></span>Pier</label>
+        <label class="wb-check"><input type="checkbox" data-layers="marina westFloats watersheet"><span class="swatch" style="background:#2dd4bf"></span>Floats and berths</label>
+        <label class="wb-check"><input type="checkbox" data-layers="ccsBathy coastalStructures moorings navAids"><span class="swatch" style="background:#38bdf8"></span>Harbor depths, moorings and markers</label>
+        <label class="wb-check"><input type="checkbox" data-layers="ccsVectors eelgrass"><span class="swatch" style="background:#22c55e"></span>Eelgrass and sonar targets</label>
+        <label class="wb-check"><input type="checkbox" data-layers="shore townBuildings landmarks roads"><span class="swatch" style="background:#e2d6c3"></span>Town</label>
+        <label class="wb-check"><input type="checkbox" data-layers="femaZones"><span class="swatch" style="background:#f97316"></span>FEMA flood zones</label>
+        <label class="wb-check"><input type="checkbox" data-layers="labels"><span class="swatch" style="background:#93c5fd"></span>Labels</label>
       </div>
       <div id="layer-list" hidden>
         <input type="checkbox" data-layer="pierDeck" checked>
@@ -393,178 +360,175 @@
 
     <!-- Water Optics -->
     <div class="section" data-screen="pier">
-      <div class="section-title"><span>Water Opacity</span><span id="water-op-lbl" style="color:#fff;font-family:var(--mono)">72%</span></div>
+      <div class="wb-row wb-between"><h3>Water Opacity</h3><span id="water-op-lbl" class="wb-small wb-muted">72%</span></div>
       <div class="range-stepper">
-        <button type="button" class="step-btn" data-step-for="water-op" data-step-dir="-1" data-step-delta="0.1" aria-label="Decrease water opacity">−</button>
+        <button type="button" class="wb-button step-btn" data-step-for="water-op" data-step-dir="-1" data-step-delta="0.1" aria-label="Decrease water opacity">−</button>
         <input type="range" aria-label="Water opacity" id="water-op" min="0.15" max="0.95" step="0.05" value="0.72">
-        <button type="button" class="step-btn" data-step-for="water-op" data-step-dir="1" data-step-delta="0.1" aria-label="Increase water opacity">+</button>
+        <button type="button" class="wb-button step-btn" data-step-for="water-op" data-step-dir="1" data-step-delta="0.1" aria-label="Increase water opacity">+</button>
       </div>
     </div>
 
     <!-- Measure and picture quality -->
     <div class="section" data-screen="pier">
-      <div class="tool-row">
-        <button class="action-btn" id="btn-measure" type="button">Measure a distance</button>
+      <div class="wb-row">
+        <button class="wb-button" id="btn-measure" type="button">Measure a distance</button>
       </div>
-      <div class="env-row-head">
-        <span class="env-sub-lbl">Picture quality</span>
+      <div class="wb-row wb-between">
+        <span class="wb-small wb-muted">Picture quality</span>
       </div>
-      <div class="preset-row-3" id="perf-profile-grid">
-        <button class="mini-btn active" data-perf-pref="auto" type="button">Auto</button>
-        <button class="mini-btn" data-perf-pref="balanced" type="button">Balanced</button>
-        <button class="mini-btn" data-perf-pref="high" type="button">High</button>
+      <div class="wb-choices cols-3" id="perf-profile-grid">
+        <button aria-pressed="true" data-perf-pref="auto" type="button">Auto</button>
+        <button aria-pressed="false" data-perf-pref="balanced" type="button">Balanced</button>
+        <button aria-pressed="false" data-perf-pref="high" type="button">High</button>
       </div>
     </div>
     <!-- Town Planning -->
     <div class="section" id="town-planning-section" data-screen="scenarios">
-      <div class="section-title">
-        <span>Land planning</span>
+      <div class="wb-row wb-between">
+        <h3>Land planning</h3>
       </div>
 
       <!-- Solar Shadow Study -->
-      <details class="subpanel" id="solar-study-subpanel">
-        <summary class="subpanel-head">
-          <span>Sun and shadow</span>
-          <span class="subpanel-tag">42.05°N</span>
+      <details class="wb-disclosure" id="solar-study-subpanel">
+        <summary><b>Sun and shadow</b>
+          <span>42.05°N</span>
         </summary>
-        <div class="preset-row-3" id="solar-presets">
-          <button class="mini-btn" data-solar-preset="06-21" type="button">Jun 21 Summer</button>
-          <button class="mini-btn" data-solar-preset="12-21" type="button">Dec 21 Winter</button>
-          <button class="mini-btn" data-solar-preset="03-20" type="button">Mar 20 Equinox</button>
+        <div class="wb-choices cols-3" id="solar-presets">
+          <button aria-pressed="false" data-solar-preset="06-21" type="button">Jun 21 Summer</button>
+          <button aria-pressed="false" data-solar-preset="12-21" type="button">Dec 21 Winter</button>
+          <button aria-pressed="false" data-solar-preset="03-20" type="button">Mar 20 Equinox</button>
         </div>
-        <div class="solar-sweep-row">
-          <button class="action-btn" id="btn-solar-sweep" type="button">▶ Play Day Sweep</button>
-          <div class="speed-group" id="solar-speed-grid">
-            <button class="mini-btn active" data-solar-speed="1" type="button">1x</button>
-            <button class="mini-btn" data-solar-speed="2" type="button">2x</button>
-            <button class="mini-btn" data-solar-speed="4" type="button">4x</button>
+        <div class="wb-row">
+          <button class="wb-button" id="btn-solar-sweep" type="button">Play the day</button>
+          <div class="wb-choices cols-3" id="solar-speed-grid">
+            <button aria-pressed="true" data-solar-speed="1" type="button">1x</button>
+            <button aria-pressed="false" data-solar-speed="2" type="button">2x</button>
+            <button aria-pressed="false" data-solar-speed="4" type="button">4x</button>
           </div>
         </div>
-        <div class="sub-readout" id="solar-study-readout">Alt --° · Shadow --</div>
+        <div class="wb-small" id="solar-study-readout">Alt --° · Shadow --</div>
       </details>
 
       <!-- 3D BVH Viewshed / Sightline -->
-      <details class="subpanel" id="viewshed-subpanel">
-        <summary class="subpanel-head">
-          <span>Sight lines</span>
+      <details class="wb-disclosure" id="viewshed-subpanel">
+        <summary><b>Sight lines</b>
         </summary>
-        <div class="tool-row" style="margin-bottom:5px">
-          <button class="action-btn" id="btn-viewshed-pick" type="button">👁 Click 3D Vantage</button>
-          <button class="mini-btn" id="btn-viewshed-clear" type="button">Clear Rays</button>
+        <div class="wb-row">
+          <button class="wb-button" id="btn-viewshed-pick" type="button">Pick a place in 3D</button>
+          <button class="wb-button" data-size="compact" id="btn-viewshed-clear" type="button">Clear Rays</button>
         </div>
-        <div class="preset-row-3" id="viewshed-presets">
-          <button class="mini-btn" data-viewshed="pilgrim_from_pier" type="button">Monument (Pier)</button>
-          <button class="mini-btn" data-viewshed="high_pole_panorama" type="button">High Pole Hill</button>
-          <button class="mini-btn" data-viewshed="commercial_harbor" type="button">Commercial St</button>
+        <div class="wb-choices cols-3" id="viewshed-presets">
+          <button aria-pressed="false" data-viewshed="pilgrim_from_pier" type="button">Monument (Pier)</button>
+          <button aria-pressed="false" data-viewshed="high_pole_panorama" type="button">High Pole Hill</button>
+          <button aria-pressed="false" data-viewshed="commercial_harbor" type="button">Commercial St</button>
         </div>
-        <div class="sub-readout" id="viewshed-readout">Place vantage or pick preset for 72-ray BVH sightline analysis.</div>
+        <div class="wb-small" id="viewshed-readout">Place vantage or pick preset for 72-ray BVH sightline analysis.</div>
       </details>
 
       <!-- Proposed Development Massing Sandbox -->
-      <details class="subpanel" id="massing-subpanel">
-        <summary class="subpanel-head">
-          <span>Building mass</span>
+      <details class="wb-disclosure" id="massing-subpanel">
+        <summary><b>Building mass</b>
         </summary>
-        <div class="layer-list" id="massing-sample-list">
-          <label class="chk"><span class="chk-left"><input type="checkbox" data-massing="workforce_housing"><span class="swatch" style="background:#38bdf8"></span>Shank Painter Housing (3-Story)</span></label>
-          <label class="chk"><span class="chk-left"><input type="checkbox" data-massing="ryder_pavilion"><span class="swatch" style="background:#f59e0b"></span>Ryder St Visitor Pavilion</span></label>
-          <label class="chk"><span class="chk-left"><input type="checkbox" data-massing="bradford_infill"><span class="swatch" style="background:#a78bfa"></span>Bradford St Mixed-Use Infill</span></label>
+        <div class="checks" id="massing-sample-list">
+          <label class="wb-check"><input type="checkbox" data-massing="workforce_housing"><span class="swatch" style="background:#38bdf8"></span>Shank Painter Housing (3-Story)</label>
+          <label class="wb-check"><input type="checkbox" data-massing="ryder_pavilion"><span class="swatch" style="background:#f59e0b"></span>Ryder St Visitor Pavilion</label>
+          <label class="wb-check"><input type="checkbox" data-massing="bradford_infill"><span class="swatch" style="background:#a78bfa"></span>Bradford St Mixed-Use Infill</label>
         </div>
-        <div class="massing-custom-head">
-          <label class="chk" style="padding:2px 0"><span class="chk-left"><input type="checkbox" id="chk-custom-massing"><span class="swatch" style="background:#22d3ee"></span>Custom Block</span></label>
-          <div class="massing-place-btns">
-            <button class="mini-btn" id="btn-massing-place-cam" type="button" title="Place custom massing at camera target">At Target</button>
-            <button class="mini-btn" id="btn-massing-pick" type="button" title="Click 3D scene to place custom massing">Click 3D</button>
+        <div class="wb-row wb-between">
+          <label class="wb-check"><input type="checkbox" id="chk-custom-massing"><span class="swatch" style="background:#22d3ee"></span>Custom Block</label>
+          <div class="wb-row">
+            <button class="wb-button" data-size="compact" id="btn-massing-place-cam" type="button" title="Place custom massing at camera target">At Target</button>
+            <button class="wb-button" data-size="compact" id="btn-massing-pick" type="button" title="Click 3D scene to place custom massing">Click 3D</button>
           </div>
         </div>
         <div class="massing-sliders">
-          <div class="slider-line">
-            <span>W <strong id="massing-w-lbl">64'</strong></span>
+          <div class="wb-range">
+            <div><span>Width</span><output id="massing-w-lbl">64'</output></div>
             <div class="range-stepper">
-              <button type="button" class="step-btn" data-step-for="massing-w" data-step-dir="-1" data-step-delta="4" aria-label="Decrease massing width">−</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-w" data-step-dir="-1" data-step-delta="4" aria-label="Decrease massing width">−</button>
               <input type="range" aria-label="Width (ft)" id="massing-w" min="20" max="160" step="2" value="64">
-              <button type="button" class="step-btn" data-step-for="massing-w" data-step-dir="1" data-step-delta="4" aria-label="Increase massing width">+</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-w" data-step-dir="1" data-step-delta="4" aria-label="Increase massing width">+</button>
             </div>
           </div>
-          <div class="slider-line">
-            <span>D <strong id="massing-d-lbl">44'</strong></span>
+          <div class="wb-range">
+            <div><span>Depth</span><output id="massing-d-lbl">44'</output></div>
             <div class="range-stepper">
-              <button type="button" class="step-btn" data-step-for="massing-d" data-step-dir="-1" data-step-delta="4" aria-label="Decrease massing depth">−</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-d" data-step-dir="-1" data-step-delta="4" aria-label="Decrease massing depth">−</button>
               <input type="range" aria-label="Depth (ft)" id="massing-d" min="20" max="160" step="2" value="44">
-              <button type="button" class="step-btn" data-step-for="massing-d" data-step-dir="1" data-step-delta="4" aria-label="Increase massing depth">+</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-d" data-step-dir="1" data-step-delta="4" aria-label="Increase massing depth">+</button>
             </div>
           </div>
-          <div class="slider-line">
-            <span>H <strong id="massing-h-lbl">28'</strong></span>
+          <div class="wb-range">
+            <div><span>Height</span><output id="massing-h-lbl">28'</output></div>
             <div class="range-stepper">
-              <button type="button" class="step-btn" data-step-for="massing-h" data-step-dir="-1" data-step-delta="2" aria-label="Decrease massing height">−</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-h" data-step-dir="-1" data-step-delta="2" aria-label="Decrease massing height">−</button>
               <input type="range" aria-label="Height (ft)" id="massing-h" min="12" max="65" step="1" value="28">
-              <button type="button" class="step-btn" data-step-for="massing-h" data-step-dir="1" data-step-delta="2" aria-label="Increase massing height">+</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-h" data-step-dir="1" data-step-delta="2" aria-label="Increase massing height">+</button>
             </div>
           </div>
-          <div class="slider-line">
-            <span>Rot <strong id="massing-rot-lbl">40°</strong></span>
+          <div class="wb-range">
+            <div><span>Turn</span><output id="massing-rot-lbl">40°</output></div>
             <div class="range-stepper">
-              <button type="button" class="step-btn" data-step-for="massing-rot" data-step-dir="-1" data-step-delta="15" aria-label="Rotate massing counter-clockwise">−</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-rot" data-step-dir="-1" data-step-delta="15" aria-label="Rotate massing counter-clockwise">−</button>
               <input type="range" aria-label="Rotation (degrees)" id="massing-rot" min="0" max="355" step="5" value="40">
-              <button type="button" class="step-btn" data-step-for="massing-rot" data-step-dir="1" data-step-delta="15" aria-label="Rotate massing clockwise">+</button>
+              <button type="button" class="wb-button step-btn" data-step-for="massing-rot" data-step-dir="1" data-step-delta="15" aria-label="Rotate massing clockwise">+</button>
             </div>
           </div>
         </div>
-        <div class="sub-readout" id="massing-exposure-readout">Massing elevation &amp; FEMA readout</div>
+        <div class="wb-small" id="massing-exposure-readout">Massing elevation &amp; FEMA readout</div>
       </details>
     </div>
 
   </div>
 </aside>
 
-<aside class="inspector" id="inspector">
-  <div class="insp-head">
+<aside class="twin-float inspector" id="inspector">
+  <div class="panel-head">
     <h2 id="insp-title">Structure Details</h2>
-    <button class="icon-btn" aria-label="Close inspector" id="insp-close">✕</button>
+    <button class="wb-button" data-size="compact" aria-label="Close details" id="insp-close">Close</button>
   </div>
-  <div class="insp-body" id="insp-body"></div>
+  <div class="insp-body wb-rows" id="insp-body"></div>
 </aside>
 
-<div class="pick-banner" id="pick-banner" role="status" aria-live="polite">
+<div class="twin-float prompt" id="pick-banner" role="status" aria-live="polite">
   <span id="pick-banner-text"></span>
-  <button type="button" class="icon-btn hud-exit-btn" id="pick-banner-cancel">✕ Cancel</button>
+  <button type="button" class="wb-button" data-size="compact" id="pick-banner-cancel">Cancel</button>
 </div>
 
-<div class="measure-hud" id="measure-hud">
-  <span id="measure-text">Click first point in 3D scene…</span>
-  <button class="icon-btn" id="measure-clear" type="button">Clear</button>
-  <button class="icon-btn hud-exit-btn" id="measure-exit" type="button">✕ Done</button>
+<div class="twin-float prompt" id="measure-hud">
+  <span id="measure-text">Choose the first point in the 3D view</span>
+  <button class="wb-button" data-size="compact" id="measure-clear" type="button">Clear</button>
+  <button class="wb-button" data-size="compact" id="measure-exit" type="button">Done</button>
 </div>
 
-<div class="legend-bar" id="legend-bar">
+<div class="twin-float wb-small" id="legend-bar">
   <span id="legend-title">CCS 2025 Bathymetry (ft MLW):</span>
   <div class="grad-bathy" id="legend-grad"></div>
   <span id="legend-range">-22' … +2'</span>
 </div>
 
 <div id="map-controls" role="group" aria-label="Move the view">
-  <button type="button" id="btn-pan" aria-pressed="false" title="Drag with one finger to slide the view">Slide</button>
-  <button type="button" id="btn-zoom-in" aria-label="Zoom in">+</button>
-  <button type="button" id="btn-zoom-out" aria-label="Zoom out">−</button>
-  <button type="button" id="btn-tilt" aria-label="Look straight down or at an angle">Plan</button>
+  <button type="button" class="wb-button" id="btn-pan" aria-pressed="false" title="Drag with one finger to slide the view">Slide</button>
+  <button type="button" class="wb-button" id="btn-zoom-in" aria-label="Zoom in">+</button>
+  <button type="button" class="wb-button" id="btn-zoom-out" aria-label="Zoom out">−</button>
+  <button type="button" class="wb-button" id="btn-tilt" aria-label="Look straight down or at an angle">Plan</button>
 </div>
-<button type="button" class="compass" id="btn-compass" aria-label="Reset camera to True North-Up" title="Click to reset True North-Up (North-Up World Frame · Pier Axis 129.2° SE)">
+<button type="button" class="wb-button" id="btn-compass" aria-label="Reset camera to True North-Up" title="Click to reset True North-Up (North-Up World Frame · Pier Axis 129.2° SE)">
   <svg id="compass-svg" viewBox="0 0 64 64">
-    <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(148,197,255,0.28)" stroke-width="1.5"/>
-    <polygon points="32,6 37,32 32,27 27,32" fill="#ef4444"/>
-    <polygon points="32,58 37,32 32,37 27,32" fill="#64748b"/>
+    <circle cx="32" cy="32" r="28" fill="none" stroke="var(--wb-line)" stroke-width="1.5"/>
+    <polygon points="32,6 37,32 32,27 27,32" fill="var(--wb-stop)"/>
+    <polygon points="32,58 37,32 32,37 27,32" fill="var(--wb-edge)"/>
     <text x="32" y="18" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">N</text>
   </svg>
 </button>
 
-<div class="board-views-popover" id="board-views-popover" role="dialog" aria-label="Views">
-  <div class="views-pop-grid">
-    <button type="button" class="mini-btn active" data-cam="overview">Pier</button>
-    <button type="button" class="mini-btn" data-cam="marina">Floats</button>
-    <button type="button" class="mini-btn" data-cam="waterfront">Harbor</button>
-    <button type="button" class="mini-btn" data-cam="townOverview">Town</button>
-    <button type="button" class="mini-btn" data-focus-asset="ferryBarge">Ferry Barge</button>
+<div class="wb-popover" id="board-views-popover" role="dialog" aria-label="Views">
+  <div class="wb-choices cols-3">
+    <button type="button" aria-pressed="true" data-cam="overview">Pier</button>
+    <button type="button" aria-pressed="false" data-cam="marina">Floats</button>
+    <button type="button" aria-pressed="false" data-cam="waterfront">Harbor</button>
+    <button type="button" aria-pressed="false" data-cam="townOverview">Town</button>
+    <button type="button" data-focus-asset="ferryBarge">Ferry Barge</button>
   </div>
   <div id="explore-tools"></div>
 </div>

@@ -27,6 +27,7 @@ import {
 } from "../pier/buildMacMillanPier";
 
 import { focusName } from "../focus";
+import { status } from "./status";
 
 export type CustomInspectorHandler = (
   payload: InspectorPayload,
@@ -83,10 +84,10 @@ export function formatCoordBlock(xTown: number, zTown: number): string {
   const [lon, lat] = townXZToLonLat(xTown, zTown);
   const copyStr = `${lat.toFixed(6)}, ${lon.toFixed(6)} | EPSG:2249 E ${spE.toFixed(1)}, N ${spN.toFixed(1)}`;
   return (
-    `<div class="insp-coord-block">` +
-    `<span style="color:var(--muted)">WGS84 ${lat.toFixed(6)}, ${lon.toFixed(6)}<br>` +
+    `<div class="wb-row wb-between coords">` +
+    `<span class="wb-small wb-muted">WGS84 ${lat.toFixed(6)}, ${lon.toFixed(6)}<br>` +
     `EPSG:2249 E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</span> ` +
-    `<button type="button" class="mini-btn insp-copy-coords-btn" data-copy-coords="${escapeHtml(copyStr)}">Copy Coords</button>` +
+    `<button type="button" class="wb-button" data-size="compact" data-copy-coords="${escapeHtml(copyStr)}">Copy</button>` +
     `</div>`
   );
 }
@@ -157,12 +158,12 @@ export function createInspector(
 
   bodyEl?.addEventListener("click", (e) => {
     const copyBtn = (e.target as HTMLElement).closest<HTMLButtonElement>(
-      ".insp-copy-coords-btn"
+      "[data-copy-coords]"
     );
     if (!copyBtn?.dataset.copyCoords) return;
     const text = copyBtn.dataset.copyCoords;
     void copyTextWithFallback(text).then(() => {
-      const prev = copyBtn.textContent || "Copy Coords";
+      const prev = copyBtn.textContent || "Copy";
       copyBtn.textContent = "Copied ✓";
       window.setTimeout(() => {
         if (copyBtn.isConnected) copyBtn.textContent = prev;
@@ -277,16 +278,16 @@ export function createInspector(
       const roofLabel = b.roofType.charAt(0).toUpperCase() + b.roofType.slice(1);
       titleEl.textContent = b.addr || `Unaddressed Structure · ${b.id}`;
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Tide / Surge Exposure</div><span class="rating-pill" style="background:${tideBadgeColor}">${tideBadgeText}</span></div>
-        <div class="insp-row"><div class="insp-lbl">FEMA NFHL &amp; MC-FRM 1% Flood Depth</div><div>${femaHtml}<br>${mcfrmHtml}${hydroHtml ? `<br><span style="color:var(--muted)">${hydroHtml}</span>` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Land Use</div><div><strong>${escapeHtml(b.useDesc || "Unclassified")}</strong>${b.useCode ? ` <span style="color:var(--muted)">(${escapeHtml(b.useCode)})</span>` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Zoning &amp; Neighborhood</div><div>${escapeHtml(b.zoning || "Unzoned / Seashore")}${b.neighborhood ? ` &nbsp;·&nbsp; ${escapeHtml(b.neighborhood)}` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Stories &amp; Architectural Style</div><div>${b.stories !== null ? `${b.stories} stories` : "Unspecified"} &nbsp;·&nbsp; ${escapeHtml(b.style || "Cape Cod")} &nbsp;·&nbsp; ${Math.round(b.areaSqFt).toLocaleString()} sq ft footprint</div></div>
-        <div class="insp-row"><div class="insp-lbl">Year Built</div><div>${b.yearBuilt ?? "N/A"}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Ground Elevation</div><div><strong>${activeGround}</strong> &nbsp;(${navd >= 0 ? "+" : ""}${navd.toFixed(2)} ft NAVD88 &nbsp;/&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Eave &amp; Roof Peak</div><div>+${b.eaveFt.toFixed(1)}' eave &nbsp;·&nbsp; +${b.ridgeFt.toFixed(1)}' peak (${roofLabel} roof) &nbsp;·&nbsp; Peak ${peakElev}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Parcel assessment (MassGIS)</div><div>All improvements ${formatUsd(b.bldgVal)} &nbsp;·&nbsp; Parcel total <strong>${formatUsd(b.totalVal)}</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">Parcel LOC_ID &amp; Coordinates</div><div>${escapeHtml(b.locId || "Unparceled")} &nbsp;·&nbsp; Struct ${escapeHtml(b.id)}${formatCoordBlock(b.cx, b.cz)}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Tide / Surge Exposure</div>${status(tideBadgeColor, tideBadgeText)}</div>
+        <div class="fact"><div class="wb-small wb-muted">FEMA NFHL &amp; MC-FRM 1% Flood Depth</div><div>${femaHtml}<br>${mcfrmHtml}${hydroHtml ? `<br><span class="wb-muted">${hydroHtml}</span>` : ""}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Land Use</div><div><strong>${escapeHtml(b.useDesc || "Unclassified")}</strong>${b.useCode ? ` <span class="wb-muted">(${escapeHtml(b.useCode)})</span>` : ""}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Zoning &amp; Neighborhood</div><div>${escapeHtml(b.zoning || "Unzoned / Seashore")}${b.neighborhood ? ` &nbsp;·&nbsp; ${escapeHtml(b.neighborhood)}` : ""}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Stories &amp; Architectural Style</div><div>${b.stories !== null ? `${b.stories} stories` : "Unspecified"} &nbsp;·&nbsp; ${escapeHtml(b.style || "Cape Cod")} &nbsp;·&nbsp; ${Math.round(b.areaSqFt).toLocaleString()} sq ft footprint</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Year Built</div><div>${b.yearBuilt ?? "N/A"}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Ground Elevation</div><div><strong>${activeGround}</strong> &nbsp;(${navd >= 0 ? "+" : ""}${navd.toFixed(2)} ft NAVD88 &nbsp;/&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Eave &amp; Roof Peak</div><div>+${b.eaveFt.toFixed(1)}' eave &nbsp;·&nbsp; +${b.ridgeFt.toFixed(1)}' peak (${roofLabel} roof) &nbsp;·&nbsp; Peak ${peakElev}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Parcel assessment (MassGIS)</div><div>All improvements ${formatUsd(b.bldgVal)} &nbsp;·&nbsp; Parcel total <strong>${formatUsd(b.totalVal)}</strong></div></div>
+        <div class="fact"><div class="wb-small wb-muted">Parcel LOC_ID &amp; Coordinates</div><div>${escapeHtml(b.locId || "Unparceled")} &nbsp;·&nbsp; Struct ${escapeHtml(b.id)}${formatCoordBlock(b.cx, b.cz)}</div></div>
       `;
     } else if (payload.inspKey === "townLandmark" && payload.customData) {
       const lm = payload.customData as LandmarkRecord;
@@ -302,13 +303,13 @@ export function createInspector(
 
       titleEl.textContent = lm.name;
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Landmark Category &amp; Status</div><span class="rating-pill" style="background:#38bdf8">${escapeHtml(lm.category.toUpperCase())}</span> &nbsp;<span class="rating-pill" style="background:${tideColor}">${tideText}</span></div>
-        <div class="insp-row"><div class="insp-lbl">Overview</div><div>${escapeHtml(lm.description)}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Street Address</div><div>${escapeHtml(lm.addr)}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Structure Height &amp; Peak</div><div><strong>${lm.heightFt.toFixed(1)} ft</strong> above grade &nbsp;·&nbsp; Top ${formatElev(lm.topNavd88Ft, ctx.datum, 1)}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Ground Elevation</div><div><strong>${formatElev(navd, ctx.datum, 2)}</strong> &nbsp;(${navd >= 0 ? "+" : ""}${navd.toFixed(2)} ft NAVD88 &nbsp;/&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Footprint &amp; Coordinates</div><div>${Math.round(lm.areaSqFt).toLocaleString()} sq ft &nbsp;·&nbsp; Town (${lm.townXYZ[0].toFixed(0)}, ${lm.townXYZ[2].toFixed(0)})${formatCoordBlock(lm.townXYZ[0], lm.townXYZ[2])}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Parcel LOC_ID</div><div>${escapeHtml(lm.locId || "Federal / Municipal Reserve")}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Landmark Category &amp; Status</div>${status("#38bdf8", escapeHtml(lm.category.toUpperCase()))} &nbsp;${status(tideColor, tideText)}</div>
+        <div class="fact"><div class="wb-small wb-muted">Overview</div><div>${escapeHtml(lm.description)}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Street Address</div><div>${escapeHtml(lm.addr)}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Structure Height &amp; Peak</div><div><strong>${lm.heightFt.toFixed(1)} ft</strong> above grade &nbsp;·&nbsp; Top ${formatElev(lm.topNavd88Ft, ctx.datum, 1)}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Ground Elevation</div><div><strong>${formatElev(navd, ctx.datum, 2)}</strong> &nbsp;(${navd >= 0 ? "+" : ""}${navd.toFixed(2)} ft NAVD88 &nbsp;/&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Footprint &amp; Coordinates</div><div>${Math.round(lm.areaSqFt).toLocaleString()} sq ft &nbsp;·&nbsp; Town (${lm.townXYZ[0].toFixed(0)}, ${lm.townXYZ[2].toFixed(0)})${formatCoordBlock(lm.townXYZ[0], lm.townXYZ[2])}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Parcel LOC_ID</div><div>${escapeHtml(lm.locId || "Federal / Municipal Reserve")}</div></div>
       `;
     } else if (payload.inspKey === "ccsBathy" && payload.hitPoint) {
       const cb = pierData.ccsBathy;
@@ -325,12 +326,12 @@ export function createInspector(
 
       titleEl.textContent = "CCS 2025 Harbor Floor Bathymetry";
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Interpolated model elevation</div><div><strong>${navdM.toFixed(2)} m NAVD88</strong> (6 ft runtime grid from 50 cm survey)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Converted Elevations</div><div>${navdFt >= 0 ? "+" : ""}${navdFt.toFixed(2)} ft NAVD88 &nbsp;|&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW &nbsp;|&nbsp; ${mllw >= 0 ? "+" : ""}${mllw.toFixed(2)} ft MLLW</div></div>
-        <div class="insp-row"><div class="insp-lbl">Water Depth at Current Tide (${tideInDatum >= 0 ? "+" : ""}${tideInDatum.toFixed(2)}' ${ctx.datum})</div><div><strong>${depthFt > 0 ? depthFt.toFixed(1) + " ft" : "Exposed / Dry"}</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">Location</div><div>STA ${staStr}${formatCoordBlock(payload.hitPoint.x, payload.hitPoint.z)}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Survey Metadata</div><div>Center for Coastal Studies (Oct 7 &amp; 10, 2025 · 232 lines · 2.6 km² · ${cb.validCells.toLocaleString()} grid nodes in pier window)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Authoritative Source</div><div>${cb.source}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Interpolated model elevation</div><div><strong>${navdM.toFixed(2)} m NAVD88</strong> (6 ft runtime grid from 50 cm survey)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Converted Elevations</div><div>${navdFt >= 0 ? "+" : ""}${navdFt.toFixed(2)} ft NAVD88 &nbsp;|&nbsp; ${mlw >= 0 ? "+" : ""}${mlw.toFixed(2)} ft MLW &nbsp;|&nbsp; ${mllw >= 0 ? "+" : ""}${mllw.toFixed(2)} ft MLLW</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Water Depth at Current Tide (${tideInDatum >= 0 ? "+" : ""}${tideInDatum.toFixed(2)}' ${ctx.datum})</div><div><strong>${depthFt > 0 ? depthFt.toFixed(1) + " ft" : "Exposed / Dry"}</strong></div></div>
+        <div class="fact"><div class="wb-small wb-muted">Location</div><div>STA ${staStr}${formatCoordBlock(payload.hitPoint.x, payload.hitPoint.z)}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Survey Metadata</div><div>Center for Coastal Studies (Oct 7 &amp; 10, 2025 · 232 lines · 2.6 km² · ${cb.validCells.toLocaleString()} grid nodes in pier window)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Authoritative Source</div><div>${cb.source}</div></div>
       `;
     } else if (payload.inspKey === "ccsTarget" && payload.customData) {
       const tg = payload.customData as CcsTarget;
@@ -340,34 +341,34 @@ export function createInspector(
       const depthFt = ctx.waterLevelNAVD88 - yBedNavd;
       titleEl.textContent = `Sonar Contact: ${tg.name}`;
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Classification</div><div>${tg.uclass}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Target Dimensions (Sonar)</div><div>${tg.len_m} m L × ${tg.wid_m} m W × ${tg.h_m} m H</div></div>
-        <div class="insp-row"><div class="insp-lbl">Seabed &amp; Depth</div><div>${yBedDatum >= 0 ? "+" : ""}${yBedDatum.toFixed(2)} ft ${ctx.datum} (${yBedMlw.toFixed(2)} ft MLW / ${yBedNavd.toFixed(2)} ft NAVD88 · ${depthFt > 0 ? depthFt.toFixed(1) + " ft water depth" : "Dry"})</div></div>
-        <div class="insp-row"><div class="insp-lbl">Survey Date &amp; Source</div><div>${tg.date || "2025-10"} · CCS 2025 Harbor Survey (Mooring_field_rev0.shp)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Classification</div><div>${tg.uclass}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Target Dimensions (Sonar)</div><div>${tg.len_m} m L × ${tg.wid_m} m W × ${tg.h_m} m H</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Seabed &amp; Depth</div><div>${yBedDatum >= 0 ? "+" : ""}${yBedDatum.toFixed(2)} ft ${ctx.datum} (${yBedMlw.toFixed(2)} ft MLW / ${yBedNavd.toFixed(2)} ft NAVD88 · ${depthFt > 0 ? depthFt.toFixed(1) + " ft water depth" : "Dry"})</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Survey Date &amp; Source</div><div>${tg.date || "2025-10"} · CCS 2025 Harbor Survey (Mooring_field_rev0.shp)</div></div>
       `;
     } else if (payload.inspKey === "westFloat" && payload.customData) {
       const fs = payload.customData as WestFloatSpace;
       titleEl.textContent = `Float Space ${fs.space} (West Side)`;
       bodyEl.innerHTML = `
-        <div class="insp-row"><div class="insp-lbl">Licensee</div><div>${fs.licensee}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Watersheet Footprint</div><div>${fs.width_ft} ft usable × ${fs.depth_ft} ft depth (54' grid w/ 5' side margins = 10' buffer)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Pier Chainage</div><div>ch ${fs.ch_from.toFixed(2)} – ${fs.ch_to.toFixed(2)} ft from parking bulkhead</div></div>
-        <div class="insp-row"><div class="insp-lbl">Source</div><div>MacMillan West Float Spaces 2026-10-21.gpkg &amp; 2026.10.21 Marking Plan</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Licensee</div><div>${fs.licensee}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Watersheet Footprint</div><div>${fs.width_ft} ft usable × ${fs.depth_ft} ft depth (54' grid w/ 5' side margins = 10' buffer)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Pier Chainage</div><div>ch ${fs.ch_from.toFixed(2)} – ${fs.ch_to.toFixed(2)} ft from parking bulkhead</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Source</div><div>MacMillan West Float Spaces 2026-10-21.gpkg &amp; 2026.10.21 Marking Plan</div></div>
       `;
     } else {
       const info = pierData.inspections[payload.inspKey];
       if (!info) return;
       titleEl.textContent = info.title;
       const closeUp = focusName(payload.inspKey)
-        ? `<div class="insp-row"><button type="button" class="mini-btn" style="min-height:44px;width:100%" data-focus-asset="${payload.inspKey}">Open close-up</button></div>`
+        ? `<div class="fact"><button type="button" class="wb-button" data-kind="primary" data-focus-asset="${payload.inspKey}">Open close-up</button></div>`
         : "";
       bodyEl.innerHTML = `${closeUp}
-        <div class="insp-row"><div class="insp-lbl">Zone condition · individual component rating unavailable</div><span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
-        <div class="insp-row"><div class="insp-lbl">Built / Modified</div><div>${info.built}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Dimensions</div><div>${info.dims}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Elevations</div><div>${info.elev}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Structural System</div><div>${info.structure}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Authoritative Source</div><div>${info.source}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Zone condition · individual component rating unavailable</div>${status(info.ratingColor, info.rating)}</div>
+        <div class="fact"><div class="wb-small wb-muted">Built / Modified</div><div>${info.built}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Dimensions</div><div>${info.dims}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Elevations</div><div>${info.elev}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Structural System</div><div>${info.structure}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Authoritative Source</div><div>${info.source}</div></div>
         ${drawingLink(payload.inspKey)}
       `;
     }

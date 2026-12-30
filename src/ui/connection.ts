@@ -2,7 +2,7 @@
 function notice(id: string, text: string): HTMLElement {
   const el = document.createElement("div");
   el.id = id;
-  el.className = "twin-notice";
+  el.className = "twin-float notice";
   el.setAttribute("role", "status");
   el.textContent = text;
   document.body.append(el);
@@ -28,7 +28,7 @@ export function showGraphicsNotice(text: string): void {
   const el = notice("graphics-notice", text + " ");
   const again = document.createElement("button");
   again.type = "button";
-  again.className = "mini-btn";
+  again.className = "wb-button";
   again.textContent = "Reload";
   again.onclick = () => location.reload();
   el.append(again);
