@@ -35,12 +35,12 @@ const viewName: Record<View, string> = {
   corner: "Corner", top: "Top", ferry: "Ferry side", pier: "Pier side", under: "Underneath",
 };
 const showName = {
-  deck: "Deck", hull: "Hull sides", frames: "Frames", water: "Water", surroundings: "Piles & gangways",
+  labels: "Labels", deck: "Deck", hull: "Hull sides", frames: "Frames", water: "Water", surroundings: "Piles & gangways",
   findings: "2016 inspection", sizes: "Sizes",
 };
 type Show = keyof typeof showName;
 const plain: Record<Show, boolean> = {
-  deck: true, hull: true, frames: true, water: true, surroundings: true, findings: false, sizes: false,
+  labels: true, deck: true, hull: true, frames: true, water: true, surroundings: true, findings: false, sizes: false,
 };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -180,18 +180,18 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
   for (const c of containers) {
     const mid = (c.x0 + c.x1) / 2;
     const l = label("barge-num", String(c.id), () => onHull(V([mid, deckY(mid) + .4, (c.z0 + c.z1) / 2]).add(offset(c.id))),
-      () => only !== "container", () => select(c.id));
+      () => show.labels && only !== "container", () => select(c.id));
     l.el.setAttribute("aria-label", `Container ${c.id}: ${c.name}`);
     l.el.dataset.container = String(c.id);
     fixed.push(l);
   }
-  for (const p of piles) fixed.push(label("barge-tag", p.id, () => inRoot([p.x, 24.5, p.z]), around));
+  for (const p of piles) fixed.push(label("barge-tag", p.id, () => inRoot([p.x, 24.5, p.z]), () => show.labels && around()));
   findings2016.forEach((f, i) => fixed.push(label("barge-found", String(i + 1),
     () => (f.at[2] < -10 ? inRoot(f.at) : onHull(V(f.at).add(offset(f.in)))),
     () => show.findings && (only === "container" ? f.in === selected : f.in !== undefined || pull < .02))));
   for (const { at } of bargeStructure.corners) {
     const l = label("barge-size", "", () => onHull(V([at[0], at[1] + .3, at[2]])), () => {
-      if (!flooded.size || sinks || !whole()) return false;
+      if (!show.labels || !flooded.size || sinks || !whole()) return false;
       const y = aboveWater(plane, at);
       l.el.textContent = small() ? `${feetInches(Math.abs(y))}${y < -.04 ? " under" : ""}` : height(y);
       return true;
@@ -199,7 +199,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     fixed.push(l);
   }
   const help = label("barge-load", "", () => model.side.localToWorld(V([8, 5.5, -16])), () => {
-    if (!rest?.hinges || !flooded.size || !around()) return false;
+    if (!show.labels || !rest?.hinges || !flooded.size || !around()) return false;
     const t = rest.hinges[0] + rest.hinges[1];
     help.el.textContent = `${small() ? "" : t < 0 ? "Side barge pulls down " : "Side barge holds up "}${Math.abs(t).toFixed(0)} tons`;
     return true;
@@ -715,7 +715,8 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     active = -1;
     pull = 0;
     placing = false;
-    show = { ...plain };
+    // Hidden labels stay hidden the next time the controls open.
+    show = { ...plain, labels: show.labels };
     labels.hidden = true;
     panel.classList.remove("barge-sheet");
     clearTimeout(following);

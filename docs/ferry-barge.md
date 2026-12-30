@@ -19,7 +19,7 @@ Those photos put the whole pier model about 20' from its true position on the ma
 
 ## Controls
 
-**Show.** Hide the deck or hull to see the frames, take the water away, pull the containers apart, or show **Only the barge** without the pier and harbor. **Underneath** needs that last one, so it turns it on.
+**Show.** Turn off **Labels** to hide the container numbers, pile names and the heights and load that appear when a container is flooded. Damage marks, **2016 inspection** and **Sizes** are separate. Hide the deck or hull to see the frames, take the water away, pull the containers apart, or show **Only the barge** without the pier and harbor. **Underneath** needs that last one, so it turns it on.
 
 ## Dimensions
 

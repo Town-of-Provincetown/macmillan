@@ -544,6 +544,15 @@ def run_block_c(browser: Browser, base_url: str) -> dict[str, Any]:
         open_local_3d(page, base_url + "?asset=elec-panel-thead")
         expect(page.locator("#inspector.open")).to_be_visible()
 
+        # The Labels button hides the names on the Ferry Barge.
+        open_local_3d(page, base_url + "?focus=ferryBarge")
+        names = page.locator(".barge-labels > :not([hidden])")
+        expect(names).not_to_have_count(0)
+        page.locator('#insp-body [data-show="labels"]').click()
+        expect(names).to_have_count(0)
+        page.locator('#insp-body [data-show="labels"]').click()
+        expect(names).not_to_have_count(0)
+
         # Tab suspension (visibilitychange) dt clamping & no NaNs
         page.evaluate("""() => {
             Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
