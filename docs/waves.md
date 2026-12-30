@@ -2,7 +2,9 @@
 
 The **Scenarios** screen gives a wave height and period for any wind and water level. Use it to compare scenarios. It is not a forecast.
 
-## Method
+There are two methods. **Formulas** is quick and works for any setting. **SWAN model** is slower to make and shows more of what the harbor does. **Compare** shows both.
+
+## The formulas
 
 | Step | Source |
 | --- | --- |
@@ -13,6 +15,19 @@ The **Scenarios** screen gives a wave height and period for any wind and water l
 
 The code is in [waves.ts](../src/sim/waves.ts). [verify_waves.mjs](../scripts/verify_waves.mjs) checks the formulas against published values.
 It also compares them with the Shore Protection Manual (1984), equations 3-39 and 3-40. The manual gives waves up to 40% higher.
+
+## The SWAN model
+
+[SWAN](https://gitlab.tudelft.nl/citg/wavemodels/swan) is the wave model of Delft University of Technology, version 41.51. It was run ahead of time, not in the browser.
+
+1. The first run covers Cape Cod Bay. Each cell is 500 m wide. The depths come from NOAA's DEM mosaic.
+2. The second run covers the harbor, with the waves of the first run at its edge. It uses the 70 ft grid of Digital Twin.
+3. The runs cover 12 wind directions, 3 speeds (15, 30 and 60 kt) and 3 water levels (0, 9.3 and 14.45 ft MLW).
+4. For other settings, Digital Twin mixes the nearest runs. Outside the range, it uses the last run.
+
+SWAN turns and slows the waves as the bottom rises. It also spreads them behind Long Point, which the formulas do less.
+The breakwaters and the attenuator use the same formulas as above.
+[build_wave_tables.py](../pipeline/build_wave_tables.py) makes the files. [verify_wave_tables.mjs](../scripts/verify_wave_tables.mjs) checks them.
 
 ## Inputs
 
