@@ -722,6 +722,19 @@ def run_block_e(browser: Browser, subpath_url: str) -> dict[str, Any]:
         page.wait_for_function("h => Math.abs(__PTOWN_APP__.marineOps.state.waves[0].heightFt - h) < 1e-6", arg=south["Off the T-Head"])
         page.click("#compare-clear")
         expect(page.locator("#compare-table")).to_be_hidden()
+        # SWAN beside the formulas. The address keeps the choice.
+        open_local_3d(page, subpath_url + "?scenarios=level435-wind180x30-swan")
+        page.wait_for_function("() => __PTOWN_APP__.marineOps.state.waveModel === 'swan'")
+        page.click("#wave-models [data-waves=both]")
+        expect(page.locator("#wave-table tr")).to_have_count(9)
+        both = page.evaluate("() => __PTOWN_APP__.marineOps.state.waveModels")
+        assert [w["place"] for w in both["swan"]] == [w["place"] for w in both["formulas"]]
+        assert 1.5 < both["swan"][0]["heightFt"] < 2, both["swan"][0]
+        page.locator("#wind-speed").fill("65")
+        expect(page.locator("#wave-note")).to_be_visible()
+        page.click("#wave-models [data-waves=formulas]")
+        expect(page.locator("#wave-note")).to_be_hidden()
+        expect(page.locator("#wave-table tr")).to_have_count(8)
         page.locator("#wind-dial").click(position={"x": 85, "y": 46})
         page.wait_for_function("() => __PTOWN_APP__.marineOps.state.activeWindDirDeg === 90")
 
