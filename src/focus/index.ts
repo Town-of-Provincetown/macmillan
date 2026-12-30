@@ -37,6 +37,7 @@ function teardown(): void {
 function plainUrl(): string {
   const url = new URL(location.href);
   url.searchParams.delete("focus");
+  url.searchParams.delete("at");
   url.hash = "";
   return url.href;
 }
@@ -81,7 +82,8 @@ export async function openFocus(id: string, direct = false): Promise<void> {
   if (twin && !direct) {
     // WoodBlock may have asked for this close-up, and then the address already names it.
     const was = twin.route();
-    twin.set(path);
+    // It can also hold details of the close-up. Leave them for it to read.
+    if (new URLSearchParams(location.search).get("focus") !== id) twin.set(path);
     if (was !== twin.route()) before = was;
   } else if (!direct) {
     const url = new URL(location.href);

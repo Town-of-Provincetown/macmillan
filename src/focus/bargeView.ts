@@ -9,6 +9,7 @@ import {
 } from "./bargeShape";
 import { LEVEL, aboveWater, type Plane, type Rest } from "../structure/buoyancy";
 import { bargeStructure, floatRest, sideStructure } from "./bargeFloat";
+import { bargeAddress, readBargeAddress } from "./bargeAddress";
 import type { FocusHandle } from "./index";
 import "./focus.css";
 
@@ -99,8 +100,19 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   let marks: Mark[] = [];
   let fromLink = false;
 
-  /** Marks live in this browser and after the #, which is never sent to a server. */
+  /** Marks live in this browser and in WoodBlock's address, or after the # on this page. */
   function load() {
+    const at = readBargeAddress(new URLSearchParams(location.search).get("at") ?? "");
+    if (at) {
+      ({ marks, joined } = at);
+      flooded.clear();
+      at.flooded.forEach(id => flooded.add(id));
+      // The address also follows this browser's own marks. Then it isn't someone else's link.
+      let own: string | null = null;
+      try { own = localStorage.getItem(STORE); } catch { /* Private window */ }
+      fromLink = own !== hash();
+      return;
+    }
     fromLink = /^#(marks|wet|side)=/.test(location.hash);
     let text = location.hash.slice(1);
     if (!fromLink) try { text = localStorage.getItem(STORE) ?? ""; } catch { /* Private window */ }
@@ -117,17 +129,33 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   function save() {
     // Editing someone else's link must not replace this browser's own marks.
     if (!fromLink) try { localStorage.setItem(STORE, hash()); } catch { /* Private window */ }
+    if (window.twinAddress) return follow(300);
     const url = new URL(location.href);
+    url.searchParams.delete("at");
     url.hash = hash();
     history.replaceState(history.state, "", url);
   }
-  const hash = () => [
-    marks.length ? "marks=" + encodeMarks(marks) : "",
-    flooded.size ? "wet=" + [...flooded].sort().join("") : "",
-    joined ? "" : "side=0",
-  ].filter(Boolean).join("&");
-  /** Leaves out settings that belong to this window, such as WoodBlock's frame options. */
+  let following = 0;
+  /** WoodBlock's address follows what is set here, once WoodBlock is ready for it. */
+  function follow(ms: number) {
+    clearTimeout(following);
+    following = window.setTimeout(() => {
+      if (!window.woodblock) return follow(1000);
+      const nothing = !hash() && !fromLink;
+      window.twinAddress?.set((!nothing && bargeAddress({ flooded, joined, marks })) || "ferry-barge");
+    }, ms);
+  }
+  function hash() {
+    return [
+      marks.length ? "marks=" + encodeMarks(marks) : "",
+      flooded.size ? "wet=" + [...flooded].sort().join("") : "",
+      joined ? "" : "side=0",
+    ].filter(Boolean).join("&");
+  }
   function shareUrl() {
+    const path = bargeAddress({ flooded, joined, marks });
+    if (path && window.twinAddress) return new URL("#/digital-twin/" + path, parent.location.href).href;
+    // Outside WoodBlock, or too many marks for its address. This page's own address has no limit.
     const url = new URL(location.pathname, location.origin);
     url.searchParams.set("focus", "ferryBarge");
     url.hash = hash();
@@ -639,9 +667,12 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
   look("corner");
   if (!wait && tween) { (tween as { t: number }).t = .5; }
   $(".fv-close").focus();
+  // Marks kept in this browser show in the address too, so it can be sent as it is.
+  if (window.twinAddress) follow(1000);
 
   return {
     destroy() {
+      clearTimeout(following);
       cancelAnimationFrame(frame);
       frame = -1;
       watcher.disconnect();

@@ -13,20 +13,35 @@
   const sections = ['asset', 'focus', 'scenarios']
   // The screens in the Digital Twin menu have short addresses.
   const menu = {'ferry-barge': 'focus/ferryBarge', scenarios: 'scenarios/start'}
-  const full = path => menu[path] || path
-  const short = path => Object.keys(menu).find(id => menu[id] === path) || path
+  // A close-up can add its own details, such as ferry-barge/wet14 for two flooded
+  // containers. Here they are &at=wet14.
+  const swap = (path, from, to) => path === from ? to
+    : from.startsWith('focus/') || to.startsWith('focus/') ? path.startsWith(from + '/') ? to + path.slice(from.length) : null
+    : null
+  const full = path => Object.keys(menu).map(id => swap(path, id, menu[id])).find(Boolean) || path
+  const short = path => Object.keys(menu).map(id => swap(path, menu[id], id)).find(Boolean) || path
   const named = id => /^[a-z0-9-]{1,90}$/i.test(id || '')
   const route = () => {
     const now = new URLSearchParams(location.search)
     const section = sections.find(s => named(now.get(s)))
-    return section ? short(section + '/' + now.get(section)) : 'home'
+    if (!section) return 'home'
+    const at = section === 'focus' && now.get('at')
+    return short(section + '/' + now.get(section) + (at ? '/' + at : ''))
   }
   if (!query.has('embed')) {
     // The plain address, an asset, a close-up and the retired 2D map, board and
     // relay addresses move to WoodBlock. Shared views stay here for now.
-    const path = route()
-    const known = [...query.keys()].every(k => [...sections, 'map', 'mode', 'relay'].includes(k))
-    if (known && !location.hash && top === window && navigator.onLine &&
+    let path = route()
+    const known = [...query.keys()].every(k => [...sections, 'at', 'map', 'mode', 'relay'].includes(k))
+    // Barge links used to keep flooding and marks after #.
+    const old = new URLSearchParams(location.hash.slice(1))
+    const barge = path === 'ferry-barge' && ['marks', 'wet', 'side'].some(k => old.has(k))
+    if (barge) {
+      const marks = (old.get('marks') || '').replace(/-/g, '-0').replace(/_/g, '-1')
+      path += '/' + (old.get('wet') ? 'wet' + old.get('wet') : 'dry') +
+        (old.get('side') === '0' ? '-noside' : '') + (marks && '/' + marks)
+    }
+    if (known && (!location.hash || (barge && path.length <= 2000 && /^[a-z0-9/-]+$/i.test(path))) && top === window && navigator.onLine &&
         location.hostname === 'town-of-provincetown.github.io' && location.pathname === '/macmillan/') {
       location.replace('/woodblock/#/digital-twin' + (path === 'home' ? '' : '/' + path))
     }
@@ -34,24 +49,26 @@
   }
   if (query.get('embed') !== 'woodblock' || parent === window) return
   const show = path => {
-    const [section, id] = full(path).split('/')
+    const [section, id, ...at] = full(path).split('/')
     const url = new URL(location.href)
     url.hash = ''
-    for (const s of sections) url.searchParams.delete(s)
+    for (const s of [...sections, 'at']) url.searchParams.delete(s)
     if (id) url.searchParams.set(section, id)
+    if (at.length) url.searchParams.set('at', at.join('/'))
     history.replaceState(history.state, '', url)
   }
   const valid = path => {
-    const [section, id, more] = full(path).split('/')
-    return path === 'home' || (sections.includes(section) && named(id) && !more)
+    const [section, id, ...at] = full(path).split('/')
+    return path === 'home' || (sections.includes(section) && named(id) &&
+      at.length <= (section === 'focus' ? 2 : 0) && at.every(s => /^[a-z0-9-]+$/i.test(s)))
   }
-  // The frame address first holds only the last part, so read the rest from WoodBlock.
+  // The frame address first leaves out the section, so read the rest from WoodBlock.
   // This opens the right screen at once instead of loading the pier first.
   const outer = () => {
     try { return parent.location.hash.replace(/^#\/digital-twin\/?/, '') || 'home' } catch { return '' }
   }
   const first = location.hash.slice(1)
-  if (named(first) && outer().split('/').pop() === first && valid(outer())) show(outer())
+  if (first && ('/' + outer()).endsWith('/' + first) && valid(outer())) show(outer())
   // The twin calls set() when a person opens or closes a screen here. Change this
   // address first: WoodBlock sends it back, and go() then has nothing to do.
   // WoodBlock keeps the history, so this frame never adds an entry of its own.

@@ -32,7 +32,7 @@ Capacity is the gross volume up to the deck. Frames and ballast are not subtract
 
 **Keys.** W A S D or the arrow keys move along the water, Q and E move down and up, and Shift is faster. The mouse orbits and zooms.
 
-**Damage marks.** Choose **Mark damage** and tap the steel, or type tape measurements to move a mark. Marks stay in that browser and in the copied link, after the `#`, which browsers don't send to the server. Anyone with the link can read them.
+**Damage marks.** Choose **Mark damage** and tap the steel, or type tape measurements to move a mark. Marks and flooding stay in that browser and in the address, after the `#`, which browsers don't send to the server. Anyone with the link can read them. WoodBlock's address follows them, such as `#/digital-twin/ferry-barge/wet14` for containers 1 and 4 flooded ([bargeAddress.ts](../src/focus/bargeAddress.ts)). Older links with marks after `#` on this page forward there. Marks too long for a 2,000-character address stay on this page's own link.
 
 ## Add an asset
 

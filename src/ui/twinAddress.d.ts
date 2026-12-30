@@ -6,4 +6,6 @@ interface Window {
     /** Name the screen a person just opened, so WoodBlock's address follows. */
     set(path: string): void;
   };
+  /** WoodBlock's own script, once it has loaded. */
+  woodblock?: object;
 }
