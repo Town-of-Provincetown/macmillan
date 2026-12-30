@@ -34,6 +34,7 @@ import {
   fetchInt16Grid,
   type AdaptationScenarioManager,
 } from "./scenarios";
+import { status } from "../ui/status";
 
 export class GridUnavailable extends Error {}
 
@@ -1332,11 +1333,11 @@ export async function createFloodEngine(params: {
     return {
       title: spec.name,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Adaptation Project Status</div><span class="rating-pill" style="background:${isActive ? "#10b981" : "#64748b"}">${isActive ? "ACTIVE IN SIMULATION" : "INACTIVE"}</span></div>
-        <div class="insp-row"><div class="insp-lbl">Design Crest Elevation</div><div><strong>${crestActive >= 0 ? "+" : ""}${crestActive.toFixed(1)} ft ${ctx.datum}</strong> &nbsp;(+${spec.crestFt.toFixed(1)} ft NAVD88 / +${crestMlw.toFixed(1)} ft MLW)</div></div>
-        <div class="insp-row"><div class="insp-lbl">Alignment Length &amp; Footprint</div><div>${Math.round(lenFt).toLocaleString()} linear ft &nbsp;·&nbsp; ${spec.widthFt.toFixed(0)} ft berm/barrier width</div></div>
-        <div class="insp-row"><div class="insp-lbl">Modeled change with this project alone</div><div>${currentFloodMode === "connected" ? `At ${W.toFixed(2)} ft NAVD88, exposure decreases by ${savedB} structures and ${savedMi.toFixed(2)} mi of roads. Assessed value of affected parcels decreases by $${savedValM.toFixed(1)}M. This is a screening model, not a damage estimate.` : "No barrier comparison in MC-FRM."}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Engineering Scope</div><div>${spec.description}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Adaptation Project Status</div>${status(isActive ? "#10b981" : "#64748b", isActive ? "ACTIVE IN SIMULATION" : "INACTIVE")}</div>
+        <div class="fact"><div class="wb-small wb-muted">Design Crest Elevation</div><div><strong>${crestActive >= 0 ? "+" : ""}${crestActive.toFixed(1)} ft ${ctx.datum}</strong> &nbsp;(+${spec.crestFt.toFixed(1)} ft NAVD88 / +${crestMlw.toFixed(1)} ft MLW)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Alignment Length &amp; Footprint</div><div>${Math.round(lenFt).toLocaleString()} linear ft &nbsp;·&nbsp; ${spec.widthFt.toFixed(0)} ft berm/barrier width</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Modeled change with this project alone</div><div>${currentFloodMode === "connected" ? `At ${W.toFixed(2)} ft NAVD88, exposure decreases by ${savedB} structures and ${savedMi.toFixed(2)} mi of roads. Assessed value of affected parcels decreases by $${savedValM.toFixed(1)}M. This is a screening model, not a damage estimate.` : "No barrier comparison in MC-FRM."}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Engineering Scope</div><div>${spec.description}</div></div>
       `,
     };
   });
@@ -1355,13 +1356,13 @@ export async function createFloodEngine(params: {
       ? townToStatePlane(payload.hitPoint.x, payload.hitPoint.z)
       : [0, 0];
 
-    let statusHtml = `<span class="rating-pill" style="background:#22c55e">PASSABLE / DRY</span>`;
+    let statusHtml = status("#22c55e", "PASSABLE / DRY");
     if (tel?.mitigatedFlooded) {
       const d = Math.max(tel.coastalDepthFt, tel.livePondDepthFt);
       const col = d > 2.0 ? "#ef4444" : "#fb7185";
-      statusHtml = `<span class="rating-pill" style="background:${col}">${d >= EGRESS_IMPASSABLE_DEPTH_FT ? "IMPASSABLE" : "SHALLOW WATER"} (${d.toFixed(1)}' depth)</span>`;
+      statusHtml = status(col, `${d >= EGRESS_IMPASSABLE_DEPTH_FT ? "IMPASSABLE" : "SHALLOW WATER"} (${d.toFixed(1)}' depth)`);
     } else if (tel?.savedByBarrier) {
-      statusHtml = `<span class="rating-pill" style="background:#34d399">PROTECTED BY BARRIER (Baseline Reach +${tel.baselineMinReach.toFixed(1)}' → +${tel.mitigatedMinReach.toFixed(1)}')</span>`;
+      statusHtml = status("#34d399", `PROTECTED BY BARRIER (Baseline Reach +${tel.baselineMinReach.toFixed(1)}' → +${tel.mitigatedMinReach.toFixed(1)}')`);
     }
 
     const expRow = exposure.roads.find((r) => r.id === seg.id);
@@ -1375,12 +1376,12 @@ export async function createFloodEngine(params: {
     return {
       title: seg.name || `Road Segment ${seg.id}`,
       html: `
-        <div class="insp-row"><div class="insp-lbl">Corridor Flood Status</div>${statusHtml}</div>
-        <div class="insp-row"><div class="insp-lbl">Road Class &amp; Egress Corridor</div><div><strong>${seg.cls.toUpperCase()}</strong> &nbsp;·&nbsp; ${tagTxt}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Geometry &amp; Grade</div><div>${Math.round(seg.lengthFt).toLocaleString()} ft length · ${seg.widthFt.toFixed(0)}' width<br>Grade ${minActive >= 0 ? "+" : ""}${minActive.toFixed(1)}' to ${maxActive >= 0 ? "+" : ""}${maxActive.toFixed(1)}' ${ctx.datum} (${seg.minElevFt.toFixed(1)}'–${seg.maxElevFt.toFixed(1)}' NAVD88)</div></div>
-        <div class="insp-row"><div class="insp-lbl">MC-FRM 1% Flood Depths</div><div>2030: <strong>${tel ? tel.mcfrm[0].toFixed(1) : "0.0"}'</strong> &nbsp;·&nbsp; 2050: <strong>${tel ? tel.mcfrm[1].toFixed(1) : "0.0"}'</strong> &nbsp;·&nbsp; 2070: <strong>${tel ? tel.mcfrm[2].toFixed(1) : "0.0"}'</strong></div></div>
-        <div class="insp-row"><div class="insp-lbl">FEMA NFHL Zone &amp; Drainage</div><div><strong>${femaTxt}</strong><br>Compound Pit Max: ${tel ? tel.pitFt.toFixed(1) : "0.0"}' ${tel && tel.livePondDepthFt > 0 ? `(Live Ponding ${tel.livePondDepthFt.toFixed(1)}')` : ""}</div></div>
-        ${payload.hitPoint ? `<div class="insp-row"><div class="insp-lbl">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</div></div>` : ""}
+        <div class="fact"><div class="wb-small wb-muted">Corridor Flood Status</div>${statusHtml}</div>
+        <div class="fact"><div class="wb-small wb-muted">Road Class &amp; Egress Corridor</div><div><strong>${seg.cls.toUpperCase()}</strong> &nbsp;·&nbsp; ${tagTxt}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Geometry &amp; Grade</div><div>${Math.round(seg.lengthFt).toLocaleString()} ft length · ${seg.widthFt.toFixed(0)}' width<br>Grade ${minActive >= 0 ? "+" : ""}${minActive.toFixed(1)}' to ${maxActive >= 0 ? "+" : ""}${maxActive.toFixed(1)}' ${ctx.datum} (${seg.minElevFt.toFixed(1)}'–${seg.maxElevFt.toFixed(1)}' NAVD88)</div></div>
+        <div class="fact"><div class="wb-small wb-muted">MC-FRM 1% Flood Depths</div><div>2030: <strong>${tel ? tel.mcfrm[0].toFixed(1) : "0.0"}'</strong> &nbsp;·&nbsp; 2050: <strong>${tel ? tel.mcfrm[1].toFixed(1) : "0.0"}'</strong> &nbsp;·&nbsp; 2070: <strong>${tel ? tel.mcfrm[2].toFixed(1) : "0.0"}'</strong></div></div>
+        <div class="fact"><div class="wb-small wb-muted">FEMA NFHL Zone &amp; Drainage</div><div><strong>${femaTxt}</strong><br>Compound Pit Max: ${tel ? tel.pitFt.toFixed(1) : "0.0"}' ${tel && tel.livePondDepthFt > 0 ? `(Live Ponding ${tel.livePondDepthFt.toFixed(1)}')` : ""}</div></div>
+        ${payload.hitPoint ? `<div class="fact"><div class="wb-small wb-muted">Coordinates (EPSG:2249)</div><div>E ${spE.toFixed(1)} ft, N ${spN.toFixed(1)} ft</div></div>` : ""}
       `,
     };
   });

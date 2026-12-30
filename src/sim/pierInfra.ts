@@ -1601,7 +1601,7 @@ export async function createPierInfraController(params: {
     if (controls.tPhi < 0.35 || controls.tPhi > 1.32) controls.tPhi = 1.04;
     document
       .querySelectorAll<HTMLElement>("#board-views-popover [data-cam]")
-      .forEach((b) => b.classList.remove("active"));
+      .forEach((b) => b.setAttribute("aria-pressed", "false"));
     inspector.open({ inspKey: "pierInfra", customData: asset }, getCtx());
     return true;
   }
@@ -1625,14 +1625,14 @@ export async function createPierInfraController(params: {
 
     const upstreamHtml = asset.upstreamId
       ? upstreamAsset
-        ? `<strong>${escapeHtml(upstreamAsset.name)}</strong> <span style="color:var(--muted)">(${escapeHtml(asset.upstreamId)})</span>` +
+        ? `<strong>${escapeHtml(upstreamAsset.name)}</strong> <span class="wb-muted">(${escapeHtml(asset.upstreamId)})</span>` +
           (upstreamChain.length > 1
-            ? `<br><span style="color:var(--muted)">Path: ${upstreamChain
+            ? `<br><span class="wb-muted">Path: ${upstreamChain
                 .map((u) => escapeHtml(u.assetId))
                 .join(" → ")}</span>`
             : "")
-        : `<span style="color:var(--muted)">${escapeHtml(asset.upstreamId)} (Unlinked)</span>`
-      : `<span style="color:var(--muted)">Root Source (No Upstream)</span>`;
+        : `<span class="wb-muted">${escapeHtml(asset.upstreamId)} (Unlinked)</span>`
+      : `<span class="wb-muted">Root Source (No Upstream)</span>`;
 
     const dimsHtml =
       asset.geometryKind === "line"
@@ -1649,13 +1649,13 @@ export async function createPierInfraController(params: {
     return {
       title: asset.name,
       html: `
-        <div class="insp-row"><div class="insp-lbl">System &amp; Asset Type</div><div><span class="rating-pill" style="background:${sysMeta.hex};color:#07111e">${escapeHtml(sysMeta.label)}</span> &nbsp;<strong>${escapeHtml(typeLabel)}</strong> <span style="color:var(--muted)">(${escapeHtml(asset.assetId)})</span></div></div>
-        <div class="insp-row"><div class="insp-lbl">Mount &amp; Geometry</div><div><strong>${escapeHtml(mountLabel)}</strong>${asset.floatGroupId ? ` <span style="color:var(--muted)">(${escapeHtml(asset.floatGroupId)})</span>` : ""}<br>${dimsHtml}${asset.mount === "buried" ? ` · Bury ${asset.buryDepthFt.toFixed(1)} ft` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">Elevation</div><div><strong>${activeElev}</strong> (${asset.elevNavd88Ft >= 0 ? "+" : ""}${asset.elevNavd88Ft.toFixed(2)}' NAVD88 / ${mlwElev >= 0 ? "+" : ""}${mlwElev.toFixed(2)}' MLW)<br><span style="color:var(--muted)">${freeboardBadge}</span></div></div>
-        <div class="insp-row"><div class="insp-lbl">Upstream Link</div><div>${upstreamHtml}${downstreamIds.length > 0 ? `<br><span style="color:var(--muted)">Feeds ${downstreamIds.length} downstream asset${downstreamIds.length === 1 ? "" : "s"}</span>` : ""}</div></div>
-        <div class="insp-row"><div class="insp-lbl">As-Built Reference</div><div>${escapeHtml(asset.asBuiltRef || "N/A")}</div></div>
-        ${asset.notes ? `<div class="insp-row"><div class="insp-lbl">Notes</div><div>${escapeHtml(asset.notes)}</div></div>` : ""}
-        <div class="insp-row"><div class="insp-lbl">Source &amp; Coordinates</div><div>${escapeHtml(asset.source)}${formatCoordBlock(asset.centerTown[0], asset.centerTown[2])}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">System &amp; Asset Type</div><div><i class="swatch" style="background:${sysMeta.hex}"></i> ${escapeHtml(sysMeta.label)} &nbsp;<strong>${escapeHtml(typeLabel)}</strong> <span class="wb-muted">(${escapeHtml(asset.assetId)})</span></div></div>
+        <div class="fact"><div class="wb-small wb-muted">Mount &amp; Geometry</div><div><strong>${escapeHtml(mountLabel)}</strong>${asset.floatGroupId ? ` <span class="wb-muted">(${escapeHtml(asset.floatGroupId)})</span>` : ""}<br>${dimsHtml}${asset.mount === "buried" ? ` · Bury ${asset.buryDepthFt.toFixed(1)} ft` : ""}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">Elevation</div><div><strong>${activeElev}</strong> (${asset.elevNavd88Ft >= 0 ? "+" : ""}${asset.elevNavd88Ft.toFixed(2)}' NAVD88 / ${mlwElev >= 0 ? "+" : ""}${mlwElev.toFixed(2)}' MLW)<br><span class="wb-muted">${freeboardBadge}</span></div></div>
+        <div class="fact"><div class="wb-small wb-muted">Upstream Link</div><div>${upstreamHtml}${downstreamIds.length > 0 ? `<br><span class="wb-muted">Feeds ${downstreamIds.length} downstream asset${downstreamIds.length === 1 ? "" : "s"}</span>` : ""}</div></div>
+        <div class="fact"><div class="wb-small wb-muted">As-Built Reference</div><div>${escapeHtml(asset.asBuiltRef || "N/A")}</div></div>
+        ${asset.notes ? `<div class="fact"><div class="wb-small wb-muted">Notes</div><div>${escapeHtml(asset.notes)}</div></div>` : ""}
+        <div class="fact"><div class="wb-small wb-muted">Source &amp; Coordinates</div><div>${escapeHtml(asset.source)}${formatCoordBlock(asset.centerTown[0], asset.centerTown[2])}</div></div>
       `,
     };
   });

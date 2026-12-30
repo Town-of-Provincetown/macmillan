@@ -17,6 +17,13 @@
 /* In the panel */
 .barge-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .barge-buttons > * { flex: 1 1 auto; }
+.wb .barge-pick { justify-self: stretch; }
+.wb .inspector .barge-pull { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 8px; }
+.wb .barge-pull output { font-size: 13px; }
+.barge-pull input { grid-column: 1 / -1; }
+.wb .barge-corners tr { display: table-row; }
+.wb .barge-corners :is(th, td) { display: table-cell; padding: 5px 0 5px 8px; border: 0; }
+.wb .barge-corners th { padding-left: 0; }
 .barge-corners td { text-align: right; white-space: nowrap; }
 .barge-corners .low td:last-child { color: var(--wb-stop); font-weight: 650; }
 @media (max-width: 820px) {

@@ -9,6 +9,7 @@ import type { PierInfraController } from "../sim/pierInfra";
 import type { InspectorController } from "./inspector";
 import type { AppController } from "./controls";
 import { initProfile, type SectionState } from "./profile";
+import { status } from "./status";
 
 export function initSection(
   scene: SceneContext, data: PierData, app: AppController,
@@ -102,8 +103,8 @@ export function initSection(
     return {
       title: `${customData}${id}`,
       html: `<p>No individual assessment or inspection date available for this component.</p>
-        <div class="insp-row"><div class="insp-lbl">Zone condition · ${info.title}</div>
-        <span class="rating-pill" style="background:${info.ratingColor}">${info.rating}</span></div>
+        <div class="fact"><div class="wb-small wb-muted">Zone condition · ${info.title}</div>
+        ${status(info.ratingColor, info.rating)}</div>
         <p>${info.structure}</p><p>${info.source}</p>${drawingLink(zone)}`
     };
   });

@@ -106,6 +106,12 @@ async def verify(page, base_url):
     await page.locator('#startup button[data-layer-name="Infrastructure"]').click()
     await page.wait_for_function("!!window.__PTOWN_APP__")
     assert await page.evaluate("__PTOWN_APP__.inspector.selectedId()") == "infra:elec-panel-thead"
+    # A click on Pier while the page loads must leave its panel open.
+    await page.goto(base_url + "?mode=desktop")
+    await page.get_by_role("button", name="Pier", exact=True).click()
+    assert not await page.evaluate("!!window.__PTOWN_APP__"), "The click must come before the tools are ready"
+    await page.wait_for_function("!!window.__PTOWN_APP__")
+    await expect(page.locator("#drawer")).not_to_have_class(re.compile("collapsed"))
     assert not errors, errors
     print("Early orbit, flood recovery, queued controls and prioritized asset and scenario links passed.")
 

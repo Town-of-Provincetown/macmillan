@@ -118,7 +118,7 @@ export function installScreen(params: {
   }, true);
   function syncCamActive(camName: string | null) {
     views.querySelectorAll<HTMLElement>("[data-cam]").forEach(b =>
-      b.classList.toggle("active", camName !== null && b.dataset.cam === camName));
+      b.setAttribute("aria-pressed", String(camName !== null && b.dataset.cam === camName)));
   }
 
   // Full screen
@@ -188,7 +188,7 @@ export function installScreen(params: {
     document.body.classList.toggle("perf-balanced", state.perfProfile === "balanced");
     sceneCtx.setPerfProfile(state.perfProfile, !urlPerf && state.perfPreference === "auto");
     document.querySelectorAll<HTMLElement>("#perf-profile-grid [data-perf-pref]").forEach(b =>
-      b.classList.toggle("active", b.dataset.perfPref === state.perfPreference));
+      b.setAttribute("aria-pressed", String(b.dataset.perfPref === state.perfPreference)));
     requestAnimationFrame(onLayoutChange);
   }
   el("perf-profile-grid").addEventListener("click", e => {

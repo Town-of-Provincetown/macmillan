@@ -291,7 +291,6 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     controls.tTheta = theta + Math.round((controls.theta - theta) / turn) * turn;
     controls.tPhi = Math.min(controls.maxPhi, Math.max(.01, Math.acos(THREE.MathUtils.clamp(dir.y, -1, 1))));
     document.querySelectorAll<HTMLElement>("#board-views-popover [data-cam]").forEach(b => {
-      b.classList.remove("active");
       b.setAttribute("aria-pressed", "false");
     });
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -508,14 +507,14 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
         : "<b>Without it, the calculation finds no level where the main barge can float.</b>"}</p>`;
   }
   const oneOf = (name: string, list: [string, string, boolean][], cols: number) =>
-    `<div class="wb-choices cols-${cols}">${list.map(([id, text, on]) =>
+    `<div class="wb-choices barge-pick cols-${cols}">${list.map(([id, text, on]) =>
       `<button type="button" data-${name}="${id}" aria-pressed="${on}">${text}</button>`).join("")}</div>`;
   function viewRows() {
     return `<div class="wb-stack"><h3>Look from</h3><div class="barge-buttons">${(Object.keys(viewName) as View[])
         .map(v => btn(viewName[v], `data-view="${v}"`)).join("")}</div></div>
       <div class="wb-stack"><h3>Show</h3><div class="barge-buttons">${btn("Only the barge", `data-act="only" aria-pressed="${only !== ""}"`)}${
         (Object.keys(showName) as Show[]).map(s => btn(showName[s], `data-show="${s}" aria-pressed="${show[s]}"`)).join("")}</div>
-      <div class="wb-range"><span>Pull apart</span><output>${Math.round(pull * 100)}%</output>
+      <div class="wb-range barge-pull"><span>Pull apart</span><output>${Math.round(pull * 100)}%</output>
         <input type="range" name="pull" aria-label="Pull apart" min="0" max="1" step="0.01" value="${pull}" ${only === "container" ? "disabled" : ""}></div></div>`;
   }
   const footer = `<p class="wb-small wb-muted"><a href="${bargeDrawings}" target="_blank" rel="noopener">Drawings (PDF)</a> · 2003 as-built sheet 35 and 2016 inspection</p>`;

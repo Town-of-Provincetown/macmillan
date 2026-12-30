@@ -192,18 +192,14 @@ export async function createSearchBar(params: {
     currentMatches = [];
     activeIndex = -1;
     resultsEl.innerHTML = `
-      <div class="search-chips-section">
-        <div class="search-chips-title">Quick Jump — No Keyboard Needed</div>
-        <div class="search-chips-grid">
+      <div class="wb-small wb-muted">Go to</div>
           ${QUICK_JUMP_DESTINATIONS.map(
             (d) =>
-              `<button type="button" class="search-chip" data-quick-id="${escapeHtml(d.id)}">
+              `<button type="button" class="wb-result" data-quick-id="${escapeHtml(d.id)}">
                 <span>${escapeHtml(d.label)}</span>
-                <span class="search-tag${d.id === "cam:overview" ? "" : " lm"}">${escapeHtml(d.tag)}</span>
+                <span class="wb-small wb-muted">${escapeHtml(d.tag)}</span>
               </button>`
           ).join("")}
-        </div>
-      </div>
     `;
     resultsEl.classList.add("open");
   }
@@ -266,7 +262,7 @@ export async function createSearchBar(params: {
         closeDropdown();
         return;
       }
-      resultsEl.innerHTML = `<div class="search-empty">No matching address, landmark, or parcel</div>`;
+      resultsEl.innerHTML = `<div class="wb-muted empty">No matching address, landmark, or parcel</div>`;
       resultsEl.classList.add("open");
       activeIndex = -1;
       return;
@@ -278,17 +274,14 @@ export async function createSearchBar(params: {
         const isLm = m[0].startsWith("lm:");
         const isInfra = m[0].startsWith("infra:");
         const badge = isLm
-          ? `<span class="search-tag lm">Landmark</span>`
+          ? `<span class="wb-small wb-muted">Landmark</span>`
           : isInfra
-          ? `<span class="search-tag lm">Pier Infra</span>`
-          : `<span class="search-tag">${escapeHtml(m[6].replace("_", " "))}</span>`;
+          ? `<span class="wb-small wb-muted">Pier Infra</span>`
+          : `<span class="wb-small wb-muted">${escapeHtml(m[6].replace("_", " "))}</span>`;
         return `
-          <button type="button" class="search-item${idx === 0 ? " active" : ""}" data-idx="${idx}">
-            <div class="search-item-top">
-              <span class="search-item-title">${escapeHtml(m[1])}</span>
-              ${badge}
-            </div>
-            <div class="search-item-sub">${escapeHtml(m[2])}</div>
+          <button type="button" class="wb-result"${idx === 0 ? " aria-current=\"true\"" : ""} data-idx="${idx}">
+            <b>${escapeHtml(m[1])}</b> ${badge}
+            <div class="wb-small wb-muted">${escapeHtml(m[2])}</div>
           </button>
         `;
       })
@@ -298,8 +291,8 @@ export async function createSearchBar(params: {
 
   function syncActiveRow(): void {
     if (!resultsEl) return;
-    resultsEl.querySelectorAll<HTMLElement>(".search-item").forEach((el, idx) => {
-      el.classList.toggle("active", idx === activeIndex);
+    resultsEl.querySelectorAll<HTMLElement>(".wb-result").forEach((el, idx) => {
+      idx === activeIndex ? el.setAttribute("aria-current", "true") : el.removeAttribute("aria-current");
     });
   }
 
@@ -334,7 +327,7 @@ export async function createSearchBar(params: {
     }
     document
       .querySelectorAll<HTMLElement>("#cam-pills .pill, #board-views-popover [data-cam]")
-      .forEach((b) => b.classList.remove("active"));
+      .forEach((b) => b.setAttribute("aria-pressed", "false"));
 
     const ctx = getInspectorCtx();
     if (dynHandler) {
@@ -370,7 +363,7 @@ export async function createSearchBar(params: {
       inputEl.value = title;
       inputEl.blur();
     }
-    if (clearEl) clearEl.classList.toggle("visible", true);
+    if (clearEl) clearEl.hidden = false;
     closeDropdown();
   }
 
@@ -393,7 +386,7 @@ export async function createSearchBar(params: {
   if (inputEl) {
     inputEl.addEventListener("input", () => {
       const val = inputEl.value;
-      clearEl?.classList.toggle("visible", val.length > 0);
+      if (clearEl) clearEl.hidden = !val;
       if (!val.trim()) {
         renderQuickJumpChips();
         return;
@@ -445,12 +438,12 @@ export async function createSearchBar(params: {
       inputEl.value = "";
       inputEl.focus();
     }
-    clearEl.classList.remove("visible");
+    clearEl.hidden = true;
     clearHighlight();
   });
 
   resultsEl?.addEventListener("click", (e) => {
-    const chip = (e.target as HTMLElement).closest<HTMLElement>(".search-chip[data-quick-id]");
+    const chip = (e.target as HTMLElement).closest<HTMLElement>("[data-quick-id]");
     if (chip?.dataset.quickId) {
       e.preventDefault();
       const qid = chip.dataset.quickId;
@@ -463,7 +456,7 @@ export async function createSearchBar(params: {
       return;
     }
 
-    const btn = (e.target as HTMLElement).closest<HTMLElement>(".search-item");
+    const btn = (e.target as HTMLElement).closest<HTMLElement>(".wb-result");
     if (!btn) return;
     e.preventDefault();
     const idx = Number(btn.dataset.idx);

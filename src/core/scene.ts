@@ -744,7 +744,7 @@ export function initScene(
     controls.tPhi = p.phi;
     document
       .querySelectorAll<HTMLElement>("#cam-pills .pill, #board-views-popover [data-cam]")
-      .forEach((b) => b.classList.toggle("active", b.dataset.cam === name));
+      .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cam === name)));
   }
 
   function registerCameraPreset(name: string, preset: CameraPreset): void {

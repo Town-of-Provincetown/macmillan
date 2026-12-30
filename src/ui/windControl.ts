@@ -28,10 +28,10 @@ export function installWindControl(marineOps: MarineOpsController, onLive: () =>
     get("wind-speed-label").textContent = `${Math.round(kt)} kt`;
     get("wind-arrow").setAttribute("transform", `rotate(${deg} 50 50)`);
     const now = windSet ? `${Math.round(deg)}x${Math.round(kt)}` : "live";
-    buttons.forEach(b => b.classList.toggle("active", b.dataset.wind === now));
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wind === now)));
     const { waveModel, waveModels } = marineOps.state;
     const both = comparing && waveModels;
-    models.forEach(b => b.classList.toggle("active", b.dataset.waves === (both ? "both" : waveModel)));
+    models.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.waves === (both ? "both" : waveModel))));
     const row = (label: string, ...values: string[]) => {
       const tr = document.createElement("tr");
       tr.append(
