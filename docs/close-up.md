@@ -2,9 +2,11 @@
 
 A close-up shows one asset by itself, fullscreen, without the pier or the town. Open it with `?focus=<id>`, from the asset's Inspector card, from **Views**, or from search. A direct link loads only that asset, so it opens quickly on a phone.
 
+Inside WoodBlock the barge is at `#/digital-twin/ferry-barge` and in the **Digital Twin** menu. Opening or closing a close-up or a pier asset calls `window.twinAddress.set()` (top of `index.html`), which moves WoodBlock's address and breadcrumb. WoodBlock's menu, Back and Forward send a `twin-address` event, and the running 3D view changes screen without loading again. WoodBlock keeps the history, so the tool adds no entries of its own there.
+
 ## Steel Ferry Barge (`?focus=ferryBarge`)
 
-Sources: [the drawings](../public/data/pier/drawings/steel-ferry-barge.pdf), TP-090 sheet 35 (as-built, October 2003) and Bourne Consulting Engineering Exhibit E1 (June 2016).
+Sources: [the drawings in the Data Catalog](https://town-of-provincetown.github.io/data-catalog/drawings/ferry-barge.2026-12-29.1.pdf), TP-090 sheet 35 (as-built, October 2003) and Bourne Consulting Engineering Exhibit E1 (June 2016).
 
 | Part of the model | Basis |
 | --- | --- |

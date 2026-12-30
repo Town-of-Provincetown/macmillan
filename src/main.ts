@@ -41,7 +41,7 @@ import type { AppController } from "./ui/controls";
 import { preDetectBoardConfig } from "./ui/boardMode";
 import { createLabelManager } from "./ui/labels";
 import { createInspector } from "./ui/inspector";
-import { focusIsOpen, focusName, openFocus } from "./focus";
+import { focusIsOpen, focusName, followAddress, openFocus } from "./focus";
 import { startWorldBenchmark } from "./core/worldBenchmark";
 import { installProgressiveLod } from "./town/progressiveLod";
 import {
@@ -1089,6 +1089,13 @@ async function bootstrap(): Promise<void> {
         input.dispatchEvent(new Event("input"));
       }
       sceneCtx.markReady();
+      window.addEventListener("twin-address", e => {
+        const params = new URLSearchParams(location.search);
+        const asset = params.get("asset");
+        if (asset) {
+          if (infraAlerts.focusAndInspectAsset(asset)) e.preventDefault();
+        } else if (!params.has("focus")) inspector.closeAsset();
+      });
       Object.defineProperty(app, "lodMode", {
         get: () => progressiveLod.mode,
         enumerable: true,
@@ -1114,6 +1121,10 @@ async function bootstrap(): Promise<void> {
 document.addEventListener("click", (e) => {
   const id = (e.target as Element).closest<HTMLElement>("[data-focus-asset]")?.dataset.focusAsset;
   if (id) void openFocus(id);
+});
+window.addEventListener("twin-address", e => {
+  // An asset needs the full scene, which adds its own listener when it is ready.
+  if (followAddress() && !new URLSearchParams(location.search).has("asset")) e.preventDefault();
 });
 setupMeeting();
 bootstrap().catch((err) => {

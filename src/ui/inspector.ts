@@ -48,6 +48,8 @@ export interface InspectorController {
     ctx: { datum: Datum; waterLevelNAVD88: number }
   ) => void;
   close: () => void;
+  /** Close the panel only if it shows a pier asset. */
+  closeAsset: () => void;
   refresh: (ctx: { datum: Datum; waterLevelNAVD88: number }) => void;
   registerHandler: (inspKey: string, handler: CustomInspectorHandler) => void;
   setBuildingResolver: (resolver: BuildingResolver) => void;
@@ -124,8 +126,27 @@ export function createInspector(
   let floodResolver: FloodTelemetryResolver | null = null;
   let lastPayload: InspectorPayload | null = null;
 
+  const assetOf = (payload: InspectorPayload | null) =>
+    payload?.inspKey === "pierInfra"
+      ? (payload.customData as { assetId?: string } | undefined)?.assetId
+      : undefined;
+
+  /** WoodBlock's address names the open asset. A close-up on top keeps its own. */
+  function reportAddress(): void {
+    const twin = window.twinAddress;
+    if (!twin || new URLSearchParams(location.search).has("focus")) return;
+    const id = assetOf(lastPayload);
+    twin.set(id ? `asset/${id}` : "home");
+  }
+
+  function closeAsset(): void {
+    if (assetOf(lastPayload)) close();
+  }
+
   function close(): void {
+    const wasOpen = lastPayload !== null;
     lastPayload = null;
+    if (wasOpen) reportAddress();
     window.dispatchEvent(new CustomEvent("property-selection", { detail: null }));
     panelEl?.classList.remove("open");
   }
@@ -165,6 +186,7 @@ export function createInspector(
   ): void {
     if (!panelEl || !titleEl || !bodyEl) return;
     lastPayload = payload;
+    reportAddress();
     if (payload.inspKey !== "townBuilding") window.dispatchEvent(new CustomEvent("property-selection", { detail: null }));
 
     const custom = customHandlers.get(payload.inspKey);
@@ -366,6 +388,7 @@ export function createInspector(
     },
     open,
     close,
+    closeAsset,
     refresh,
     registerHandler,
     setBuildingResolver,

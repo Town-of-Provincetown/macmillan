@@ -1,0 +1,9 @@
+// Set by the script at the top of index.html, only inside WoodBlock.
+interface Window {
+  twinAddress?: {
+    /** The current screen: home, asset/<id>, or a close-up. */
+    route(): string;
+    /** Name the screen a person just opened, so WoodBlock's address follows. */
+    set(path: string): void;
+  };
+}

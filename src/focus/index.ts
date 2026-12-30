@@ -2,7 +2,11 @@
  * Close-up views: one asset, fullscreen, without the rest of the pier.
  * Open one with ?focus=<id>, or openFocus(<id>) from inside the twin.
  * To add an asset, add a line here and a module that exports mount().
+ * To list it in WoodBlock's Digital Twin menu, also add its short address to
+ * closeups in index.html and a section to public/woodblock.json.
  */
+import { bargeDrawings } from "./drawings";
+
 export interface FocusHandle { destroy(): void }
 export interface FocusModule { mount(host: HTMLElement, close: () => void): FocusHandle }
 
@@ -13,7 +17,8 @@ const assets: Record<string, { name: string; load: () => Promise<FocusModule> }>
 export const focusName = (id: string | null | undefined): string | undefined =>
   id && Object.hasOwn(assets, id) ? assets[id].name : undefined;
 
-let current: { root: HTMLElement; handle?: FocusHandle } | null = null;
+interface Session { root: HTMLElement; handle?: FocusHandle; direct: boolean; leave: () => void }
+let current: Session | null = null;
 
 /** The twin stops drawing while a close-up covers it. */
 export const focusIsOpen = () => current !== null;
@@ -52,21 +57,33 @@ export async function openFocus(id: string, direct = false): Promise<void> {
     el.dataset.focusInert = "1";
   }
   document.body.append(root);
-  const session: { root: HTMLElement; handle?: FocusHandle } = (current = { root });
   document.title = `${focusName(id)} | MacMillan Pier`;
 
-  const leave = () => {
+  function leave() {
     window.removeEventListener("popstate", leave);
     window.removeEventListener("keydown", onKey, true);
     teardown();
     document.title = title;
     if (opener?.isConnected) opener.focus();
-  };
+  }
+  const session: Session = (current = { root, direct, leave });
+  const twin = window.twinAddress;
+  const path = `focus/${id}`;
+  let before = "home";
   const close = () => {
     if (direct) location.assign(plainUrl());
+    else if (twin) {
+      leave();
+      twin.set(before);
+    }
     else history.back();
   };
-  if (!direct) {
+  if (twin && !direct) {
+    // WoodBlock may have asked for this close-up, and then the address already names it.
+    const was = twin.route();
+    twin.set(path);
+    if (was !== twin.route()) before = was;
+  } else if (!direct) {
     const url = new URL(location.href);
     url.searchParams.set("focus", id);
     history.pushState(null, "", url);
@@ -91,8 +108,17 @@ export async function openFocus(id: string, direct = false): Promise<void> {
     console.error("Close-up failed to open", err);
     if (current !== session) return;
     root.innerHTML = `<div class="focus-error" role="alert"><p>The 3D close-up can't open on this device.</p>
-      <p><a href="${import.meta.env.BASE_URL}data/pier/drawings/steel-ferry-barge.pdf" target="_blank" rel="noopener">Open the drawings (PDF)</a></p>
+      <p><a href="${bargeDrawings}" target="_blank" rel="noopener">Open the drawings (PDF)</a></p>
       <button type="button">Close</button></div>`;
     root.querySelector("button")!.onclick = close;
   }
+}
+
+/** WoodBlock's menu, Back and Forward. Returns false when the page has to open again. */
+export function followAddress(): boolean {
+  const id = new URLSearchParams(location.search).get("focus");
+  if (current?.direct) return false;
+  current?.leave();
+  if (id) void openFocus(id);
+  return !id || !!focusName(id);
 }

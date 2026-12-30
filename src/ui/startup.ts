@@ -82,7 +82,8 @@ export function startup() {
     if (!button || tray.contains(button)) return;
     demand();
     if (button.matches("#btn-views,#btn-dock-views")) {
-      setViews(!views?.classList.contains("open"));
+      // Once the workspace has its own handler, a second toggle would close the menu.
+      if (!button.onclick) setViews(!views?.classList.contains("open"));
     } else if (button.dataset.cam) {
       camera = button;
       scene?.setCameraPreset(button.dataset.cam);

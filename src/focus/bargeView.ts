@@ -1,3 +1,4 @@
+import { bargeDrawings } from "./drawings";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildBarge } from "./bargeModel";
@@ -12,7 +13,6 @@ import type { FocusHandle } from "./index";
 import "./focus.css";
 
 const STORE = "macmillan.focus.ferryBarge.marks";
-const DRAWINGS = `${import.meta.env.BASE_URL}data/pier/drawings/steel-ferry-barge.pdf`;
 const V = (p: Vec3) => new THREE.Vector3(...p);
 
 type View = "corner" | "top" | "ferry" | "pier" | "under";
@@ -454,7 +454,7 @@ export function mount(host: HTMLElement, close: () => void): FocusHandle {
       <p>${unaided ? `Without it, the lowest corner (${low.name.toLowerCase()}) would be ${height(aboveWater(unaided.main, low.at))}, not ${height(low.y)}.`
         : "<b>Without it, the calculation finds no level where the main barge can float.</b>"}</p>`;
   }
-  const footer = `<p class="fv-note"><a href="${DRAWINGS}" target="_blank" rel="noopener">Drawings (PDF)</a> · 2003 as-built sheet 35 and 2016 inspection</p>`;
+  const footer = `<p class="fv-note"><a href="${bargeDrawings}" target="_blank" rel="noopener">Drawings (PDF)</a> · 2003 as-built sheet 35 and 2016 inspection</p>`;
   function homePanel() {
     return `<h2>Pick a container</h2>
       <div class="fv-map" aria-label="Containers seen from above"><span>Pier side</span>${containers.map(c =>
