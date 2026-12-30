@@ -2285,3 +2285,5 @@ body.touch:has(.inspector.open) #map-controls, body.touch:has(.inspector.open) .
 .method p { margin: 0 0 8px; }
 body.touch :is(.result-table, .method, .wind-sliders) { font-size: 14px; }
 body.touch #wind-dial { width: 120px; height: 120px; }
+#wave-models { display: flex; gap: 5px; margin-top: 4px; }
+#wave-models .mini-btn { flex: 1; }

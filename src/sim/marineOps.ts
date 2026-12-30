@@ -19,10 +19,12 @@ import type {
   NavAidRecord,
   NavigationData,
   PierData,
+  WaveModel,
 } from "../core/types";
 import type { CoastalStructureRecord } from "../town/coastalStructures";
 import type { TownTerrainController } from "../town/terrain";
 import { SHARED_DEPTH_GLSL, type WaterSurfaceController } from "../town/waterShader";
+import { loadWaveTable, type WaveTable } from "./waveTables";
 import { createWaveModel, windWave, type Barrier, type OuterFetch } from "./waves";
 import type { InspectorController } from "../ui/inspector";
 import type { LabelManager } from "../ui/labels";
@@ -59,6 +61,8 @@ export interface MarineOpsController {
   setWind: (wind: [number, number] | null) => void;
   /** Runs after each new wave result. */
   onWaves: (cb: () => void) => void;
+  /** Loads the SWAN results the first time. */
+  setWaveModel: (model: WaveModel) => Promise<void>;
   setWaveExposureVisible: (visible: boolean) => void;
   setUkcDraftFt: (draftFt: number) => void;
   setVisualTide: (level: number) => void;
@@ -492,6 +496,8 @@ export async function createMarineOps(params: {
     ukcDraftFt: 0,
     maxHarborHsFt: 0,
     waves: [],
+    waveModel: "formulas",
+    waveModels: null,
     groundingCount: 0,
     marginalCount: 0,
   };
@@ -623,8 +629,29 @@ export async function createMarineOps(params: {
   // -------------------------------------------------------------------------
   // Wind waves (waves.ts)
   // -------------------------------------------------------------------------
+  /** The highest of the points of each place. */
+  function readPlaces(): MarineOpsState["waves"] {
+    return wavePlaces.map(([place, points]) => {
+      let best = { place, heightFt: 0, periodSec: 0 };
+      for (const [x, z] of points) {
+        const c = Math.floor((x - xMin) / dx);
+        const r = Math.floor((z - zMin) / dz);
+        if (r < 0 || r >= nz || c < 0 || c >= nx) continue;
+        const i = r * nx + c;
+        if (hsGridFt[i] > best.heightFt) best = { place, heightFt: hsGridFt[i], periodSec: waves.periodSec[i] };
+      }
+      return best;
+    });
+  }
+
   function recomputeWaves(): void {
-    waves.run(currentWaterLevel, state.activeWindDirDeg, state.activeWindKt, marineConnectedMask);
+    const conditions = [currentWaterLevel, state.activeWindDirDeg, state.activeWindKt] as const;
+    waves.run(...conditions, marineConnectedMask);
+    const formulas = readPlaces();
+    const swan = swanTable && wavePlaces.map(([place]) => swanTable!.at(place, ...conditions));
+    if (state.waveModel === "swan") swanTable!.fill(...conditions, marineConnectedMask, nx, hsGridFt, waves.periodSec);
+    state.waveModels = swan && { formulas, swan };
+    state.waves = state.waveModel === "swan" ? swan! : formulas;
     // The same wind over the widest part of the bay, to color the map and to say what is sheltered.
     const hsOpenFt = Math.max(0.35, windWave(state.activeWindKt, 18 * 6076, 60).heightFt);
     let maxHs = 0;
@@ -687,18 +714,14 @@ export async function createMarineOps(params: {
     water.setWaveShelterGrid(shelterGrid01, hb.bounds, nx, nz);
 
     state.maxHarborHsFt = Math.round(maxHs * 100) / 100;
-    state.waves = wavePlaces.map(([place, points]) => {
-      let best = { place, heightFt: 0, periodSec: 0 };
-      for (const [x, z] of points) {
-        const c = Math.floor((x - xMin) / dx);
-        const r = Math.floor((z - zMin) / dz);
-        if (r < 0 || r >= nz || c < 0 || c >= nx) continue;
-        const i = r * nx + c;
-        if (hsGridFt[i] > best.heightFt) best = { place, heightFt: hsGridFt[i], periodSec: waves.periodSec[i] };
-      }
-      return best;
-    });
     for (const cb of waveListeners) cb();
+  }
+
+  let swanTable: WaveTable | null = null;
+  async function setWaveModel(model: WaveModel): Promise<void> {
+    if (model === "swan") swanTable ??= await loadWaveTable(baseUrl);
+    state.waveModel = model;
+    recomputeWaves();
   }
 
   const waveListeners: (() => void)[] = [];
@@ -1474,6 +1497,7 @@ export async function createMarineOps(params: {
     setWaterLevel,
     setEnvWind,
     setWind,
+    setWaveModel,
     onWaves: (cb) => { waveListeners.push(cb); },
     setWaveExposureVisible,
     setUkcDraftFt,

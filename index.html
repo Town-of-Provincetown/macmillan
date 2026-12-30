@@ -247,6 +247,13 @@
         <button class="mini-btn" data-wind="135x28" type="button">SE 28</button>
         <button class="mini-btn" data-wind="45x30" type="button">NE 30</button>
       </div>
+      <div class="env-row-head"><span class="env-sub-lbl">Wave method</span></div>
+      <div id="wave-models" role="group" aria-label="Wave method">
+        <button class="mini-btn active" data-waves="formulas" type="button">Formulas</button>
+        <button class="mini-btn" data-waves="swan" type="button">SWAN model</button>
+        <button class="mini-btn" data-waves="both" type="button">Compare</button>
+      </div>
+      <div class="env-sub-lbl" id="wave-note" role="status" hidden></div>
       <table class="result-table" id="wave-table" aria-label="Estimated wave height and period"></table>
       <label class="chk">
         <span class="chk-left"><input type="checkbox" id="chk-wave-exposure"><span class="swatch" style="background:#f59e0b"></span>Show wave height on the map</span>
@@ -260,8 +267,9 @@
       </div>
       <details class="method"><summary>Estimates. How they are made</summary>
         <p>Height is the average of the highest third of the waves, so single waves are higher. The wind blows steadily until the waves stop growing.</p>
-        <p>The waves grow with the wind, the depth and the open water, measured to the shore of Cape Cod Bay (Young and Verhagen, 1996). The stone breakwaters use d'Angremond and others (1996). The floating attenuator uses Macagno (1954). The side slope of the breakwaters is assumed.</p>
-        <p>The estimate leaves out ocean swell, waves that bend around the end of a breakwater, waves that bounce off walls, and currents. Each map cell is 70 ft wide. No wave measurements in the harbor have checked it yet.</p>
+        <p><b>SWAN</b> is the wave model of Delft University of Technology. It was run ahead of time for Cape Cod Bay and then the harbor, with 12 wind directions, 3 speeds (15, 30 and 60 kt) and 3 water levels (0, 9.3 and 14.45 ft MLW). Other settings are mixed from the nearest runs. It turns and slows the waves as the bottom rises, and lets them spread behind Long Point.</p>
+        <p><b>Formulas:</b> the waves grow with the wind, the depth and the open water, measured to the shore of Cape Cod Bay (Young and Verhagen, 1996). The stone breakwaters use d'Angremond and others (1996). The floating attenuator uses Macagno (1954). The side slope of the breakwaters is assumed.</p>
+        <p>Both leave out ocean swell, waves that bend around the end of a breakwater, waves that bounce off walls, and currents. Each map cell is 70 ft wide. No wave measurements in the harbor have checked it yet.</p>
       </details>
     </div>
 

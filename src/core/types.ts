@@ -650,6 +650,9 @@ export interface NavigationData {
   fairways: FairwayRecord[];
 }
 
+/** The formulas in waves.ts, or the results of the SWAN model. */
+export type WaveModel = "formulas" | "swan";
+
 export interface MarineOpsState {
   waveExposureVisible: boolean;
   /** True when a person chose the wind. False when it follows the live wind. */
@@ -660,6 +663,10 @@ export interface MarineOpsState {
   maxHarborHsFt: number;
   /** Estimated waves at the places that matter for the pier and the moorings. */
   waves: { place: string; heightFt: number; periodSec: number }[];
+  /** Which method made the waves on the map and in the readings. */
+  waveModel: WaveModel;
+  /** Results of both methods for the same places, once SWAN has loaded. */
+  waveModels: Record<WaveModel, MarineOpsState["waves"]> | null;
   groundingCount: number;
   marginalCount: number;
 }

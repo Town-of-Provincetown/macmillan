@@ -16,13 +16,14 @@ export function installScenarioCompare(app: AppController, code: () => string, o
 
   function results(): Row[] {
     const sc = floodEngine.getLastScorecard();
-    const { waves, activeWindDirDeg, activeWindKt } = marineOps.state;
+    const { waves, activeWindDirDeg, activeWindKt, waveModel } = marineOps.state;
     const names = state.activeScenarios.map(id => floodEngine.scenarios.getSpecById(id)?.name ?? id);
     return [
       ["Water", state.floodMode === "connected" ? formatElev(state.waterLevelNAVD88, state.datum) : `${state.floodMode.replace("mcfrm", "")} projection`],
       ["Wind", `${degToCompass(activeWindDirDeg)} ${Math.round(activeWindKt)} kt`],
       ["Rain", `${state.rainfallInHr} in/hr`],
       ["Projects", names.length === 4 ? "All four" : names.join(", ") || "None"],
+      ["Wave method", waveModel === "swan" ? "SWAN" : "Formulas"],
       ...waves.map((w): Row => [`Waves, ${w.place}`, waveText(w)]),
       ["Flooded buildings", sc.floodedBuildings.toLocaleString("en-US")],
       ["Flooded roads", `${sc.floodedRoadMiles.toFixed(1)} mi`],

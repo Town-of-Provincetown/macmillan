@@ -16,6 +16,8 @@ export interface Scenario {
   /** Direction the wind comes from, and knots. Nothing when no wind is chosen. */
   wind: [number, number] | null;
   projects: ScenarioId[];
+  /** True when the waves come from the SWAN model, not from the formulas. */
+  swan: boolean;
 }
 
 /** The Scenarios screen with whatever is set now. */
@@ -33,13 +35,14 @@ export function scenarioCode(s: Scenario): string {
       : s.live ? "live" : `level${level < 0 ? "m" : ""}${Math.abs(level)}`,
     s.rain > 0 && `rain${Math.round(s.rain * 10)}`,
     s.wind && `wind${Math.round(s.wind[0])}x${Math.round(s.wind[1])}`,
+    s.swan && "swan",
     ...Object.keys(projectWords).filter(word => s.projects.includes(projectWords[word])),
   ].filter(Boolean).join("-");
 }
 
 /** Reads an address. Returns null when any part is unknown, out of range or repeated. */
 export function readScenario(code: string): Scenario | null {
-  const s: Scenario = { live: false, level: NaN, rain: 0, flood: "connected", wind: null, projects: [] };
+  const s: Scenario = { live: false, level: NaN, rain: 0, flood: "connected", wind: null, projects: [], swan: false };
   const seen = new Set<string>();
   for (const part of code.toLowerCase().split("-")) {
     const [, word, value] = /^([a-z]+?)(m?\d+(?:x\d+)?)?$/.exec(part) ?? [];
@@ -50,6 +53,7 @@ export function readScenario(code: string): Scenario | null {
     else if (word === "rain" && /^\d{1,2}$/.test(value)) s.rain = Number(value) / 10;
     else if (word === "year" && /^20[357]0$/.test(value)) s.flood = `mcfrm${value}` as FloodMode;
     else if (word === "wind" && /^\d{1,3}x\d{1,3}$/.test(value)) s.wind = value.split("x").map(Number) as [number, number];
+    else if (word === "swan" && !value) s.swan = true;
     else if (Object.hasOwn(projectWords, word) && !value) s.projects.push(projectWords[word]);
     else return null;
   }

@@ -2,6 +2,9 @@ import { degToCompass } from "../env/environment";
 import type { MarineOpsController } from "../sim/marineOps";
 import { waveText } from "./scenarioCompare";
 
+/** The highest wind speed in the SWAN runs. */
+const SWAN_MAX_KT = 60;
+
 /** The wind dial, the two wind sliders, the quick choices and the wave readings. */
 export function installWindControl(marineOps: MarineOpsController, onLive: () => void) {
   const get = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -9,6 +12,9 @@ export function installWindControl(marineOps: MarineOpsController, onLive: () =>
   const from = get<HTMLInputElement>("wind-from");
   const speed = get<HTMLInputElement>("wind-speed");
   const buttons = document.querySelectorAll<HTMLElement>("#wind-presets [data-wind]");
+
+  const models = document.querySelectorAll<HTMLElement>("#wave-models [data-waves]");
+  let comparing = false;
 
   const set = (deg: number, kt: number) => marineOps.setWind([((deg % 360) + 360) % 360, kt]);
   function render() {
@@ -23,13 +29,24 @@ export function installWindControl(marineOps: MarineOpsController, onLive: () =>
     get("wind-arrow").setAttribute("transform", `rotate(${deg} 50 50)`);
     const now = windSet ? `${Math.round(deg)}x${Math.round(kt)}` : "live";
     buttons.forEach(b => b.classList.toggle("active", b.dataset.wind === now));
-    get("wave-table").replaceChildren(...waves.map(w => {
-      const row = document.createElement("tr");
-      row.append(
-        Object.assign(document.createElement("th"), { textContent: w.place }),
-        Object.assign(document.createElement("td"), { textContent: waveText(w) }));
-      return row;
-    }));
+    const { waveModel, waveModels } = marineOps.state;
+    const both = comparing && waveModels;
+    models.forEach(b => b.classList.toggle("active", b.dataset.waves === (both ? "both" : waveModel)));
+    const row = (label: string, ...values: string[]) => {
+      const tr = document.createElement("tr");
+      tr.append(
+        Object.assign(document.createElement("th"), { textContent: label }),
+        ...values.map(textContent => Object.assign(document.createElement("td"), { textContent })));
+      return tr;
+    };
+    const table = get("wave-table");
+    table.classList.toggle("compare", Boolean(both));
+    table.replaceChildren(...(both
+      ? [row("", "Formulas", "SWAN"), ...both.formulas.map((w, i) => row(w.place, waveText(w), waveText(both.swan[i])))]
+      : waves.map(w => row(w.place, waveText(w)))));
+    const note = get("wave-note");
+    note.hidden = waveModel !== "swan" || kt <= SWAN_MAX_KT;
+    note.textContent = `SWAN was run up to ${SWAN_MAX_KT} kt. This shows ${SWAN_MAX_KT} kt.`;
   }
 
   from.oninput = speed.oninput = () => {
@@ -64,6 +81,20 @@ export function installWindControl(marineOps: MarineOpsController, onLive: () =>
       set(deg, kt);
     }
     render();
+  });
+  get("wave-models").addEventListener("click", async e => {
+    const wanted = (e.target as Element).closest<HTMLElement>("[data-waves]")?.dataset.waves;
+    if (!wanted) return;
+    comparing = wanted === "both";
+    try {
+      // The comparison shows SWAN on the map.
+      await marineOps.setWaveModel(wanted === "formulas" ? "formulas" : "swan");
+    } catch (err) {
+      console.warn("SWAN results did not load", err);
+      const note = get("wave-note");
+      note.hidden = false;
+      note.textContent = "The SWAN results did not load. Try again.";
+    }
   });
   marineOps.onWaves(render);
   render();

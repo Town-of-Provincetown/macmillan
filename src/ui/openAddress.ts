@@ -34,6 +34,7 @@ function scenarios(app: AppController) {
       live, level: live || state.floodMode !== "connected" ? NaN : state.waterLevelNAVD88, rain: state.rainfallInHr, flood: state.floodMode,
       wind: marineOps.state.windSet ? [marineOps.state.activeWindDirDeg, marineOps.state.activeWindKt] : null,
       projects: state.activeScenarios,
+      swan: marineOps.state.waveModel === "swan",
     };
   }
   const place = () => app.screen.state.workspace === "scenarios" ? `scenarios/${scenarioCode(current())}` : "home";
@@ -66,6 +67,7 @@ function scenarios(app: AppController) {
     try {
       if (env.isLivePinned() !== wanted.live) document.getElementById("btn-live")!.click();
       marineOps.setWind(wanted.wind);
+      await marineOps.setWaveModel(wanted.swan ? "swan" : "formulas");
       if (state.floodMode !== wanted.flood) await app.applyFloodMode(wanted.flood);
       if (!Number.isNaN(wanted.level)) app.applyTideNAVD88(wanted.level, "Scenario");
       if (state.rainfallInHr !== wanted.rain) await app.applyRainfall(wanted.rain);
