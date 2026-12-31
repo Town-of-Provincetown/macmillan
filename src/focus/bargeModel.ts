@@ -24,7 +24,7 @@ export interface BargeModel {
   settle(plane: Plane, side: Plane, wet: ReadonlySet<ContainerId>): void;
   /** Raise or lower everything afloat. Feet above mean low water. */
   setTide(level: number): void;
-  /** The side barge, with its ramp and stairs. */
+  /** The side barge. */
   side: THREE.Group;
   /** What joins the two: the chains and the ramp. */
   links: THREE.Group;
@@ -277,7 +277,7 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
     pile.position.set(p.x, 2, p.z);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap);
     cap.position.set(p.x, 23, p.z);
-    if (p.spacer) for (const part of [pile, cap]) part.scale.set(.75, 1, .75);
+    if (p.spacer) for (const part of [pile, cap]) part.scale.set(.72, 1, .72);
     fixed.add(pile, cap);
     const y = p.id === "SB3" ? 2.4 : deckY(p.x) - .6;
     if (p.pocket || p.spacer) continue;
@@ -298,22 +298,20 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
   ].map(([a, b]) => new THREE.Vector2(a, b)));
   const float = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 16, bevelEnabled: false }), mats.float);
   float.rotation.y = Math.PI / 2;
-  float.position.z = SIDE.z1;
-  // Stairs from the access float up to the barge: one step on each.
-  access.add(float, box(4, .5, 2, [7, 3.25, -3.1], mats.alu));
-  guides.add(box(4, .5, 1.8, [7, 4.25, .9], mats.alu));
-  // Loops welded along the two facing top edges.
+  float.position.set(SIDE.x0, 0, SIDE.z1);
+  access.add(float);
+  // Loops for the chains.
   const loop = (at: P) => {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.17, .05, 6, 12), mats.dark);
     ring.position.set(...at);
     return ring;
   };
   for (const c of chains) { guides.add(loop(c.main)); access.add(loop(c.side)); }
-  // The ramp rests on the barge and slides on the access float.
+  // The wood ramp rests on the barge and slides on the access float. Scanned, except its far end. The 2003 stairs and ramp are gone.
   const links = new THREE.Group();
-  const [top, foot]: [P, P] = [[12.1, 4.15, .8], [12.1, 3.15, -13]];
+  const [top, foot]: [P, P] = [[9.7, 4.15, 1.7], [9.7, 3.15, -18]];
   const ramp = new THREE.Group();
-  const plank = box(3, .2, 13.8, [0, 0, -6.9], mats.alu);
+  const plank = box(4.1, .2, 19.7, [0, 0, -9.85], mats.wood);
   plank.castShadow = plank.receiveShadow = true;
   ramp.add(plank);
   const chain = buildChains(mats.chain);
@@ -322,7 +320,10 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
   /** Join the two barges where they float now. */
   const join = (onHull: (p: P) => THREE.Vector3, onSide: (p: P) => THREE.Vector3) => {
     ramp.position.copy(onHull(top));
-    ramp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), onSide(foot).sub(ramp.position).normalize());
+    // When the main barge is low, the ramp rests on the side barge's edge instead of its deck.
+    const [low, edge] = [foot, [foot[0], foot[1], SIDE.z1] as P].map(p => onSide(p).sub(ramp.position));
+    const rise = (v: THREE.Vector3) => v.y / Math.hypot(v.x, v.z);
+    ramp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), (rise(edge) > rise(low) ? edge : low).normalize());
     chains.forEach((c, i) => chain.place(i, onHull(c.main), onSide(c.side)));
   };
   const hinges = [
@@ -358,7 +359,7 @@ export function buildBarge(): BargeModel {
     frame: std(0xd9a441), ballast: std(0x3b4654), concrete: std(0xa7aaa8), dark: std(0x27313d),
     rust: std(0x9a5a33), pocket: std(0x56687a), pile: std(0x6b7886), cap: std(0xf1f5f9),
     guide: std(0x5b6b7b), pad: std(0x11181f), float: std(0x74879a), alu: std(0xc3ccd6),
-    rubber: std(0x15191e), chain: std(0x8a8f94, { metalness: .5, roughness: .5 }),
+    rubber: std(0x15191e), wood: std(0x8d8172), chain: std(0x8a8f94, { metalness: .5, roughness: .5 }),
   };
   const root = new THREE.Group();
   root.position.set(PLACE.x, 0, PLACE.z);

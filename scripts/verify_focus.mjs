@@ -93,16 +93,17 @@ const pull = r => r.chains.reduce((t, v) => t + v, 0);
 const idle = f.floatRest(new Set());
 assert.deepEqual(idle.chains, [0, 0, 0, 0]);
 f.sideStructure.corners.forEach(c => near(e.aboveWater(idle.side, c.at), 3, 1e-6));
-// Four 3 ft chains, evenly spaced between the facing top edges, with the two spacer piles between the barges.
+// Four 3 ft chains, and the two spacer piles stand in the gap clear of every chain.
 assert.equal(f.chains.length, 4);
-f.chains.forEach(({ main, side, drop }, i) => {
-  near(main[1], b.deckY(main[0])); near(side[1], 3); assert.equal(main[2], 0); assert.equal(side[2], f.SIDE.z1);
-  near(Math.hypot(drop, main[2] - side[2]), 3);
-  if (i) near(main[0] - f.chains[i - 1].main[0], f.chains[1].main[0] - f.chains[0].main[0]);
-});
+for (const { main, side, drop } of f.chains) {
+  near(main[1], b.deckY(main[0]) - .6); near(side[1], 3); assert.equal(main[2], 0); assert.equal(side[2], f.SIDE.z1);
+  assert.ok(side[0] > f.SIDE.x0 && side[0] < f.SIDE.x1);
+  near(Math.hypot(drop, main[0] - side[0], main[2] - side[2]), 3);
+}
 const spacers = b.piles.filter(p => p.spacer);
 assert.equal(spacers.length, 2);
-spacers.forEach(p => assert.ok(p.z - .75 >= f.SIDE.z1 && p.z + .75 <= 0 && f.chains.every(c => Math.abs(c.main[0] - p.x) > .9)));
+spacers.forEach(p => assert.ok(p.z - .72 > f.SIDE.z1 && p.z + .72 < 0 &&
+  f.chains.every(c => [c.main, c.side].every(at => Math.abs(at[0] - p.x) > .8))));
 // Far from the chains, or a small lean toward them, leaves them slack and changes nothing.
 for (const id of [2, 3, 4, 5]) {
   const r = f.floatRest(new Set([id]));
@@ -111,7 +112,7 @@ for (const id of [2, 3, 4, 5]) {
 // The shore-end pier-side container pulls them taut: the main barge rides higher, and the side barge is dragged down.
 {
   const r = f.floatRest(new Set([1]));
-  assert.ok(r.chains.every(t => t > 0) && r.chains[0] === Math.max(...r.chains));
+  assert.ok(pull(r) > 5 && r.chains.every(t => t >= 0) && r.chains[3] === 0);
   assert.ok(e.aboveWater(r.main, [0, 4, 0]) > freeboards(1)[0] + .5);
   assert.ok(e.aboveWater(r.side, f.sideStructure.corners[1].at) < 2.5);
   f.chains.forEach(c => assert.ok(Math.abs(e.aboveWater(r.side, c.side) - e.aboveWater(r.main, c.main)) < c.drop + .1));

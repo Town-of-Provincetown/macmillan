@@ -159,7 +159,7 @@ export function feetInches(ft: number): string {
   return `${ft < 0 && total ? "−" : ""}${Math.floor(total / 12)}' ${total % 12}"`;
 }
 
-/** Guide piles are 24 in. The two spacers keep the side barge off the main one: about 18 in, steel filled with concrete. */
+/** Guide piles are 24 in. The two spacers keep the side barge off the main one: 17 in in the scan, steel filled with concrete. */
 export const piles: { id: string; x: number; z: number; pocket?: boolean; spacer?: boolean }[] = [
   { id: "SB1", x: 2.2, z: 25, pocket: true },
   { id: "SB2", x: 2.2, z: 5, pocket: true },
@@ -169,8 +169,8 @@ export const piles: { id: string; x: number; z: number; pocket?: boolean; spacer
   { id: "SB6", x: 55, z: -2.2 },
   { id: "SB7", x: 68, z: -2.2 },
   { id: "SB8", x: 81, z: -2.2 },
-  { id: "SB9", x: 3.2, z: -1, spacer: true },
-  { id: "SB10", x: 9.75, z: -1, spacer: true },
+  { id: "SB9", x: 4.6, z: -1.1, spacer: true },
+  { id: "SB10", x: 12.4, z: -1, spacer: true },
 ];
 
 /** BCE Exhibit E1, June 2016. Positions scaled off the sheet. */

@@ -42,15 +42,17 @@ export const bargeStructure: Structure = {
 /**
  * The 40 x 16 side barge (sheet 35 calls it a float), chained to the main barge at the shore end.
  * Written: 40 x 16 plan, 3 ft freeboard. Scaled from elevation B-B: bottom and raked ends.
- * Sheet 35 shows a 1 ft gap. The spacer piles came later and need more, so 2 ft is assumed.
+ * Its place beside the main barge comes from a phone scan, December 31, 2026.
  */
-export const SIDE = { x0: 0, x1: 16, z0: -42, z1: -2, deck: 3, bottom: -3.1, rakeRun: 4, rakeRise: 2.5 };
+export const SIDE = { x0: 1.4, x1: 17.4, z0: -41.95, z1: -1.95, deck: 3, bottom: -3.1, rakeRun: 4, rakeRise: 2.5 };
 const sideBottom = (_: number, z: number) =>
   SIDE.bottom + SIDE.rakeRise * Math.max(0, 1 - Math.min(z - SIDE.z0, SIDE.z1 - z) / SIDE.rakeRun);
-/** Four chains between the top edges, evenly spaced. Length and places from the Harbormaster, December 2026. */
+/** Four chains. Their number and length are the Harbormaster's, December 2026. */
 export const CHAIN = 3;
-export const chains: Chain[] = [1.5, 4.8, 8.1, 11.4].map(x => ({
-  main: [x, deckY(x), 0], side: [x, SIDE.deck, SIDE.z1], drop: dropOf(CHAIN, -SIDE.z1),
+/** Main barge, then side barge. Scanned, except the third on the side barge and the fourth on the main one, which were hidden. */
+export const chains: Chain[] = [[2.7, 3.3], [6.2, 6.9], [10.3, 10.3], [15.8, 15.8]].map(([x, x2]) => ({
+  // On the main barge they shackle through the hull side, about 7 in below the deck.
+  main: [x, deckY(x) - .6, 0], side: [x2, SIDE.deck, SIDE.z1], drop: dropOf(CHAIN, Math.hypot(x2 - x, SIDE.z1)),
 }));
 
 export const sideStructure: Structure = {
@@ -62,7 +64,7 @@ export const sideStructure: Structure = {
   compartments: [{ id: "side", name: "Side barge", fill: .95, solids: [
     between([SIDE.x0, SIDE.x1], [SIDE.z0, SIDE.z0 + SIDE.rakeRun, SIDE.z1 - SIDE.rakeRun, SIDE.z1], sideBottom, () => SIDE.deck)] }],
   openings: [],
-  corners: [["Pier end", SIDE.z0], ["Chained end", SIDE.z1]].map(([name, z]) => ({ name: name as string, at: [8, SIDE.deck, z as number] })),
+  corners: [["Pier end", SIDE.z0], ["Chained end", SIDE.z1]].map(([name, z]) => ({ name: name as string, at: [(SIDE.x0 + SIDE.x1) / 2, SIDE.deck, z as number] })),
   floating: { gravityY: 0, water: 64 },
 };
 

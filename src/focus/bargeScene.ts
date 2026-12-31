@@ -508,7 +508,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     if (!taut) return `${title}<p>All ${chains.length} chains hang slack, so it carries none of the main barge's weight here.</p>`;
     return `${title}<p>${taut === chains.length ? `All ${taut} chains are` : taut === 1 ? "One chain is" : `${taut} of ${chains.length} chains are`} taut. ${
       lift > 0 ? `The side barge holds up about <b>${tons(lift)}</b> of the main barge.` : `The main barge lifts its chained end with about <b>${tons(-lift)}</b>.`}
-      The hardest-working chain pulls with about ${tons(most)}.
+      The hardest-working chain pulls with about ${tons(most)}. Inches of length decide which one that is.
       The side barge's deck is ${height(near)} at the chains and ${height(pier)} at the pier end.</p>
       <p>${unaided ? `Without it, the lowest corner (${low.name.toLowerCase()}) would be ${height(aboveWater(unaided.main, low.at))}, not ${height(low.y)}.`
         : "<b>Without it, the calculation finds no level where the main barge can float.</b>"}</p>`;
