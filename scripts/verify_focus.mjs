@@ -88,16 +88,36 @@ assert.ok(pair.a > 1);
 // No balance exists with an end pair or everything open.
 assert.equal(f.floatRest(new Set([1, 4]), false), null);
 assert.equal(f.floatRest(new Set([1, 2, 3, 4, 5, 6]), false), null);
-// The side barge: idle when dry, and it holds up the shore-end pier-side corner most.
+// The side barge hangs on slack chains when dry, and nothing carries load.
+const pull = r => r.chains.reduce((t, v) => t + v, 0);
 const idle = f.floatRest(new Set());
-idle.hinges.forEach(t => near(t, 0, 1e-6));
+assert.deepEqual(idle.chains, [0, 0, 0, 0]);
 f.sideStructure.corners.forEach(c => near(e.aboveWater(idle.side, c.at), 3, 1e-6));
-const helped = id => {
-  const { main } = f.floatRest(new Set([id]));
-  return f.bargeStructure.corners.map(c => e.aboveWater(main, c.at));
-};
-assert.ok(helped(1)[0] > freeboards(1)[0] + 2);
-assert.ok(f.floatRest(new Set([1])).hinges.every(t => t > 5));
+// Four 3 ft chains, evenly spaced between the facing top edges, with the two spacer piles between the barges.
+assert.equal(f.chains.length, 4);
+f.chains.forEach(({ main, side, drop }, i) => {
+  near(main[1], b.deckY(main[0])); near(side[1], 3); assert.equal(main[2], 0); assert.equal(side[2], f.SIDE.z1);
+  near(Math.hypot(drop, main[2] - side[2]), 3);
+  if (i) near(main[0] - f.chains[i - 1].main[0], f.chains[1].main[0] - f.chains[0].main[0]);
+});
+const spacers = b.piles.filter(p => p.spacer);
+assert.equal(spacers.length, 2);
+spacers.forEach(p => assert.ok(p.z - .75 >= f.SIDE.z1 && p.z + .75 <= 0 && f.chains.every(c => Math.abs(c.main[0] - p.x) > .9)));
+// Far from the chains, or a small lean toward them, leaves them slack and changes nothing.
+for (const id of [2, 3, 4, 5]) {
+  const r = f.floatRest(new Set([id]));
+  near(pull(r), 0); near(e.aboveWater(r.main, [0, 4, 0]), freeboards(id)[0], 1e-4);
+}
+// The shore-end pier-side container pulls them taut: the main barge rides higher, and the side barge is dragged down.
+{
+  const r = f.floatRest(new Set([1]));
+  assert.ok(r.chains.every(t => t > 0) && r.chains[0] === Math.max(...r.chains));
+  assert.ok(e.aboveWater(r.main, [0, 4, 0]) > freeboards(1)[0] + .5);
+  assert.ok(e.aboveWater(r.side, f.sideStructure.corners[1].at) < 2.5);
+  f.chains.forEach(c => assert.ok(Math.abs(e.aboveWater(r.side, c.side) - e.aboveWater(r.main, c.main)) < c.drop + .1));
+}
+// The opposite corner lifts the edge, so they pull the main barge down.
+assert.ok(pull(f.floatRest(new Set([6]))) < -1);
 // Some pairs float only with its help. It can't save both shore-end containers.
 assert.equal(f.floatRest(new Set([1, 3]), false), null);
 assert.ok(f.floatRest(new Set([1, 3])));

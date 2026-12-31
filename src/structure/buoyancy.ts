@@ -7,8 +7,8 @@
  * flooded compartment has water inside at the same level as outside, so it lifts
  * only through its contents and framing.
  *
- * Two structures can be hinged together, such as a barge and its access float. Each
- * then carries part of the other's load through the pins.
+ * Two structures can be tied together with chains, such as a barge and its access float.
+ * A slack chain does nothing. A taut one makes each carry part of the other's load.
  *
  * Left out: moorings, pile friction, waves, current, and flow through a hole over time.
  */
@@ -60,18 +60,29 @@ export function below(solid: Solid, p: Plane): Sum {
 /** Where a structure comes to rest. Loads are in short tons. */
 export interface Rest {
   main: Plane;
-  /** The hinged structure, when there is one. */
+  /** The structure chained alongside, when there is one. */
   side?: Plane;
-  /** Lift the side structure gives the main one at each hinge. Below zero, it pulls down. */
-  hinges?: [number, number];
+  /** Lift the side structure gives the main one through each chain. Zero when slack. Below zero, it pulls down. */
+  chains?: number[];
 }
 
-/** A second floating structure hinged to the first. Both use one frame, and float level when dry. */
-export interface Hinged {
-  structure: Structure;
-  /** Two pins on one line along x. They carry load and twist, and let the two fold about that line. */
-  pins: [Point, Point];
+/** A chain between two structures that something else keeps a fixed distance apart. */
+export interface Chain {
+  /** Where it is fixed on the main structure and on the side structure. */
+  main: Point;
+  side: Point;
+  /** How far one end can hang below the other before the chain is taut. */
+  drop: number;
 }
+
+/** A second floating structure chained to the first. Both use one frame, and float level when dry. */
+export interface Chained { structure: Structure; chains: Chain[] }
+
+/** The height difference a chain allows, from its length and the level distance between its ends. */
+export const dropOf = (length: number, apart: number) => Math.sqrt(length * length - apart * apart);
+
+/** Tons per foot that a taut chain stretches under. Stiff enough to add an inch or two, and it shares load among chains. */
+const STIFF = 100;
 
 export interface Floater {
   /** Short tons, dry. */
@@ -101,16 +112,18 @@ function body(s: Structure) {
   const pounds = basis.water;
   return {
     tons: weight * pounds / 2000,
-    push(p: Plane, about: Point, wet: ReadonlySet<string>, open: number) {
+    /** loads: upward tons at a point, from chains. */
+    push(p: Plane, about: Point, wet: ReadonlySet<string>, open: number, loads: [number, Point][] = []) {
       const n = Math.hypot(1, p.b, p.c);
       const up: Point = [-p.b / n, 1 / n, -p.c / n];
       const [v, ...m] = lift(p, wet, open);
       // Net lever: lift at its center, less weight at its own.
-      const arm = m.map((q, i) => q - v * about[i] - weight * (gravity[i] - about[i])) as Point;
+      const k = pounds / 2000;
+      const arm = m.map((q, i) => q - v * about[i] - weight * (gravity[i] - about[i])
+        + loads.reduce((t, [f, at]) => t + f / k * (at[i] - about[i]), 0)) as Point;
       const turn = cross(arm, up);
       const w = cross([1, 0, 0], up);
-      const k = pounds / 2000;
-      return { lift: k * (v - weight), long: k * (turn[0] * w[0] + turn[1] * w[1] + turn[2] * w[2]), across: -k * turn[0] };
+      return { lift: k * (v - weight) + loads.reduce((t, [f]) => t + f, 0), long: k * (turn[0] * w[0] + turn[1] * w[1] + turn[2] * w[2]), across: -k * turn[0] };
     },
   };
 }
@@ -134,28 +147,35 @@ function solve(m: number[][], r: number[]): { x: number[]; steady: boolean } | n
   return { x, steady };
 }
 
-export function floater(s: Structure, hinged?: Hinged): Floater {
-  const main = body(s);
-  const side = hinged && body(hinged.structure);
+const center = (s: Structure): Point => {
   const all = s.compartments.flatMap(c => c.solids.flatMap(q => q.points));
   const mid = (i: number) => (Math.max(...all.map(p => p[i])) + Math.min(...all.map(p => p[i]))) / 2;
-  const about: Point = hinged ? hinged.pins[0] : [mid(0), 0, mid(2)];
+  return [mid(0), 0, mid(2)];
+};
 
-  /**
-   * Unknowns: how deep the pivot sits, the slope along, the slope across, and the side
-   * structure's own slope across. The pins keep the depth and the slope along the same for both.
-   */
-  const planes = ([depth, along, c, c2]: number[]): Plane[] => [c, ...(side ? [c2] : [])].map(q => {
-    const n = Math.sqrt((1 + q * q) / (1 - along * along));
+export function floater(s: Structure, tied?: Chained): Floater {
+  const bodies = [s, ...(tied ? [tied.structure] : [])].map(q => ({ ...body(q), about: center(q) }));
+  const main = bodies[0];
+
+  /** Unknowns, for each structure: how deep its middle sits, the slope along, and the slope across. */
+  const planes = (at: number[]): Plane[] => bodies.map(({ about }, i) => {
+    const [depth, along, c] = at.slice(i * 3, i * 3 + 3);
+    const n = Math.sqrt((1 + c * c) / (1 - along * along));
     const b = along * n;
-    return { a: about[1] + depth * n - b * about[0] - q * about[2], b, c: q };
+    return { a: about[1] + depth * n - b * about[0] - c * about[2], b, c };
+  });
+  /** Lift on the main structure from each chain. */
+  const pulls = ([p, q]: Plane[]) => (tied?.chains ?? []).map(({ main, side, drop }) => {
+    const gap = aboveWater(q, side) - aboveWater(p, main);
+    return STIFF * (Math.max(0, gap - drop) + Math.min(0, gap + drop));
   });
   const miss = (at: number[], wet: ReadonlySet<string>, open: number) => {
-    const [p, q] = planes(at);
-    const m = main.push(p, about, wet, open);
-    if (!side) return [m.lift, m.long, m.across];
-    const t = side.push(q, about, wet, open);
-    return [m.lift + t.lift, m.long + t.long, m.across, t.across];
+    const ps = planes(at);
+    const pull = pulls(ps);
+    return bodies.flatMap((q, i) => {
+      const m = q.push(ps[i], q.about, wet, open, pull.map((f, k) => i ? [-f, tied!.chains[k].side] : [f, tied!.chains[k].main]));
+      return [m.lift, m.long, m.across];
+    });
   };
   const size = (r: number[]) => Math.hypot(...r) / main.tons;
   const slopes = (at: number[], r: number[], wet: ReadonlySet<string>, open: number) => {
@@ -166,7 +186,7 @@ export function floater(s: Structure, hinged?: Hinged): Floater {
     return r.map((_, i) => cols.map(col => col[i]));
   };
   /** Steeper than about 17 degrees along or 31 across, the parts that were left out decide. */
-  const within = (at: number[]) => Math.abs(at[1]) < .3 && at.slice(2).every(v => Math.abs(v) < .6);
+  const within = (at: number[]) => at.every((v, i) => i % 3 === 0 || Math.abs(v) < (i % 3 === 1 ? .3 : .6));
   const find = (from: number[], wet: ReadonlySet<string>, open: number): number[] | null => {
     let at = from;
     let r = miss(at, wet, open);
@@ -176,7 +196,7 @@ export function floater(s: Structure, hinged?: Hinged): Floater {
       let k = 1, next = at, rn = r;
       for (; k > 1e-4; k /= 2) {
         next = at.map((v, i) => v + k * step.x[i]);
-        if (Math.abs(next[1]) > .9) continue;
+        if (next.some((v, i) => i % 3 === 1 && Math.abs(v) > .9)) continue;
         rn = miss(next, wet, open);
         if (size(rn) < size(r)) break;
       }
@@ -189,21 +209,36 @@ export function floater(s: Structure, hinged?: Hinged): Floater {
     return solve(slopes(at, r, wet, open), r)?.steady ? at : null;
   };
 
+  /**
+   * When the balance is lost, the structure keeps sinking until something catches it, such as a chain.
+   * Follow it down in small steps, the way a heavy, slow body moves in water.
+   */
+  const slide = (from: number[], wet: ReadonlySet<string>, open: number): number[] | null => {
+    const flat = from.map(() => 0);
+    const drag = slopes(flat, miss(flat, wet, 0), wet, 0).map((row, i) => row[i]);
+    let at = from;
+    for (let n = 0; n < 400; n++) {
+      const r = miss(at, wet, open);
+      if (size(r) < 1e-3) break;
+      const step = solve(slopes(at, r, wet, open).map((row, i) => row.map((v, j) => v + (i === j ? drag[i] : 0))), r.map(v => -v));
+      if (!step) return null;
+      const k = Math.min(1, ...step.x.map((v, i) => (i % 3 ? .02 : .25) / Math.abs(v)));
+      at = at.map((v, i) => v + k * step.x[i]);
+      if (!within(at)) return null;
+    }
+    return find(at, wet, open);
+  };
+
   return {
     tons: main.tons,
     settle(wet) {
-      const start = [-about[1], 0, 0, ...(side ? [0] : [])];
       // Let the water in a little at a time, so the answer is one the structure can sink into.
-      let at: number[] | null = start;
+      let at: number[] | null = bodies.flatMap(() => [0, 0, 0]);
       const steps = wet.size ? 12 : 1;
-      for (let n = 1; n <= steps && at; n++) at = find(at, wet, n / steps);
+      for (let n = 1; n <= steps && at; n++) at = find(at, wet, n / steps) ?? slide(at, wet, n / steps);
       if (!at) return null;
       const [p, q] = planes(at);
-      if (!side || !hinged) return { main: p };
-      const t = side.push(q, about, wet, 1);
-      // The second pin carries the moment along x, over the distance between the pins.
-      const far = t.long / ((hinged.pins[1][0] - about[0]) * Math.sqrt(1 - at[1] ** 2));
-      return { main: p, side: q, hinges: [t.lift - far, far] };
+      return tied ? { main: p, side: q, chains: pulls([p, q]) } : { main: p };
     },
   };
 }

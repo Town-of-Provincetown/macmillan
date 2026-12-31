@@ -1,6 +1,6 @@
 /** The Steel Ferry Barge in the common structure format, and how it floats. */
-import { floater, type Rest } from "../structure/buoyancy";
-import { between, type Point, type Structure } from "../structure/model";
+import { dropOf, floater, type Chain, type Rest } from "../structure/buoyancy";
+import { between, type Structure } from "../structure/model";
 import { BEAM, BILGE, LENGTH, RAKE_RUN, containers, deckY, hullY, type ContainerId } from "./bargeShape";
 
 const lines = (from: number, to: number, at: number[]) =>
@@ -40,14 +40,18 @@ export const bargeStructure: Structure = {
 };
 
 /**
- * The 40 x 16 side barge (sheet 35 calls it a float), hinged to the main barge at the shore end.
- * Written: 40 x 16 plan, 1 ft gap, 3 ft freeboard. Scaled from elevation B-B: bottom and raked ends.
+ * The 40 x 16 side barge (sheet 35 calls it a float), chained to the main barge at the shore end.
+ * Written: 40 x 16 plan, 3 ft freeboard. Scaled from elevation B-B: bottom and raked ends.
+ * Sheet 35 shows a 1 ft gap. The spacer piles came later and need more, so 2 ft is assumed.
  */
-export const SIDE = { x0: 0, x1: 16, z0: -41, z1: -1, deck: 3, bottom: -3.1, rakeRun: 4, rakeRise: 2.5 };
+export const SIDE = { x0: 0, x1: 16, z0: -42, z1: -2, deck: 3, bottom: -3.1, rakeRun: 4, rakeRise: 2.5 };
 const sideBottom = (_: number, z: number) =>
   SIDE.bottom + SIDE.rakeRise * Math.max(0, 1 - Math.min(z - SIDE.z0, SIDE.z1 - z) / SIDE.rakeRun);
-/** Scaled from the sheet 35 plan and elevation B-B. */
-export const PINS: [Point, Point] = [[1.2, 2, -.5], [14.5, 2, -.5]];
+/** Four chains between the top edges, evenly spaced. Length and places from the Harbormaster, December 2026. */
+export const CHAIN = 3;
+export const chains: Chain[] = [1.5, 4.8, 8.1, 11.4].map(x => ({
+  main: [x, deckY(x), 0], side: [x, SIDE.deck, SIDE.z1], drop: dropOf(CHAIN, -SIDE.z1),
+}));
 
 export const sideStructure: Structure = {
   id: "ferryBargeSide",
@@ -58,12 +62,12 @@ export const sideStructure: Structure = {
   compartments: [{ id: "side", name: "Side barge", fill: .95, solids: [
     between([SIDE.x0, SIDE.x1], [SIDE.z0, SIDE.z0 + SIDE.rakeRun, SIDE.z1 - SIDE.rakeRun, SIDE.z1], sideBottom, () => SIDE.deck)] }],
   openings: [],
-  corners: [["Pier end", SIDE.z0], ["Hinge end", SIDE.z1]].map(([name, z]) => ({ name: name as string, at: [8, SIDE.deck, z as number] })),
+  corners: [["Pier end", SIDE.z0], ["Chained end", SIDE.z1]].map(([name, z]) => ({ name: name as string, at: [8, SIDE.deck, z as number] })),
   floating: { gravityY: 0, water: 64 },
 };
 
 const alone = floater(bargeStructure);
-const joined = floater(bargeStructure, { structure: sideStructure, pins: PINS });
+const joined = floater(bargeStructure, { structure: sideStructure, chains });
 export const dryWeight = alone.tons;
 /** With the side barge holding on, or without it. */
 export const floatRest = (wet: ReadonlySet<ContainerId>, withSide = true): Rest | null =>

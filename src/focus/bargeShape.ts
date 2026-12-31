@@ -159,7 +159,8 @@ export function feetInches(ft: number): string {
   return `${ft < 0 && total ? "−" : ""}${Math.floor(total / 12)}' ${total % 12}"`;
 }
 
-export const piles: { id: string; x: number; z: number; pocket?: boolean }[] = [
+/** Guide piles are 24 in. The two spacers keep the side barge off the main one: about 18 in, steel filled with concrete. */
+export const piles: { id: string; x: number; z: number; pocket?: boolean; spacer?: boolean }[] = [
   { id: "SB1", x: 2.2, z: 25, pocket: true },
   { id: "SB2", x: 2.2, z: 5, pocket: true },
   { id: "SB3", x: 7.8, z: -43.2 },
@@ -168,6 +169,8 @@ export const piles: { id: string; x: number; z: number; pocket?: boolean }[] = [
   { id: "SB6", x: 55, z: -2.2 },
   { id: "SB7", x: 68, z: -2.2 },
   { id: "SB8", x: 81, z: -2.2 },
+  { id: "SB9", x: 3.2, z: -1, spacer: true },
+  { id: "SB10", x: 9.75, z: -1, spacer: true },
 ];
 
 /** BCE Exhibit E1, June 2016. Positions scaled off the sheet. */
@@ -176,7 +179,7 @@ export const findings2016: { text: string; at: Vec3; in?: ContainerId }[] = [
   { text: "Coating worn under the pedestrian gangway", at: [34.7, 4, 3.6], in: 2 },
   { text: "Gangway bottom chord hits the barge at high tide", at: [31.8, 4, 0.2], in: 2 },
   { text: "Broken weld at the ramp", at: [12.8, 4, 0.1], in: 1 },
-  { text: "Hinges corroded", at: [1.2, 3.4, -0.5] },
+  { text: "Hinges corroded (chains join the barges now)", at: [1.2, 3.4, -0.5] },
   { text: "Aluminum ramp support broken", at: [25.3, 4, 29], in: 4 },
   { text: "Gangway rollers being replaced", at: [20.2, 4.4, 9.6], in: 1 },
   { text: "SB4 guide: horizontal bolt missing", at: [25.2, 3.4, -0.4] },

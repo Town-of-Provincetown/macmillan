@@ -58,26 +58,28 @@ assert.equal(s.floater(box({ long: 40, wide: 6, y0: -4, y1: 6, gravityY: 3 })).s
 assert.ok(s.floater(box({ long: 40, wide: 24, y0: -4, y1: 6, gravityY: 3 })).settle(new Set()));
 // A structure that stands on the ground has no floating basis.
 assert.throws(() => s.floater({ ...box({ long: 1, wide: 1, y0: 0, y1: 1 }), floating: undefined }), /does not float/);
-// Two boxes hinged along one edge. The near one takes on weight, and the far one helps carry it.
+// Two boxes side by side, chained along the facing edges.
 {
   const far = { ...box({ long: 40, wide: 20, y0: -3, y1: 5 }), id: "far", name: "Far" };
   far.compartments = [{ id: "far", name: "Far", fill: 1, solids: [s.between([0, 40], [-20, 0], () => -3, () => 5)] }];
   const near2 = box({ long: 40, wide: 40, y0: -3, y1: 9, cells: 4 });
-  const pins = [[5, 0, 0], [35, 0, 0]];
-  const pair = s.floater(near2, { structure: far, pins });
-  const still = pair.settle(new Set());
-  still.hinges.forEach(t => near(t, 0, 1e-6));
-  // 5% of an inner pair of cells floods, so the two pins share the load evenly.
   near2.compartments.forEach(c => { c.fill = .05; });
-  const wet = pair.settle(new Set(["1", "2"]));
-  const load = wet.hinges[0] + wet.hinges[1];
-  assert.ok(load > 0); near(wet.hinges[0], wet.hinges[1], 1e-4); near(wet.main.b, 0, 1e-6);
-  // The pins stay together, and the lone box's edge sinks by four times load over area.
-  for (const p of pins) near(s.aboveWater(wet.main, p), s.aboveWater(wet.side, p), 1e-9);
-  near(-s.aboveWater(wet.side, pins[0]), 4 * load / (40 * 20 * .032), .02);
-  near(s.aboveWater(wet.side, [20, 0, -20]), 2 * load / (40 * 20 * .032), .02);
-  // Alone, the near box sits lower at that edge.
+  const chained = drop => s.floater(near2, { structure: far, chains: [5, 35].map(x => ({ main: [x, 0, 0], side: [x, 0, 0], drop })) });
+  assert.deepEqual(chained(0).settle(new Set()).chains, [0, 0]);
   const lone = s.floater(near2).settle(new Set(["1", "2"])).main;
-  assert.ok(s.aboveWater(lone, pins[0]) < s.aboveWater(wet.main, pins[0]));
+  const edge = [5, 0, 0], sunk = -s.aboveWater(lone, edge);
+  // Slack: longer than the edge sinks, so neither box feels the other.
+  const slack = chained(sunk + .01).settle(new Set(["1", "2"]));
+  assert.deepEqual(slack.chains, [0, 0]);
+  near(s.aboveWater(slack.main, edge), -sunk, 1e-6); near(s.aboveWater(slack.side, edge), 0, 1e-6);
+  // Taut: the two share the load evenly, and the lone box's edge sinks by four times load over area.
+  const wet = chained(0).settle(new Set(["1", "2"]));
+  const load = wet.chains[0] + wet.chains[1];
+  assert.ok(load > 0); near(wet.chains[0], wet.chains[1], 1e-4); near(wet.main.b, 0, 1e-6);
+  near(-s.aboveWater(wet.side, edge), 4 * load / (40 * 20 * .032), .02);
+  near(s.aboveWater(wet.side, [20, 0, -20]), 2 * load / (40 * 20 * .032), .02);
+  // The gap at each chain is its drop plus the small stretch.
+  near(s.aboveWater(wet.side, edge) - s.aboveWater(wet.main, edge), wet.chains[0] / 100, 1e-6);
+  assert.ok(-s.aboveWater(wet.main, edge) < sunk);
 }
 console.log("Structure and buoyancy checks passed");

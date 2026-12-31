@@ -6,7 +6,7 @@ import {
   type ContainerId, type FaceId, type Mark, type Vec3,
 } from "./bargeShape";
 import { LEVEL, aboveWater, type Plane, type Rest } from "../structure/buoyancy";
-import { bargeStructure, floatRest, sideStructure } from "./bargeFloat";
+import { CHAIN, bargeStructure, chains, floatRest, sideStructure } from "./bargeFloat";
 import { bargeAddress, readBargeAddress } from "./bargeAddress";
 import { pierLocalXZToTown, townXZToPierLocal } from "../core/coords";
 import type { SceneContext } from "../core/scene";
@@ -101,7 +101,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
   let goal: Plane = LEVEL;
   let sidePlane: Plane = LEVEL;
   let sideGoal: Plane = LEVEL;
-  /** Is the side barge hinged on and helping? */
+  /** Is the side barge there, on its chains? */
   let joined = true;
   let rest: Rest | null = null;
   let unaided: Rest | null = null;
@@ -154,6 +154,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
       joined ? "" : "side=0"].filter(Boolean).join("&");
     return url.href;
   }
+  const tons = (t: number) => t < .95 ? "less than a ton" : `${t.toFixed(0)} ${t < 1.5 ? "ton" : "tons"}`;
   const height = (ft: number) => `${feetInches(Math.abs(ft))} ${ft < -.04 ? "under water" : "above water"}`;
   const markPoint = (m: Mark) => V(pointOnFace(container(m.c)!, m.f, m.a, m.b));
   const small = () => innerWidth < 700;
@@ -198,9 +199,11 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     });
     fixed.push(l);
   }
+  /** Tons that the chains lift the main barge with. Below zero, they pull it down. */
+  const chainLift = () => (settleT >= 1 && rest?.chains || []).reduce((t, v) => t + v, 0);
   const help = label("barge-load", "", () => model.side.localToWorld(V([8, 5.5, -16])), () => {
-    if (!show.labels || !rest?.hinges || !flooded.size || !around()) return false;
-    const t = rest.hinges[0] + rest.hinges[1];
+    const t = chainLift();
+    if (!show.labels || Math.abs(t) < .5 || !around()) return false;
     help.el.textContent = `${small() ? "" : t < 0 ? "Side barge pulls down " : "Side barge holds up "}${Math.abs(t).toFixed(0)} tons`;
     return true;
   });
@@ -433,7 +436,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     }
     model.trim.visible = whole();
     model.surroundings.visible = around();
-    model.side.visible = joined;
+    model.side.visible = model.links.visible = joined;
     water.setBarge(whole() ? plane : null);
     water.mesh.visible = show.water;
     sizes.visible = opened && show.sizes && whole();
@@ -495,14 +498,18 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
   }
   /** What the side barge does for the main one. */
   function sideReport() {
-    if (!rest?.side || !rest.hinges) return "";
-    const lift = rest.hinges[0] + rest.hinges[1];
-    const [pier, hinge] = sideStructure.corners.map(c => aboveWater(rest!.side!, c.at));
+    if (!rest?.side || !rest.chains) return "";
+    const lift = chainLift();
+    const taut = rest.chains.filter(t => Math.abs(t) > .05).length;
+    const most = Math.max(...rest.chains.map((t, i) => Math.abs(t) * CHAIN / chains[i].drop));
+    const [pier, near] = sideStructure.corners.map(c => aboveWater(rest!.side!, c.at));
     const low = bargeStructure.corners.map(c => ({ ...c, y: aboveWater(goal, c.at) })).sort((a, b) => a.y - b.y)[0];
-    return `<h3>Side barge</h3><p>${Math.abs(lift) < 1 ? "It carries almost none of the main barge's weight here."
-      : lift > 0 ? `It holds up about <b>${lift.toFixed(0)} tons</b> of the main barge: ${rest.hinges[0].toFixed(0)} at the hinge near the shore end and ${rest.hinges[1].toFixed(0)} at the other.`
-      : `The main barge lifts its hinged end, with about <b>${(-lift).toFixed(0)} tons</b> of pull.`}
-      Its deck is ${height(hinge)} at the hinges and ${height(pier)} at the pier end.</p>
+    const title = "<h3>Side barge</h3>";
+    if (!taut) return `${title}<p>All ${chains.length} chains hang slack, so it carries none of the main barge's weight here.</p>`;
+    return `${title}<p>${taut === chains.length ? `All ${taut} chains are` : taut === 1 ? "One chain is" : `${taut} of ${chains.length} chains are`} taut. ${
+      lift > 0 ? `The side barge holds up about <b>${tons(lift)}</b> of the main barge.` : `The main barge lifts its chained end with about <b>${tons(-lift)}</b>.`}
+      The hardest-working chain pulls with about ${tons(most)}.
+      The side barge's deck is ${height(near)} at the chains and ${height(pier)} at the pier end.</p>
       <p>${unaided ? `Without it, the lowest corner (${low.name.toLowerCase()}) would be ${height(aboveWater(unaided.main, low.at))}, not ${height(low.y)}.`
         : "<b>Without it, the calculation finds no level where the main barge can float.</b>"}</p>`;
   }

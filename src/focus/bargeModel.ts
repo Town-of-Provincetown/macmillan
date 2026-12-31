@@ -5,7 +5,7 @@ import {
   type Container, type ContainerId, type FaceId,
 } from "./bargeShape";
 import { LEVEL, waterAt, type Plane } from "../structure/buoyancy";
-import { PINS } from "./bargeFloat";
+import { CHAIN, SIDE, chains } from "./bargeFloat";
 
 export interface ContainerModel {
   spec: Container;
@@ -26,6 +26,8 @@ export interface BargeModel {
   setTide(level: number): void;
   /** The side barge, with its ramp and stairs. */
   side: THREE.Group;
+  /** What joins the two: the chains and the ramp. */
+  links: THREE.Group;
   containers: Map<ContainerId, ContainerModel>;
   /** Fender and cleats run across containers, so they hide when the barge comes apart. */
   trim: THREE.Group;
@@ -225,21 +227,60 @@ function truss(x: number, half: number, a: [number, number], b: [number, number]
   return g;
 }
 
+const LINKS = 12;
+/** The chains that join the barges. Slack, each hangs in a curve. */
+function buildChains(mat: THREE.Material) {
+  const ring = new THREE.TorusGeometry(.1, .032, 6, 12).scale(1.6, 1, 1);
+  const mesh = new THREE.InstancedMesh(ring, mat, chains.length * LINKS);
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  const at = new THREE.Vector3(), way = new THREE.Vector3(), along = new THREE.Vector3(1, 0, 0);
+  const turn = new THREE.Quaternion(), roll = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), m = new THREE.Matrix4();
+  const N = 48;
+  const line = Array.from({ length: N + 1 }, () => new THREE.Vector3());
+  /** Points along the chain when its middle hangs this far below a straight line. Returns the length. */
+  const hang = (a: THREE.Vector3, b: THREE.Vector3, sag: number) => {
+    let sum = 0;
+    line.forEach((p, i) => {
+      const t = i / N;
+      p.lerpVectors(a, b, t).y -= 4 * sag * t * (1 - t);
+      if (i) sum += p.distanceTo(line[i - 1]);
+    });
+    return sum;
+  };
+  const place = (i: number, a: THREE.Vector3, b: THREE.Vector3) => {
+    let low = 0, high = CHAIN;
+    for (let n = 0; n < 24; n++) hang(a, b, (low + high) / 2) < CHAIN ? low = (low + high) / 2 : high = (low + high) / 2;
+    const step = hang(a, b, low) / LINKS;
+    for (let k = 0, j = 1, done = 0; k < LINKS; k++) {
+      const want = (k + .5) * step;
+      while (j < N && done + line[j].distanceTo(line[j - 1]) < want) { done += line[j].distanceTo(line[j - 1]); j++; }
+      way.subVectors(line[j], line[j - 1]);
+      at.copy(line[j - 1]).addScaledVector(way, (want - done) / way.length());
+      turn.setFromUnitVectors(along, way.normalize()).multiply(roll.setFromAxisAngle(along, k % 2 * Math.PI / 2));
+      mesh.setMatrixAt(i * LINKS + k, m.compose(at, turn, one));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  return { mesh, place };
+}
+
 /** Guides ride with the barge. Piles and pier stay put. Gangways hinge. The side barge floats on its own. */
 function buildSurroundings(mats: Record<string, THREE.Material>) {
   const g = new THREE.Group();
   const guides = new THREE.Group();
   const fixed = new THREE.Group();
   const access = new THREE.Group();
-  // Guide piles: 24 in, +23 cutoff. Shown to just below the harbor floor.
+  // Guide piles: 24 in, +23 cutoff. Shown to just below the harbor floor. The spacers' cutoff is assumed the same.
   for (const p of piles) {
     const pile = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 42, 24), mats.pile);
     pile.position.set(p.x, 2, p.z);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap);
     cap.position.set(p.x, 23, p.z);
+    if (p.spacer) for (const part of [pile, cap]) part.scale.set(.75, 1, .75);
     fixed.add(pile, cap);
     const y = p.id === "SB3" ? 2.4 : deckY(p.x) - .6;
-    if (p.pocket) continue;
+    if (p.pocket || p.spacer) continue;
     const back = p.z - 1.9, front = p.z + 2.1;
     (p.id === "SB3" ? access : guides).add(
       box(5.8, .5, .5, [p.x, y, back], mats.guide),
@@ -251,26 +292,46 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
       box(1.4, .7, .35, [p.x, y, p.z + 1.35], mats.pad),
     );
   }
-  // 40 x 16 access float, 3 ft freeboard, hinged to the main barge at the shore end.
+  // 40 x 16 access float, 3 ft freeboard, chained to the main barge at the shore end.
   const s = new THREE.Shape([
-    [1, 3], [41, 3], [41, -.6], [37, -3.1], [5, -3.1], [1, -.6],
+    [0, 3], [40, 3], [40, -.6], [36, -3.1], [4, -3.1], [0, -.6],
   ].map(([a, b]) => new THREE.Vector2(a, b)));
   const float = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 16, bevelEnabled: false }), mats.float);
   float.rotation.y = Math.PI / 2;
-  const ramp = beam([11.5, 3.1, -13], [11.5, 4.3, .8], .2, mats.alu);
-  ramp.scale.x = 15;
-  access.add(
-    float, box(.9, .6, 1.4, [1.2, 2.7, -.5], mats.guide), box(.9, .6, 1.4, [14.5, 2.7, -.5], mats.guide),
-    // Stairs and ramp from the access float up to the barge.
-    box(4, .5, 2, [7, 3.4, -2.4], mats.alu), box(4, 1, 1.8, [7, 3.6, -.4], mats.alu), ramp,
-  );
+  float.position.z = SIDE.z1;
+  // Stairs from the access float up to the barge: one step on each.
+  access.add(float, box(4, .5, 2, [7, 3.25, -3.1], mats.alu));
+  guides.add(box(4, .5, 1.8, [7, 4.25, .9], mats.alu));
+  // Loops welded along the two facing top edges.
+  const loop = (at: P) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.17, .05, 6, 12), mats.dark);
+    ring.position.set(...at);
+    return ring;
+  };
+  for (const c of chains) { guides.add(loop(c.main)); access.add(loop(c.side)); }
+  // The ramp rests on the barge and slides on the access float.
+  const links = new THREE.Group();
+  const [top, foot]: [P, P] = [[12.1, 4.15, .8], [12.1, 3.15, -13]];
+  const ramp = new THREE.Group();
+  const plank = box(3, .2, 13.8, [0, 0, -6.9], mats.alu);
+  plank.castShadow = plank.receiveShadow = true;
+  ramp.add(plank);
+  const chain = buildChains(mats.chain);
+  links.add(ramp, chain.mesh);
+  g.add(links);
+  /** Join the two barges where they float now. */
+  const join = (onHull: (p: P) => THREE.Vector3, onSide: (p: P) => THREE.Vector3) => {
+    ramp.position.copy(onHull(top));
+    ramp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), onSide(foot).sub(ramp.position).normalize());
+    chains.forEach((c, i) => chain.place(i, onHull(c.main), onSide(c.side)));
+  };
   const hinges = [
     hinge(truss(20.3, 3, [-48.7, 17.6], [10.4, 4.7], 4, mats.alu), [20.3, 17.6, -48.7], [20.3, 4.7, 10.4]),
     hinge(truss(35, 3.2, [-48.7, 16.6], [4.4, 4.5], 3.4, mats.alu), [35, 16.6, -48.7], [35, 4.5, 4.4]),
   ];
   for (const h of hinges) g.add(fuse(h.group));
   g.add(fuse(fixed), fuse(access));
-  return { group: g, guides, hinges, access };
+  return { group: g, guides, hinges, access, links, join };
 }
 
 function buildTrim(mats: Record<string, THREE.Material>): THREE.Group {
@@ -297,7 +358,7 @@ export function buildBarge(): BargeModel {
     frame: std(0xd9a441), ballast: std(0x3b4654), concrete: std(0xa7aaa8), dark: std(0x27313d),
     rust: std(0x9a5a33), pocket: std(0x56687a), pile: std(0x6b7886), cap: std(0xf1f5f9),
     guide: std(0x5b6b7b), pad: std(0x11181f), float: std(0x74879a), alu: std(0xc3ccd6),
-    rubber: std(0x15191e),
+    rubber: std(0x15191e), chain: std(0x8a8f94, { metalness: .5, roughness: .5 }),
   };
   const root = new THREE.Group();
   root.position.set(PLACE.x, 0, PLACE.z);
@@ -338,7 +399,7 @@ export function buildBarge(): BargeModel {
     hull.add(group);
   }
   const trim = buildTrim(mats);
-  const { group: surroundings, guides, hinges, access } = buildSurroundings(mats);
+  const { group: surroundings, guides, hinges, access, links, join } = buildSurroundings(mats);
   trim.add(guides);
   fuse(trim);
   hull.add(trim);
@@ -346,7 +407,14 @@ export function buildBarge(): BargeModel {
 
   const tilt = (g: THREE.Group, p: Plane) =>
     g.quaternion.setFromUnitVectors(new THREE.Vector3(-p.b, 1, -p.c).normalize(), new THREE.Vector3(0, 1, 0));
-  const pin = new THREE.Vector3(...PINS[0]).lerp(new THREE.Vector3(...PINS[1]), .5);
+  /** Turn a floating body about its middle, then bring its water plane to the sea surface. */
+  const float = (g: THREE.Group, p: Plane, x: number, z: number) => {
+    tilt(g, p);
+    const mid = new THREE.Vector3(x, waterAt(p, x, z), z);
+    const turned = mid.clone().applyQuaternion(g.quaternion);
+    g.position.set(mid.x - turned.x, tide - turned.y, mid.z - turned.z);
+    g.updateMatrix();
+  };
 
   let tide = 0;
   let last: Parameters<typeof settle> = [LEVEL, LEVEL, new Set()];
@@ -357,18 +425,12 @@ export function buildBarge(): BargeModel {
 
   function place(plane: Plane, side: Plane) {
     root.updateWorldMatrix(true, false);
-    const inRoot = (p: THREE.Vector3) => p.applyMatrix4(hull.matrix);
-    tilt(hull, plane);
-    // Turn about the middle, then bring the water plane to the sea surface.
-    const mid = new THREE.Vector3(LENGTH / 2, waterAt(plane, LENGTH / 2, BEAM / 2), BEAM / 2);
-    const turned = mid.clone().applyQuaternion(hull.quaternion);
-    hull.position.set(mid.x - turned.x, tide - turned.y, mid.z - turned.z);
-    hull.updateMatrix();
-    // The side barge has its own lean, and stays joined at the pins.
-    tilt(access, side);
-    access.position.copy(inRoot(pin.clone())).sub(pin.clone().applyQuaternion(access.quaternion));
+    const on = (g: THREE.Group) => (p: P) => new THREE.Vector3(...p).applyMatrix4(g.matrix);
+    float(hull, plane, LENGTH / 2, BEAM / 2);
+    float(access, side, (SIDE.x0 + SIDE.x1) / 2, (SIDE.z0 + SIDE.z1) / 2);
+    join(on(hull), on(access));
     for (const { group, from, foot } of hinges) {
-      const rest = inRoot(new THREE.Vector3(...foot));
+      const rest = on(hull)(foot);
       const angle = (y: number, z: number) => Math.atan2(y - from[1], z - from[2]);
       group.rotation.x = angle(foot[1], foot[2]) - angle(rest.y, rest.z);
     }
@@ -389,5 +451,5 @@ export function buildBarge(): BargeModel {
       m.water.geometry = geo;
     }
   }
-  return { root, hull, side: access, settle, containers: models, trim, surroundings, setTide };
+  return { root, hull, side: access, links, settle, containers: models, trim, surroundings, setTide };
 }
