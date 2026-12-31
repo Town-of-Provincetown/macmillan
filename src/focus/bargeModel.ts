@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
-  BEAM, BILGE, BOTTOM, LENGTH, PLACE, bilgeInset, bottomY, containers, deckY, facesOf, hullY, piles,
+  BEAM, BILGE, BOTTOM, LENGTH, PLACE, bilgeInset, bottomY, containers, deckY, facesOf, hullY, PILE_TOP, piles, SPACER_TOP,
   type Container, type ContainerId, type FaceId,
 } from "./bargeShape";
 import { LEVEL, waterAt, type Plane } from "../structure/buoyancy";
@@ -175,7 +175,7 @@ function buildFrames(c: Container, mats: Record<string, THREE.Material>): THREE.
   const x0 = Math.max(c.x0, c.pocket ? c.pocket.x1 : 0) + .2;
   const x1 = Math.min(c.x1, LENGTH - 4) - .2;
   const z0 = c.z0 === 0 ? BILGE : 15.1, z1 = c.z0 === 0 ? 14.9 : BEAM - BILGE;
-  g.add(box(x1 - x0, .7, z1 - z0, [(x0 + x1) / 2, BOTTOM + .4, (z0 + z1) / 2], mats.concrete));
+  g.add(box(x1 - x0, 1, z1 - z0, [(x0 + x1) / 2, BOTTOM + .55, (z0 + z1) / 2], mats.concrete));
   return g;
 }
 
@@ -271,12 +271,13 @@ function buildSurroundings(mats: Record<string, THREE.Material>) {
   const guides = new THREE.Group();
   const fixed = new THREE.Group();
   const access = new THREE.Group();
-  // Guide piles: 24 in, +23 cutoff. Shown to just below the harbor floor. The spacers' cutoff is assumed the same.
+  // Guide piles: 24 in, +23 cutoff. Shown to just below the harbor floor.
   for (const p of piles) {
-    const pile = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 42, 24), mats.pile);
-    pile.position.set(p.x, 2, p.z);
+    const top = p.spacer ? SPACER_TOP : PILE_TOP, foot = -19;
+    const pile = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, top - foot, 24), mats.pile);
+    pile.position.set(p.x, (top + foot) / 2, p.z);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.cap);
-    cap.position.set(p.x, 23, p.z);
+    cap.position.set(p.x, top, p.z);
     if (p.spacer) for (const part of [pile, cap]) part.scale.set(.72, 1, .72);
     fixed.add(pile, cap);
     const y = p.id === "SB3" ? 2.4 : deckY(p.x) - .6;

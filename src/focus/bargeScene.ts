@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { bargeDrawings } from "./drawings";
 import {
   BEAM, LENGTH, PLACE, axesOf, axisLabel, container, containers, deckY, decodeMarks, encodeMarks, facesOf,
-  feetInches, findings2016, grossVolume, measure, piles, pointOnFace,
+  FILL, feetInches, findings2016, grossVolume, measure, PILE_TOP, piles, SPACER_TOP, pointOnFace,
   type ContainerId, type FaceId, type Mark, type Vec3,
 } from "./bargeShape";
 import { LEVEL, aboveWater, type Plane, type Rest } from "../structure/buoyancy";
@@ -186,7 +186,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     l.el.dataset.container = String(c.id);
     fixed.push(l);
   }
-  for (const p of piles) fixed.push(label("barge-tag", p.id, () => inRoot([p.x, 24.5, p.z]), () => show.labels && around()));
+  for (const p of piles) fixed.push(label("barge-tag", p.id, () => inRoot([p.x, (p.spacer ? SPACER_TOP : PILE_TOP) + 1.5, p.z]), () => show.labels && around()));
   findings2016.forEach((f, i) => fixed.push(label("barge-found", String(i + 1),
     () => (f.at[2] < -10 ? inRoot(f.at) : onHull(V(f.at).add(offset(f.in)))),
     () => show.findings && (only === "container" ? f.in === selected : f.in !== undefined || pull < .02))));
@@ -200,10 +200,10 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
     fixed.push(l);
   }
   /** Tons that the chains lift the main barge with. Below zero, they pull it down. */
-  const chainLift = () => (settleT >= 1 && rest?.chains || []).reduce((t, v) => t + v, 0);
+  const chainLift = () => (rest?.chains || []).reduce((t, v) => t + v, 0);
   const help = label("barge-load", "", () => model.side.localToWorld(V([8, 5.5, -16])), () => {
     const t = chainLift();
-    if (!show.labels || Math.abs(t) < .5 || !around()) return false;
+    if (settleT < 1 || !show.labels || Math.abs(t) < .5 || !around()) return false;
     help.el.textContent = `${small() ? "" : t < 0 ? "Side barge pulls down " : "Side barge holds up "}${Math.abs(t).toFixed(0)} tons`;
     return true;
   });
@@ -543,7 +543,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
   }
   function containerPanel(id: ContainerId) {
     const c = container(id)!;
-    const cubic = grossVolume(c);
+    const cubic = grossVolume(c) * FILL;
     const round = (n: number, to: number) => (Math.round(n / to) * to).toLocaleString("en-US");
     const old = findings2016.map((f, i) => ({ ...f, i })).filter(f => f.in === id);
     const shared = facesOf(c).filter(f => f.id.startsWith("bulk")).map(f => f.name.split(" ").pop()).sort();
@@ -565,7 +565,7 @@ export function createBarge({ sceneCtx, pier, pierData, water, inspector, getCtx
       </dl>
       ${old.length ? `<div class="wb-stack"><h3>2016 inspection</h3><ol>${old.map(f => `<li value="${f.i + 1}">${f.text}</li>`).join("")}</ol></div>` : ""}
       ${viewRows()}
-      <p class="wb-small wb-muted">Wall positions and depth are scaled from the drawings, not written on them. The two elevations disagree on depth: about 7' or 8'. Capacity uses 8' and doesn't subtract frames or ballast. Frame shape follows the typical section, but its spacing is assumed. Measure before cutting steel.</p>${footer}`;
+      <p class="wb-small wb-muted">Wall positions and depth are scaled from the drawings, not written on them. The two elevations disagree on depth: about 7' or 8'. Capacity uses 8' and leaves out about 15% for concrete ballast, frames and trapped air. Frame shape follows the typical section, but its spacing is assumed. Measure before cutting steel.</p>${footer}`;
   }
   function readout(m: Mark) {
     const p = pointOnFace(container(m.c)!, m.f, m.a, m.b);

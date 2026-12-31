@@ -1,7 +1,7 @@
 /** The Steel Ferry Barge in the common structure format, and how it floats. */
 import { dropOf, floater, type Chain, type Rest } from "../structure/buoyancy";
 import { between, type Structure } from "../structure/model";
-import { BEAM, BILGE, LENGTH, RAKE_RUN, containers, deckY, hullY, type ContainerId } from "./bargeShape";
+import { BEAM, BILGE, FILL, GRAVITY_Y, LENGTH, RAKE_RUN, containers, deckY, hullY, type ContainerId } from "./bargeShape";
 
 const lines = (from: number, to: number, at: number[]) =>
   [...new Set([from, ...at.filter(v => v > from && v < to), to])].sort((a, b) => a - b);
@@ -16,14 +16,14 @@ export const bargeStructure: Structure = {
   name: "Steel Ferry Barge",
   frame: "x from the shore end toward the sea, z from the pier side toward the ferry side, y up from the design waterline",
   sources: ["TP-090 sheet 35, as-built, October 2003", "Bourne Consulting Engineering Exhibit E1, June 2016"],
-  assumptions: ["Hull 8 ft deep, scaled from elevation A-A", "Water fills 95% of a flooded container",
-    "Center of gravity at the dry waterline", "Walls between containers are tight"],
+  assumptions: ["Hull 8 ft deep, scaled from elevation A-A", "Water fills 85% of a flooded container, and concrete ballast most of the rest",
+    "Center of gravity 1.5 ft below the dry waterline", "Walls between containers are tight"],
   compartments: containers.map(c => {
     const piece = (x0: number, x1: number, z0: number, z1: number) =>
       between(lines(x0, x1, X), lines(z0, z1, Z), hullY, x => deckY(x));
     const p = c.pocket;
     return {
-      id: String(c.id), name: `Container ${c.id}`, fill: .95,
+      id: String(c.id), name: `Container ${c.id}`, fill: FILL,
       // The pile pocket is open to the sea, so the shape goes around it.
       solids: p ? [piece(c.x0, p.x0, c.z0, c.z1), piece(p.x1, c.x1, c.z0, c.z1),
         piece(p.x0, p.x1, c.z0, p.z0), piece(p.x0, p.x1, p.z1, c.z1)] : [piece(c.x0, c.x1, c.z0, c.z1)],
@@ -36,7 +36,7 @@ export const bargeStructure: Structure = {
     ["Shore end, ferry side", 0, BEAM], ["Sea end, ferry side", LENGTH, BEAM]]
     .map(([name, x, z]) => ({ name: name as string, at: [x as number, deckY(x as number), z as number] })),
   // The 64 lb is seawater. Dry freeboard on sheet 35 includes gangways and ramps, so the weight does too.
-  floating: { gravityY: 0, water: 64 },
+  floating: { gravityY: GRAVITY_Y, water: 64 },
 };
 
 /**
@@ -60,12 +60,12 @@ export const sideStructure: Structure = {
   name: "Side barge",
   frame: bargeStructure.frame,
   sources: ["TP-090 sheet 35, as-built, October 2003"],
-  assumptions: ["Hull 6.1 ft deep, scaled from elevation B-B", "Dry inside", "Center of gravity at the dry waterline"],
+  assumptions: ["Hull 6.1 ft deep, scaled from elevation B-B", "Dry inside", "Center of gravity 1.5 ft below the dry waterline, like the main barge"],
   compartments: [{ id: "side", name: "Side barge", fill: .95, solids: [
     between([SIDE.x0, SIDE.x1], [SIDE.z0, SIDE.z0 + SIDE.rakeRun, SIDE.z1 - SIDE.rakeRun, SIDE.z1], sideBottom, () => SIDE.deck)] }],
   openings: [],
   corners: [["Pier end", SIDE.z0], ["Chained end", SIDE.z1]].map(([name, z]) => ({ name: name as string, at: [(SIDE.x0 + SIDE.x1) / 2, SIDE.deck, z as number] })),
-  floating: { gravityY: 0, water: 64 },
+  floating: { gravityY: GRAVITY_Y, water: 64 },
 };
 
 const alone = floater(bargeStructure);
