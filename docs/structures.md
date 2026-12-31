@@ -19,7 +19,7 @@ The twin keeps one plain description of each structure. Engineering drawings are
 
 `floater(structure)` gives the dry weight and `settle(open)`. Pass the ids of the compartments open to the sea and it returns the water surface in the structure's frame, or nothing when the structure would sink or roll over.
 
-- Pass a second structure and two hinge pins, and the two share load through the pins. `settle` then also gives the load at each pin.
+- Pass a second structure and the chains between them. A slack chain does nothing, and a taut one shares load. `settle` then also gives the pull of each chain. Only the up-and-down part of a pull counts, because something else, such as spacer piles, must hold the two apart.
 - It cuts the exact shape at the water surface, so any closed shape works: a barge, a float, a pontoon or a boat hull.
 - The dry weight comes from the depth at which the structure floats level.
 - It rejects a balance that a small push would upset.

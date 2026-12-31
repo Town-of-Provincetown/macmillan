@@ -35,14 +35,18 @@ Sources: [the drawings in the Data Catalog](https://town-of-provincetown.github.
 | Frames and ballast | Shape from the typical section, which is not to scale. Four frames per container is an assumption |
 | Container numbers 1 to 6 | Ours. The drawings don't number them |
 
-Capacity is the gross volume up to the deck. Frames and ballast are not subtracted.
+Capacity is the volume up to the deck, less 15% for concrete ballast, frames and trapped air.
 
 **Floating.** **Show flooded** opens a container to the sea and works out how the barge settles and leans, with the [buoyancy engine](structures.md). The barge's weight, about 315 tons, comes from the level dry freeboard on sheet 35 and the scaled hull shape. A flooded container has water inside at the same level as outside.
 
-- Assumed: water fills 95% of a flooded container, the center of gravity is at the dry waterline, and the walls between containers are tight.
-- **Side barge.** The 40' × 16' float hinged at the shore end carries part of the load through its two hinges. It is modeled as its own floating structure, free to fold about the hinge line. The panel gives the load at each hinge, and a button takes the side barge away to compare.
-- With container 1 flooded it holds up 10 to 14 tons and raises the lowest deck corner by about 2 feet. Some pairs, such as 1 and 3, float only with its help. Those results depend on the assumptions, so read them as "close to the limit".
-- Scaled or assumed for the side barge: 3.1' draft, raked ends, hinge height and position, one dry compartment. Its hinges are taken as strong enough.
+- **Ballast.** The 315 tons can't all be steel. 3/8" plate, frames, gangways and ramps come to about 95 to 135 tons, so the other 180 to 220 are concrete at the bottom. That leaves about 85% of a container for water, and puts the center of gravity about 1.5' below the dry waterline.
+- Assumed: the walls between containers are tight, and the hole is open enough for the water to settle.
+- **Side barge.** The 40' × 16' float sits beside the shore end. Two spacer piles (SB9 and SB10) keep it off the main barge, and four 3' chains join the facing edges. It is modeled as its own floating structure. Slack chains carry nothing. When the main barge's edge sinks about 2.5', they go taut, hold it up, and drag the side barge down. The panel gives the pull, and a button takes the side barge away to compare.
+- With container 1 flooded it holds up about 4 tons, and the lowest deck corner stays about 4" above water. Without the side barge that corner goes about 3" under. A chain 6" shorter or longer moves it by about 4". Containers 1 and 4 together find a balance only with its help, with that end far under water. Those results depend on the assumptions, so read them as "close to the limit".
+- **From a phone scan of the gap, December 31, 2026:** the gap is 1.95', the spacer piles are 17" wide, and the side barge sits 1.4' in from the main barge's shore end. The chains shackle to loops on the side barge's deck edge and through the main barge's hull side, about 7" below its deck. One 4' wood ramp has replaced the stairs and ramp on sheet 35. The scan puts the main deck 4.0' above the water, the same as the sheet.
+- Not in the scan: the chains themselves (3' long and four of them, from the Harbormaster), the third loop on the side barge, the fourth on the main barge, and the low end of the ramp. Those are estimates.
+- The spacer piles stand 14' above the main deck, from the Harbormaster. The model measures that at the water level of the scan (0.9' NAVD88 on the pier gauge), which puts their tops at about +23.9' MLW. The guide piles are +23' on the drawings.
+- Scaled or assumed for the side barge: 3.1' draft, raked ends, one dry compartment. The chains and their welds are taken as strong enough, and only the up-and-down part of their pull counts.
 - Left out: friction or jamming at the pile guides, changes in gangway load, tide and waves.
 - Changing the hull depth to 7', or those assumptions, moves the lowest corner by up to about 1.5'. Treat the corners as good to a foot or two.
 - When no balance exists, such as with both shore-end containers flooded, the view says so.

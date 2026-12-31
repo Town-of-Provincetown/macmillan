@@ -88,18 +88,44 @@ assert.ok(pair.a > 1);
 // No balance exists with an end pair or everything open.
 assert.equal(f.floatRest(new Set([1, 4]), false), null);
 assert.equal(f.floatRest(new Set([1, 2, 3, 4, 5, 6]), false), null);
-// The side barge: idle when dry, and it holds up the shore-end pier-side corner most.
+// The side barge hangs on slack chains when dry, and nothing carries load.
+const pull = r => r.chains.reduce((t, v) => t + v, 0);
 const idle = f.floatRest(new Set());
-idle.hinges.forEach(t => near(t, 0, 1e-6));
+assert.deepEqual(idle.chains, [0, 0, 0, 0]);
 f.sideStructure.corners.forEach(c => near(e.aboveWater(idle.side, c.at), 3, 1e-6));
-const helped = id => {
-  const { main } = f.floatRest(new Set([id]));
-  return f.bargeStructure.corners.map(c => e.aboveWater(main, c.at));
-};
-assert.ok(helped(1)[0] > freeboards(1)[0] + 2);
-assert.ok(f.floatRest(new Set([1])).hinges.every(t => t > 5));
-// Some pairs float only with its help. It can't save both shore-end containers.
-assert.equal(f.floatRest(new Set([1, 3]), false), null);
-assert.ok(f.floatRest(new Set([1, 3])));
-assert.equal(f.floatRest(new Set([1, 4])), null);
+// Four 3 ft chains, and the two spacer piles stand in the gap clear of every chain.
+assert.equal(f.chains.length, 4);
+for (const { main, side, drop } of f.chains) {
+  near(main[1], b.deckY(main[0]) - .6); near(side[1], 3); assert.equal(main[2], 0); assert.equal(side[2], f.SIDE.z1);
+  assert.ok(side[0] > f.SIDE.x0 && side[0] < f.SIDE.x1);
+  near(Math.hypot(drop, main[0] - side[0], main[2] - side[2]), 3);
+}
+const spacers = b.piles.filter(p => p.spacer);
+assert.equal(spacers.length, 2);
+spacers.forEach(p => assert.ok(p.z - .72 > f.SIDE.z1 && p.z + .72 < 0 &&
+  f.chains.every(c => [c.main, c.side].every(at => Math.abs(at[0] - p.x) > .8))));
+// Far from the chains, or a small lean toward them, leaves them slack and changes nothing.
+for (const id of [2, 3, 4, 5]) {
+  const r = f.floatRest(new Set([id]));
+  near(pull(r), 0); near(e.aboveWater(r.main, [0, 4, 0]), freeboards(id)[0], 1e-4);
+}
+// The shore-end pier-side container pulls them taut: the main barge rides higher, and the side barge is dragged down.
+{
+  const r = f.floatRest(new Set([1]));
+  assert.ok(pull(r) > 3 && r.chains.every(t => t >= 0) && r.chains[3] === 0);
+  assert.ok(e.aboveWater(r.main, [0, 4, 0]) > freeboards(1)[0] + .5);
+  assert.ok(e.aboveWater(r.side, f.sideStructure.corners[1].at) < 2.5);
+  f.chains.forEach(c => assert.ok(Math.abs(e.aboveWater(r.side, c.side) - e.aboveWater(r.main, c.main)) < c.drop + .1));
+}
+// One flooded container leaves every deck corner above water, except 4, where the side barge can't help.
+for (const id of [1, 2, 3, 5, 6]) {
+  const r = f.floatRest(new Set([id]));
+  assert.ok(f.bargeStructure.corners.every(c => e.aboveWater(r.main, c.at) > .25), `container ${id}`);
+}
+// The spacers stand 14 ft above the deck at the water level of the scan.
+near(b.SPACER_TOP - (.9 + 4.95) - b.deckY(0), 14, 1e-6);
+// The opposite corner lifts the edge, so they pull the main barge down.
+assert.ok(pull(f.floatRest(new Set([6]))) < -1);
+// Both shore-end containers find a balance only with its help, and with that end far under water.
+assert.ok(e.aboveWater(f.floatRest(new Set([1, 4])).main, [0, 4, 0]) < -3);
 console.log("Ferry Barge checks passed");

@@ -83,6 +83,15 @@ export function bilgeInset(x: number, y: number): number {
   return BILGE - Math.sqrt(Math.max(0, BILGE * BILGE - d * d));
 }
 
+/**
+ * Share of a container that water can fill. Estimated from the weight: the dry barge weighs about 315 tons.
+ * 3/8 in plate over every face is about 65 tons, with about half as much again for frames, and gangways and
+ * ramps 10 to 25. The other 180 to 220 tons is concrete ballast, 12 to 15% of the space inside. Air takes a little more.
+ */
+export const FILL = .85;
+/** The same estimate puts the center of gravity 1.3 to 2.1 ft below the dry waterline. */
+export const GRAVITY_Y = -1.5;
+
 /** Gross inside volume up to the deck, in cubic feet. Frames and ballast are not subtracted. */
 export function grossVolume(c: Container): number {
   let sum = 0;
@@ -159,7 +168,15 @@ export function feetInches(ft: number): string {
   return `${ft < 0 && total ? "−" : ""}${Math.floor(total / 12)}' ${total % 12}"`;
 }
 
-export const piles: { id: string; x: number; z: number; pocket?: boolean }[] = [
+/** Tops of the piles, ft MLW. +23 is the cutoff on the drawings. */
+export const PILE_TOP = 23;
+/**
+ * The spacers stand 14 ft above the main deck, from the Harbormaster. That was at the water level of the
+ * December 31, 2026 scan: 0.9 ft NAVD88 on the pier gauge, or 5.85 ft MLW, with the deck 4 ft above it.
+ */
+export const SPACER_TOP = 5.85 + 4 + 14;
+/** Guide piles are 24 in. The two spacers keep the side barge off the main one: 17 in in the scan, steel filled with concrete. */
+export const piles: { id: string; x: number; z: number; pocket?: boolean; spacer?: boolean }[] = [
   { id: "SB1", x: 2.2, z: 25, pocket: true },
   { id: "SB2", x: 2.2, z: 5, pocket: true },
   { id: "SB3", x: 7.8, z: -43.2 },
@@ -168,6 +185,8 @@ export const piles: { id: string; x: number; z: number; pocket?: boolean }[] = [
   { id: "SB6", x: 55, z: -2.2 },
   { id: "SB7", x: 68, z: -2.2 },
   { id: "SB8", x: 81, z: -2.2 },
+  { id: "SB9", x: 4.6, z: -1.1, spacer: true },
+  { id: "SB10", x: 12.4, z: -1, spacer: true },
 ];
 
 /** BCE Exhibit E1, June 2016. Positions scaled off the sheet. */
@@ -176,7 +195,7 @@ export const findings2016: { text: string; at: Vec3; in?: ContainerId }[] = [
   { text: "Coating worn under the pedestrian gangway", at: [34.7, 4, 3.6], in: 2 },
   { text: "Gangway bottom chord hits the barge at high tide", at: [31.8, 4, 0.2], in: 2 },
   { text: "Broken weld at the ramp", at: [12.8, 4, 0.1], in: 1 },
-  { text: "Hinges corroded", at: [1.2, 3.4, -0.5] },
+  { text: "Hinges corroded (chains join the barges now)", at: [1.2, 3.4, -0.5] },
   { text: "Aluminum ramp support broken", at: [25.3, 4, 29], in: 4 },
   { text: "Gangway rollers being replaced", at: [20.2, 4.4, 9.6], in: 1 },
   { text: "SB4 guide: horizontal bolt missing", at: [25.2, 3.4, -0.4] },
